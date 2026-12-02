@@ -5,7 +5,7 @@
 
 const FALLBACK_ABOUT = {
   version: "unknown", python: "", system: "", installer: "pip", update: null,
-  issues_url: "https://github.com/stevendejongnl/claude-hub/issues",
+  issues_url: "https://github.com/stevendejongnl/hub-for-claude/issues",
 };
 let aboutInfo = FALLBACK_ABOUT;
 

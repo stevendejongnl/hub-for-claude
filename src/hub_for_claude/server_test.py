@@ -257,7 +257,7 @@ def test_open_url_only_allows_project_links(layout, tmp_path):
     desktop = Desktop(open_page=lambda url: opened.append(url) or True)
     client = TestClient(create_app(layout, tmp_path / "trash", {"testserver"}, desktop=desktop))
     headers = {"X-Requested-With": "hub-for-claude"}
-    url = "https://github.com/stevendejongnl/claude-hub/issues"
+    url = "https://github.com/stevendejongnl/hub-for-claude/issues"
     good = client.post("/api/open-url", json={"url": url}, headers=headers)
     bad = client.post("/api/open-url", json={"url": "https://example.com/"}, headers=headers)
     assert good.status_code == 200 and bad.status_code == 400

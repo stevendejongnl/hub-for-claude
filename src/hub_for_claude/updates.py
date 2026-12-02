@@ -22,7 +22,7 @@ from pathlib import Path
 
 from hub_for_claude import legacy
 
-REPOSITORY = "stevendejongnl/claude-hub"
+REPOSITORY = "stevendejongnl/hub-for-claude"
 PROJECT_URL_PREFIX = f"https://github.com/{REPOSITORY}/"
 CONNECTORS_URL = "https://claude.ai/settings/connectors"
 LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"

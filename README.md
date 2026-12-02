@@ -16,7 +16,7 @@ One account is the normal case, and everything except sharing works with it.
 
 ## Renamed from Claude Hub
 
-This project was called Claude Hub. The GitHub repository still has the name `claude-hub`. An existing install keeps working:
+This project was called Claude Hub, in the GitHub repository `claude-hub`. GitHub redirects the old address. An existing install keeps working:
 
 - **Update now** in an install from the release wheel or from git installs the new version. The package manager still lists it as `claude-hub`. Each release has a second wheel under that name for this.
 - The command `claude-hub` still works next to `hub-for-claude`, so scripts, launcher entries and MCP settings need no change.
@@ -36,25 +36,25 @@ This project was called Claude Hub. The GitHub repository still has the name `cl
 With [uv](https://docs.astral.sh/uv/):
 
 ```
-uv tool install git+https://github.com/stevendejongnl/claude-hub
+uv tool install git+https://github.com/stevendejongnl/hub-for-claude
 ```
 
 With pipx:
 
 ```
-pipx install git+https://github.com/stevendejongnl/claude-hub
+pipx install git+https://github.com/stevendejongnl/hub-for-claude
 ```
 
 From a release (each release on GitHub has a wheel):
 
 ```
-uv tool install https://github.com/stevendejongnl/claude-hub/releases/download/v0.6.0/hub_for_claude-0.6.0-py3-none-any.whl
+uv tool install https://github.com/stevendejongnl/hub-for-claude/releases/download/v0.6.0/hub_for_claude-0.6.0-py3-none-any.whl
 ```
 
 From a clone:
 
 ```
-git clone https://github.com/stevendejongnl/claude-hub hub-for-claude
+git clone https://github.com/stevendejongnl/hub-for-claude
 cd hub-for-claude
 uv sync
 uv run hub-for-claude serve
@@ -90,7 +90,7 @@ All screenshots in this README come from that demo data.
 
 ```
 brew install uv
-uv tool install git+https://github.com/stevendejongnl/claude-hub
+uv tool install git+https://github.com/stevendejongnl/hub-for-claude
 hub-for-claude open
 ```
 

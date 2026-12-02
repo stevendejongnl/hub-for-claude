@@ -23,8 +23,8 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/stevendejongnl/claude-hub"
-Issues = "https://github.com/stevendejongnl/claude-hub/issues"
+Homepage = "https://github.com/stevendejongnl/hub-for-claude"
+Issues = "https://github.com/stevendejongnl/hub-for-claude/issues"
 
 [project.scripts]
 hub-for-claude = "hub_for_claude.command_line:main"

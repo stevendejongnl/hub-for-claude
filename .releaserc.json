@@ -1,6 +1,6 @@
 {
   "branches": ["main"],
-  "repositoryUrl": "https://github.com/stevendejongnl/claude-hub",
+  "repositoryUrl": "https://github.com/stevendejongnl/hub-for-claude",
   "plugins": [
     [
       "@semantic-release/commit-analyzer",
