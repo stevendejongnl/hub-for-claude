@@ -54,8 +54,9 @@ def custom_editors():
         if PLACEHOLDER not in command:
             continue
         label = str(item.get("name", command[0]))
-        found.append({"id": f"custom:{index}", "label": label, "command": command})
-    return found
+        entry = {"id": f"custom:{index}", "label": label, "command": command}
+        found.append({**entry, "default": item.get("default") is True})
+    return sorted(found, key=lambda entry: not entry["default"])
 
 
 def terminal_editor_words():
@@ -103,9 +104,17 @@ def fill(command, path):
     return [part.replace(PLACEHOLDER, str(path)) for part in command]
 
 
+def custom_builder(item):
+    command = item["command"]
+    return {"id": item["id"], "label": item["label"], "build": lambda path: fill(command, path)}
+
+
 def builders():
     """Every editor this machine offers: id, label and a function from file path to command."""
     found = []
+    for item in custom_editors():
+        if item["default"]:
+            found.append(custom_builder(item))
     if terminal_command(Path("x")):
         label = "Terminal editor (" + " ".join(terminal_editor_words()) + ")"
         found.append({"id": "terminal", "label": label, "build": terminal_command})
@@ -113,9 +122,8 @@ def builders():
         if shutil.which(program):
             found.append({"id": editor_id, "label": label, "build": lambda path, program=program: [program, str(path)]})
     for item in custom_editors():
-        command = item["command"]
-        build = lambda path, command=command: fill(command, path)  # noqa: E731
-        found.append({"id": item["id"], "label": item["label"], "build": build})
+        if not item["default"]:
+            found.append(custom_builder(item))
     if default_app_command(Path("x")):
         found.append({"id": "default", "label": "Default app", "build": default_app_command})
     return found

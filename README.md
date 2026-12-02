@@ -219,6 +219,18 @@ The list shows what the server finds on your machine:
 ]
 ```
 
+Add `"default": true` to an entry to list it first, so it is the choice until you pick another. For example, to open a file in a new window of your running tmux session (or start alacritty with tmux when none is attached):
+
+```json
+[
+  {
+    "name": "nvim in tmux",
+    "default": true,
+    "command": ["sh", "-c", "tmux new-window -t main: -c \"$(dirname \"$1\")\" nvim \"$1\"", "claude-hub", "{file}"]
+  }
+]
+```
+
 The page remembers your choice. When you come back to the page after saving in the other editor, it reloads the note or file by itself, unless you are in the middle of an inline edit.
 
 Safety: the commands come from Claude Hub and your config file, never from the page. The page sends only an editor id and a path that the server listed itself. Read-only files cannot be opened this way.

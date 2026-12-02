@@ -76,3 +76,17 @@ def test_open_refuses_unknown_editor_and_unlisted_paths(client, write_note, only
     for body in (unknown, escape, unlisted):
         assert client.post("/api/open-external", json=body, headers=HEADERS).status_code == 400
     assert launched == []
+
+
+def test_default_custom_editor_is_listed_first(monkeypatch, only_tools, tmp_path):
+    only_tools({"code"})
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    (tmp_path / "claude-hub").mkdir()
+    entries = [
+        {"name": "Plain", "command": ["a", "{file}"]},
+        {"name": "Mine", "command": ["b", "{file}"], "default": True},
+    ]
+    (tmp_path / "claude-hub" / "editors.json").write_text(json.dumps(entries), encoding="utf-8")
+    labels = [item["label"] for item in external.list_editors()]
+    assert labels[0] == "Mine"
+    assert labels.index("Plain") > labels.index("VS Code")
