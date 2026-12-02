@@ -7,6 +7,7 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 - See what each account has set up: skills, plugins, MCP servers, hooks, commands and agents (read-only, secrets hidden).
 - Find stale notes and clean them up. Nothing is deleted for good.
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
+- Let Claude Code and other tools read all of this through a read-only MCP server.
 - If you use more than one Claude Code account (for example work and personal): share chosen notes between accounts. Sharing is opt-in for each note.
 
 One account is the normal case, and everything except sharing works with it.
@@ -288,9 +289,45 @@ claude-hub serve     # start the web interface
 claude-hub open      # start it in the background if needed and open the browser
 claude-hub sync      # link shared notes into every account (needs 2+ accounts)
 claude-hub health    # print problems, exit 1 when there is an error
+claude-hub mcp       # read-only MCP server over stdio
 ```
 
 Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). Environment: `CLAUDE_HUB_ROOT`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`.
+
+## MCP server
+
+`claude-hub mcp` runs a read-only [MCP](https://modelcontextprotocol.io) server over stdio, so Claude Code or another MCP client can read what the hub sees. Add it to Claude Code:
+
+```
+claude mcp add --scope user claude-hub -- claude-hub mcp
+```
+
+Other clients use the command `claude-hub` with the argument `mcp`. Options such as `--root` and `--account` go before `mcp`.
+
+| Tool | Gives |
+|---|---|
+| `list_projects` | Projects with notes, instruction files or MCP servers, and their git repository |
+| `list_notes` | Notes without their text; filter by project, account, type or scope, or search |
+| `get_note` | One note |
+| `export_project_notes` | All notes of one project with their text |
+| `get_project` | Instruction files and MCP servers of one project |
+| `read_file` | An instruction file, skill, command or agent that the hub lists |
+| `list_tools` | Installed skills, plugins, MCP servers, hooks, commands or agents (secrets hidden) |
+| `get_usage` | How often and when tools were used |
+| `check_health` | Problems in the notes |
+
+No tool changes a note, a file or a setting.
+
+### Share project memory with colleagues
+
+Ask your MCP client something like: "Export the memory notes of this project and propose which ones belong in our shared repository." `export_project_notes` is made for this:
+
+- `repository` is the git origin as `host/path`, without credentials. It is the same on every machine, unlike folder paths and slugs, so use it to match projects.
+- `sha256` per note lets the other tool skip notes it already has.
+- Notes of type `user` (about you) are left out unless you ask for them.
+- `work_term_hits` flags notes that match your work terms (see Health).
+
+The hub only hands out the notes. Writing them to a shared repository is up to the other tool. Read the notes before you publish them: nothing removes secrets or personal data from note text.
 
 ## App window
 
@@ -312,6 +349,7 @@ On macOS, make a Shortcuts or Automator action that runs `claude-hub open`, or j
 
 ## Security
 
+- The MCP server gives the connected client the full text of your notes and instruction files, from every account the hub finds. Connect only clients you trust with that.
 - The server binds to `127.0.0.1` only. It refuses requests with another `Host` header, refuses writes that lack the `X-Requested-With` header, and sends a Content Security Policy that blocks inline scripts.
 - Raw HTML in a note is not rendered.
 - Only files that the server listed itself can be read, edited or trashed.

@@ -1,4 +1,4 @@
-"""Command line entry point: sync, serve and health."""
+"""Command line entry point: sync, serve, health and mcp."""
 
 import argparse
 import os
@@ -71,6 +71,7 @@ def build_parser():
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
     serve.add_argument("--no-open", action="store_true", help="do not open the browser")
     serve.add_argument("--idle-minutes", type=float, default=0, help="stop after this idle time, 0 means never")
+    commands.add_parser("mcp", help="run the read-only MCP server over stdio")
     opener = commands.add_parser("open", help="start the web interface in the background if needed, then open it")
     opener.add_argument("--port", type=int, default=DEFAULT_PORT)
     opener.add_argument("--tab", action="store_true", help="use a browser tab instead of an app window")
@@ -222,6 +223,13 @@ def run_serve(layout, port, open_browser, idle_minutes):
     return 0
 
 
+def run_mcp(layout):
+    from claude_hub import mcp_server
+
+    mcp_server.create_server(layout, usage_cache_path()).run("stdio")
+    return 0
+
+
 def main(argv=None):
     arguments = build_parser().parse_args(argv)
     layout = sync.Layout(arguments.root, parse_accounts(arguments.account))
@@ -229,6 +237,8 @@ def main(argv=None):
     if problem and arguments.command in ("sync", "health"):
         print(problem)
         return 1
+    if arguments.command == "mcp":
+        return run_mcp(layout)
     if arguments.command == "sync":
         return run_sync(layout)
     if arguments.command == "health":
