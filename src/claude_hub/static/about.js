@@ -3,7 +3,11 @@
 // Version label, "newer version" bar with an update button, and the Feedback menu that opens GitHub issues.
 // Loaded last. The hub only asks GitHub for the newest release; it sends nothing about you.
 
-let aboutInfo = null;
+const FALLBACK_ABOUT = {
+  version: "unknown", python: "", system: "", installer: "pip", update: null,
+  issues_url: "https://github.com/stevendejongnl/claude-hub/issues",
+};
+let aboutInfo = FALLBACK_ABOUT;
 
 function issueLink(template) {
   const environment = `claude-hub ${aboutInfo.version}, Python ${aboutInfo.python}, ${aboutInfo.system}`;
@@ -105,12 +109,18 @@ function onUpdateClick() {
 }
 
 async function startAbout() {
+  wireFeedback();
   try {
     aboutInfo = await api("/api/about");
   } catch (problem) {
     return;
   }
   element("version-label").textContent = `v${aboutInfo.version}`;
+  element("update-button").addEventListener("click", onUpdateClick);
+  if (aboutInfo.update) showUpdateBar(aboutInfo.update);
+}
+
+function wireFeedback() {
   element("feedback-button").addEventListener("click", () => {
     if (element("feedback-menu").hidden) fillFeedbackMenu();
     toggleFeedbackMenu();
@@ -121,8 +131,6 @@ async function startAbout() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeFeedbackMenu();
   }, true);
-  element("update-button").addEventListener("click", onUpdateClick);
-  if (aboutInfo.update) showUpdateBar(aboutInfo.update);
 }
 
 startAbout();
