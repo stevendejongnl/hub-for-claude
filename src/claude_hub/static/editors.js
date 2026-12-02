@@ -54,6 +54,18 @@ async function openExternally(holder) {
   }
 }
 
+function openInLastEditor() {
+  const view = element("shell").dataset.view;
+  const kind = view === "file" ? "file" : "note";
+  const available = kind === "file" ? state.file && state.file.editable : state.current;
+  if (!available) return;
+  if (editorChoices.length === 0) {
+    if (kind === "note") startEditing();
+    return;
+  }
+  openExternally(document.querySelector(`.open-with[data-for="${kind}"]`));
+}
+
 async function reloadAfterExternalEdit() {
   if (document.hidden) return;
   if (state.current && !state.editing && element("shell").dataset.view === "notes") {

@@ -974,7 +974,8 @@ function handleKeys(event) {
   if (tabNumber >= 0) selectTab(VIEWS[tabNumber]);
   if (event.key === "j") moveSelection(1);
   if (event.key === "k") moveSelection(-1);
-  if (event.key === "e") startEditing();
+  if (event.key === "e") openInLastEditor();
+  if (event.key === "E") startEditing();
 }
 
 /* ---------- start-up ---------- */
