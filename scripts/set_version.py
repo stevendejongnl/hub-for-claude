@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 PROJECT_VERSION = re.compile(r'^version = ".*"$', re.MULTILINE)
-README_WHEEL = re.compile(r"releases/download/v\d+\.\d+\.\d+/claude_hub-\d+\.\d+\.\d+-")
+README_WHEEL = re.compile(r"releases/download/v\d+\.\d+\.\d+/hub_for_claude-\d+\.\d+\.\d+-")
 
 
 def replace_in(path, pattern, replacement):
@@ -17,7 +17,7 @@ def replace_in(path, pattern, replacement):
 
 def set_version(version, root=Path(".")):
     replace_in(root / "pyproject.toml", PROJECT_VERSION, f'version = "{version}"')
-    replace_in(root / "README.md", README_WHEEL, f"releases/download/v{version}/claude_hub-{version}-")
+    replace_in(root / "README.md", README_WHEEL, f"releases/download/v{version}/hub_for_claude-{version}-")
 
 
 if __name__ == "__main__":

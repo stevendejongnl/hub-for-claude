@@ -1,0 +1,115 @@
+/* Splash screen, skeletons and busy buttons. Everything here changes opacity or paint, never layout. */
+
+:root { --skeleton: #e7e7e0; }
+:root[data-theme="dark"] { --skeleton: #2f2f2b; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) { --skeleton: #2f2f2b; }
+}
+
+/* The frame shows only after the placeholders are in it. An empty frame would jump when they arrive. */
+:root:not([data-ready]) :is(.topbar, .shell) { visibility: hidden; }
+
+/* ---------- splash: a stack of note cards ---------- */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: var(--background);
+  transition: opacity 0.28s ease;
+}
+.splash.leaving { opacity: 0; pointer-events: none; }
+:root[data-splash="skip"] .splash { display: none; }
+.splash-stack { position: relative; width: 84px; height: 70px; }
+.splash-stack i {
+  position: absolute;
+  left: 6px;
+  width: 72px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--work);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: splash-deal 2.1s cubic-bezier(0.5, 0, 0.2, 1) infinite;
+}
+.splash-stack i:nth-child(2) { border-left-color: var(--personal); animation-delay: -0.7s; }
+.splash-stack i:nth-child(3) { border-left-color: var(--shared); animation-delay: -1.4s; }
+.splash-stack i::before, .splash-stack i::after { content: ""; position: absolute; left: 10px; height: 5px; border-radius: 3px; background: var(--skeleton); }
+.splash-stack i::before { top: 11px; width: 40px; }
+.splash-stack i::after { top: 23px; width: 26px; }
+@keyframes splash-deal {
+  0% { transform: translateY(26px) scale(0.9); opacity: 0; z-index: 1; }
+  20% { opacity: 1; }
+  33% { transform: translateY(14px) scale(0.95); z-index: 2; }
+  66% { transform: translateY(2px) scale(1); opacity: 1; z-index: 3; }
+  100% { transform: translateY(-16px) scale(1.04); opacity: 0; z-index: 3; }
+}
+.splash-name { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.splash-bar { width: 180px; height: 3px; overflow: hidden; border-radius: 3px; background: var(--border); }
+.splash-bar b { display: block; width: 100%; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0.1); transition: transform 0.5s ease; }
+.splash[data-step="notes"] .splash-bar b { transform: scaleX(0.4); }
+.splash[data-step="health"] .splash-bar b { transform: scaleX(0.72); }
+.splash[data-step="ready"] .splash-bar b { transform: scaleX(1); }
+.splash-step { font-size: 13px; color: var(--muted); }
+
+/* ---------- skeletons: cards fade in one by one ---------- */
+
+.skeleton { animation: skeleton-wave 1.8s ease-in-out infinite both; animation-delay: calc(var(--position, 0) * 90ms); pointer-events: none; }
+@keyframes skeleton-wave { 0%, 100% { opacity: 0.15; } 28%, 72% { opacity: 1; } }
+.skeleton-bar { display: inline-block; border-radius: 5px; background: var(--skeleton); background-clip: content-box; padding-block: 0.34em; line-height: 0.62em; vertical-align: middle; }
+.skeleton-bar.wide { width: 90%; }
+.skeleton-bar.middle { width: 66%; }
+.skeleton-bar.narrow { width: 40%; }
+.skeleton-side { padding: 5px 8px; }
+.skeleton-side .skeleton-bar { display: inline-block; }
+.skeleton-card { cursor: default; }
+.skeleton-card:hover { border-color: var(--border); box-shadow: none; }
+.note-list li:nth-child(3n + 1) .note-card.skeleton-card { border-left-color: var(--work); }
+.note-list li:nth-child(3n + 2) .note-card.skeleton-card { border-left-color: var(--personal); }
+.note-list li:nth-child(3n) .note-card.skeleton-card { border-left-color: var(--shared); }
+.chip.skeleton-chip, button.skeleton-chip { color: transparent; background: var(--skeleton); }
+
+#note-skeleton, #project-skeleton { max-width: 78ch; margin: 0 auto; }
+.skeleton-detail { animation: skeleton-wave-late 1.8s ease-in-out infinite both; }
+@keyframes skeleton-wave-late { 0% { opacity: 0; } 20%, 70% { opacity: 1; } 100% { opacity: 0.35; } }
+.skeleton-body { display: grid; gap: 6px; margin-top: 22px; }
+
+.reveal { animation: reveal 0.28s ease both; }
+@keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+
+/* The thin line under the top bar runs while the open view still has a placeholder. It takes no space. */
+.progress { position: relative; z-index: 40; height: 0; opacity: 0; transition: opacity 0.2s; }
+.progress::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: var(--accent); transform-origin: left; animation: progress-run 1.8s ease-in-out infinite; }
+body:has(main:not([hidden]) .skeleton:not([hidden])) .progress { opacity: 1; }
+@keyframes progress-run { 0% { transform: scaleX(0.04); opacity: 1; } 75% { transform: scaleX(0.9); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* ---------- busy buttons ---------- */
+
+button.busy { position: relative; color: transparent !important; pointer-events: none; }
+button.busy > * { visibility: hidden; }
+button.busy::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 13px;
+  height: 13px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--muted);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-stack i, .skeleton, .skeleton-detail, .progress::after, .reveal { animation: none; }
+}
+
+/* The account choices arrive with the data. A fixed width keeps the filters after it in place. */
+#tool-account { width: 12rem; }

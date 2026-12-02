@@ -1,11 +1,11 @@
-"""Build a fake home folder with Claude Code memory notes, for trying Claude Hub and for screenshots.
+"""Build a fake home folder with Claude Code memory notes, for trying Hub for Claude and for screenshots.
 
-    python examples/make_demo.py /tmp/claude-hub-demo            # two accounts: work and personal
-    python examples/make_demo.py /tmp/claude-hub-demo --single   # one account, like most people
+    python examples/make_demo.py /tmp/hub-for-claude-demo            # two accounts: work and personal
+    python examples/make_demo.py /tmp/hub-for-claude-demo --single   # one account, like most people
 
 Then run the hub against it:
 
-    HOME=/tmp/claude-hub-demo/home/alex claude-hub --root /tmp/claude-hub-demo/home/alex/.claude serve
+    HOME=/tmp/hub-for-claude-demo/home/alex hub-for-claude --root /tmp/hub-for-claude-demo/home/alex/.claude serve
 
 Nothing here touches your real ~/.claude.
 """
@@ -20,8 +20,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from claude_hub.paths import sanitize  # noqa: E402
-from claude_hub.sync import Layout, sync_all  # noqa: E402
+from hub_for_claude.paths import sanitize  # noqa: E402
+from hub_for_claude.sync import Layout, sync_all  # noqa: E402
 
 DAY = 86400
 NOTE = """---
@@ -181,7 +181,7 @@ def main():
     destination = arguments.destination.resolve()
     home, root = build(destination, arguments.single)
     print(f"Demo home: {home}")
-    print(f"Run: HOME={home} claude-hub --root {root} serve")
+    print(f"Run: HOME={home} hub-for-claude --root {root} serve")
 
 
 if __name__ == "__main__":

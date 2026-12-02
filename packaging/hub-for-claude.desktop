@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hub for Claude
+Comment=Browse and edit Claude Code memory notes
+Exec=hub-for-claude open
+Icon=text-x-generic
+StartupWMClass=hub-for-claude
+Terminal=false
+Categories=Utility;
+StartupNotify=false

@@ -1,0 +1,282 @@
+import re
+import pytest
+from starlette.testclient import TestClient
+
+from hub_for_claude.external import Desktop
+from hub_for_claude.server import create_app
+from hub_for_claude.sync import points_into_bank, sync_all
+from hub_for_claude.conftest import make_note
+
+SLUG = "-home-test"
+HEADERS = {"X-Requested-With": "hub-for-claude"}
+
+
+@pytest.fixture
+def client(layout, tmp_path):
+    app = create_app(layout, tmp_path / "trash", {"testserver"})
+    return TestClient(app)
+
+
+def query(account, filename):
+    return {"account": account, "slug": SLUG, "filename": filename}
+
+
+def test_list_shows_local_notes_once_and_shared_notes_as_shared(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    write_note("work", SLUG, "feedback_s.md", make_note("s", scope="shared"))
+    sync_all(layout)
+    notes = client.get("/api/notes").json()
+    accounts = sorted((item["filename"], item["account"]) for item in notes)
+    assert accounts == [("feedback_a.md", "work"), ("feedback_s.md", "shared")]
+
+
+def test_read_note_returns_rendered_html_and_resolves_links(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    text = make_note("b").replace("Body of b.", "See [[a]] and [[ghost]].")
+    write_note("work", SLUG, "feedback_b.md", text)
+    note = client.get("/api/note", params=query("work", "feedback_b.md")).json()
+    assert 'data-filename="feedback_a.md"' in note["html"]
+    assert 'class="note-link missing"' in note["html"]
+
+
+def test_hostile_markdown_is_neutralised(client, layout, write_note):
+    hostile = make_note("x").replace(
+        "Body of x.", "<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>\n\n[go](javascript:alert(1))"
+    )
+    write_note("work", SLUG, "feedback_x.md", hostile)
+    html = client.get("/api/note", params=query("work", "feedback_x.md")).json()["html"]
+    assert "<script" not in html
+    assert "<img" not in html
+    assert "javascript:" not in html
+
+
+def test_save_updates_file_and_detects_stale_edit(client, layout, write_note):
+    path = write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    note = client.get("/api/note", params=query("work", "feedback_a.md")).json()
+    edited = note["raw"].replace("Body of a.", "Edited.")
+    body = {**query("work", "feedback_a.md"), "raw": edited, "modified_ns": note["modified_ns"]}
+    assert client.put("/api/note", json=body, headers=HEADERS).status_code == 200
+    assert "Edited." in path.read_text()
+    stale = client.put("/api/note", json=body, headers=HEADERS)
+    assert stale.status_code == 409
+
+
+def test_save_rejects_broken_front_matter(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    note = client.get("/api/note", params=query("work", "feedback_a.md")).json()
+    body = {**query("work", "feedback_a.md"), "raw": "no front matter", "modified_ns": note["modified_ns"]}
+    assert client.put("/api/note", json=body, headers=HEADERS).status_code == 400
+
+
+def test_writes_need_the_custom_header(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    response = client.post("/api/share", json=query("work", "feedback_a.md"))
+    assert response.status_code == 403
+
+
+def test_unknown_host_is_refused(client):
+    assert client.get("/api/notes", headers={"Host": "evil.example"}).status_code == 403
+
+
+def test_security_headers_are_set(client):
+    response = client.get("/api/accounts")
+    assert "script-src 'self'" in response.headers["content-security-policy"]
+
+
+def test_share_then_unshare_over_http(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    assert client.post("/api/share", json=query("work", "feedback_a.md"), headers=HEADERS).status_code == 200
+    assert points_into_bank(layout, layout.memory_dir("personal", SLUG) / "feedback_a.md")
+    body = {"slug": SLUG, "filename": "feedback_a.md", "keep_account": "work"}
+    assert client.post("/api/unshare", json=body, headers=HEADERS).status_code == 200
+    assert not (layout.memory_dir("personal", SLUG) / "feedback_a.md").exists()
+
+
+def test_path_traversal_is_rejected(client):
+    response = client.get("/api/note", params={"account": "work", "slug": "..", "filename": "x.md"})
+    assert response.status_code == 404
+
+
+def test_delete_needs_confirmation_and_moves_to_trash(client, layout, write_note, tmp_path):
+    path = write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    refused = client.post("/api/delete", json=query("work", "feedback_a.md"), headers=HEADERS)
+    assert refused.status_code == 400
+    assert path.exists()
+    body = {**query("work", "feedback_a.md"), "confirm": True}
+    assert client.post("/api/delete", json=body, headers=HEADERS).status_code == 200
+    assert not path.exists()
+    assert list((tmp_path / "trash").rglob("feedback_a.md"))
+
+
+def test_health_flags_work_terms_in_shared_notes(client, layout, write_note):
+    terms = layout.config_directory
+    terms.mkdir(parents=True)
+    (terms / "work-terms.txt").write_text("# my terms\nacme\n\\bORD-\\d+\n", encoding="utf-8")
+    text = make_note("s", scope="shared").replace("Body of s.", "About Acme and ORD-12.")
+    write_note("work", SLUG, "feedback_s.md", text)
+    sync_all(layout)
+    kinds = [item["kind"] for item in client.get("/api/health").json()]
+    assert "work-terms" in kinds
+
+
+def test_health_flags_near_duplicates_across_accounts(client, layout, write_note):
+    write_note("work", SLUG, "feedback_no_bak_files.md", make_note("one"))
+    write_note("personal", SLUG, "feedback_no_backup_files.md", make_note("two"))
+    kinds = [item["kind"] for item in client.get("/api/health").json()]
+    assert "near-duplicate" in kinds
+
+
+def test_health_flags_unindexed_and_dangling(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    (layout.memory_dir("work", SLUG) / "MEMORY.md").write_text("- [gone](missing.md) - x\n")
+    (layout.memory_dir("work", SLUG) / "broken.md").symlink_to(layout.bank_root / "nowhere.md")
+    kinds = {item["kind"] for item in client.get("/api/health").json()}
+    assert {"not-indexed", "index-without-file", "dangling-link"} <= kinds
+
+
+def test_health_accepts_dot_slash_index_links(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    (layout.memory_dir("work", SLUG) / "MEMORY.md").write_text("- [a](./feedback_a.md) - x\n")
+    kinds = {item["kind"] for item in client.get("/api/health").json()}
+    assert "index-without-file" not in kinds
+    assert "not-indexed" not in kinds
+
+
+def test_health_does_not_flag_unrelated_notes_sharing_a_prefix(client, layout, write_note):
+    write_note("work", SLUG, "feedback_no_emoji_in_files.md", make_note("one"))
+    write_note("personal", SLUG, "feedback_no_system_files.md", make_note("two"))
+    kinds = {item["kind"] for item in client.get("/api/health").json()}
+    assert "near-duplicate" not in kinds
+
+
+def test_is_idle_only_after_the_limit():
+    from hub_for_claude.command_line import is_idle
+
+    assert not is_idle(100.0, 150.0, 60)
+    assert is_idle(100.0, 161.0, 60)
+    assert not is_idle(100.0, 9999.0, 0)
+
+
+def test_requests_refresh_the_idle_clock(client):
+    before = client.app.state.last_request
+    client.get("/api/accounts")
+    assert client.app.state.last_request >= before
+
+
+def test_list_directly_after_a_paragraph_line_renders_as_a_list():
+    from hub_for_claude.catalog import render_body
+
+    rendered = render_body("**How to apply:**\n- first\n- second\n", {})
+    assert "<li>first</li>" in rendered
+
+
+def test_list_like_lines_inside_a_code_fence_stay_code():
+    from hub_for_claude.catalog import render_body
+
+    rendered = render_body("text\n```\nline\n- not a list\n```\n", {})
+    assert "<li>" not in rendered
+
+
+def test_front_matter_with_a_yaml_timestamp_is_json_safe():
+    import datetime
+
+    from hub_for_claude.catalog import json_safe
+
+    value = {"metadata": {"modified": datetime.datetime(2026, 7, 22, 18, 22)}}
+    assert json_safe(value)["metadata"]["modified"] == "2026-07-22 18:22:00"
+
+
+def test_cleanup_flags_missing_project_folder_and_dead_path(client, write_note):
+    text = make_note("a").replace("Body of a.", "See `/mnt/nonexistent-dir-xyz/file`.")
+    write_note("work", "-nonexistent-project-xyz", "feedback_a.md", text)
+    found = client.get("/api/cleanup").json()
+    kinds = {reason["kind"] for reason in found[0]["reasons"]}
+    assert kinds == {"folder-missing", "dead-path"}
+
+
+def test_cleanup_ignores_paths_in_notes_that_describe_a_removal(client, write_note):
+    text = make_note("a").replace("Body of a.", "Removed `/mnt/nonexistent-dir-xyz/file`.")
+    write_note("work", "-home", "feedback_a.md", text)
+    found = client.get("/api/cleanup").json()
+    assert all(reason["kind"] != "dead-path" for item in found for reason in item["reasons"])
+
+
+def test_merge_appends_body_and_trashes_the_folded_note(client, layout, write_note, tmp_path):
+    keep = write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    fold = write_note("work", SLUG, "feedback_b.md", make_note("b"))
+    body = {"keep": query("work", "feedback_a.md"), "fold": query("work", "feedback_b.md")}
+    assert client.post("/api/merge", json=body, headers=HEADERS).status_code == 200
+    assert "## Merged from b" in keep.read_text()
+    assert "Body of b." in keep.read_text()
+    assert not fold.exists()
+    assert list((tmp_path / "trash").rglob("feedback_b.md"))
+
+
+def test_merge_refuses_the_same_note_twice(client, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    both = query("work", "feedback_a.md")
+    response = client.post("/api/merge", json={"keep": both, "fold": both}, headers=HEADERS)
+    assert response.status_code == 400
+
+
+def test_launcher_script_is_served(client):
+    response = client.get("/static/palette.js")
+    assert response.status_code == 200
+    assert "paletteOpen" in response.text
+
+
+def test_delete_removes_the_index_line(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    write_note("work", SLUG, "feedback_b.md", make_note("b"))
+    index = layout.memory_dir("work", SLUG) / "MEMORY.md"
+    index.write_text("- [a](feedback_a.md) - first\n- [b](feedback_b.md) - second\n", encoding="utf-8")
+    body = {**query("work", "feedback_a.md"), "confirm": True}
+    assert client.post("/api/delete", json=body, headers=HEADERS).status_code == 200
+    assert index.read_text(encoding="utf-8") == "- [b](feedback_b.md) - second\n"
+
+
+def test_fix_index_removes_only_dead_lines(client, layout, write_note):
+    write_note("work", SLUG, "feedback_b.md", make_note("b"))
+    index = layout.memory_dir("work", SLUG) / "MEMORY.md"
+    index.write_text("- [gone](feedback_gone.md) - x\n- [b](feedback_b.md) - second\n", encoding="utf-8")
+    done = client.post("/api/health/fix-index", json={}, headers=HEADERS)
+    assert done.json() == {"removed": 1}
+    assert index.read_text(encoding="utf-8") == "- [b](feedback_b.md) - second\n"
+
+
+def test_fix_index_handles_dot_slash_links(client, layout, write_note):
+    write_note("work", SLUG, "feedback_b.md", make_note("b"))
+    index = layout.memory_dir("work", SLUG) / "MEMORY.md"
+    index.write_text("- [gone](./feedback_gone.md) - x\n- [b](./feedback_b.md) - second\n", encoding="utf-8")
+    assert client.post("/api/health/fix-index", json={}, headers=HEADERS).json() == {"removed": 1}
+    assert index.read_text(encoding="utf-8") == "- [b](./feedback_b.md) - second\n"
+
+
+def test_open_url_only_allows_project_links(layout, tmp_path):
+    opened = []
+    desktop = Desktop(open_page=lambda url: opened.append(url) or True)
+    client = TestClient(create_app(layout, tmp_path / "trash", {"testserver"}, desktop=desktop))
+    headers = {"X-Requested-With": "hub-for-claude"}
+    url = "https://github.com/stevendejongnl/claude-hub/issues"
+    good = client.post("/api/open-url", json={"url": url}, headers=headers)
+    bad = client.post("/api/open-url", json={"url": "https://example.com/"}, headers=headers)
+    assert good.status_code == 200 and bad.status_code == 400
+    assert opened == [url]
+
+
+def test_revision_follows_the_files_and_drops_the_cached_scan(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    first = client.get("/api/revision").json()["revision"]
+    client.get("/api/projects")
+    assert client.get("/api/revision").json()["revision"] == first
+    assert client.app.state.scan_cache is not None
+    write_note("work", SLUG, "feedback_b.md", make_note("b"))
+    assert client.get("/api/revision").json()["revision"] != first
+    assert client.app.state.scan_cache is None
+
+
+def test_every_script_and_style_of_the_page_is_served(client):
+    page = client.get("/").text
+    assets = re.findall(r'(?:src|href)="(/static/[^"]+)"', page)
+    assert "/static/loading.js" in assets and "/static/loading.css" in assets
+    assert all(client.get(asset).status_code == 200 for asset in assets)

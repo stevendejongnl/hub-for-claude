@@ -23,7 +23,7 @@
     ["@semantic-release/release-notes-generator", { "preset": "conventionalcommits" }],
     [
       "@semantic-release/exec",
-      { "prepareCmd": "python3 scripts/set_version.py ${nextRelease.version} && uv lock && uv build" }
+      { "prepareCmd": "python3 scripts/set_version.py ${nextRelease.version} && uv lock && uv build && python3 scripts/build_bridge.py" }
     ],
     [
       "@semantic-release/git",

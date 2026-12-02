@@ -1,5 +1,5 @@
 import sys
 
-from claude_hub.command_line import main
+from hub_for_claude.command_line import main
 
 sys.exit(main())

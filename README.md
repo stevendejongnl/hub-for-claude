@@ -1,4 +1,4 @@
-# Claude Hub
+# Hub for Claude
 
 A local web app and command line tool for your Claude Code setup. It runs on your own machine, on `127.0.0.1` only.
 
@@ -13,6 +13,16 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 One account is the normal case, and everything except sharing works with it.
 
 ![Notes view](docs/notes.jpg)
+
+## Renamed from Claude Hub
+
+This project was called Claude Hub. The GitHub repository still has the name `claude-hub`. An existing install keeps working:
+
+- **Update now** in an install from the release wheel or from git installs the new version. The package manager still lists it as `claude-hub`. Each release has a second wheel under that name for this.
+- The command `claude-hub` still works next to `hub-for-claude`, so scripts, launcher entries and MCP settings need no change.
+- On the first start, the folders `claude-hub` in `~/.config`, `~/.local/share`, `~/.local/state` and `~/.cache` get the name `hub-for-claude`.
+- The environment variables that start with `CLAUDE_HUB_` still count.
+- If you upgrade a git install with `uv tool upgrade` or `pipx upgrade`, the package name no longer matches. Remove it and install again: `uv tool uninstall claude-hub`, then the install command below.
 
 ## Requirements
 
@@ -38,27 +48,27 @@ pipx install git+https://github.com/stevendejongnl/claude-hub
 From a release (each release on GitHub has a wheel):
 
 ```
-uv tool install https://github.com/stevendejongnl/claude-hub/releases/download/v0.5.0/claude_hub-0.5.0-py3-none-any.whl
+uv tool install https://github.com/stevendejongnl/claude-hub/releases/download/v0.5.0/hub_for_claude-0.5.0-py3-none-any.whl
 ```
 
 From a clone:
 
 ```
-git clone https://github.com/stevendejongnl/claude-hub
-cd claude-hub
+git clone https://github.com/stevendejongnl/claude-hub hub-for-claude
+cd hub-for-claude
 uv sync
-uv run claude-hub serve
+uv run hub-for-claude serve
 ```
 
 ## Quick start
 
 ```
-claude-hub serve
+hub-for-claude serve
 ```
 
 This opens `http://127.0.0.1:8791/`. Use `--port 9000` for another port and `--no-open` to skip opening the browser.
 
-`claude-hub open` does the same without a terminal. It starts the server in the background if it is not running and opens Claude Hub in its own app window (no tabs or address bar), and the server stops after 30 minutes without requests. If another program uses the port, it says so and does not touch it.
+`hub-for-claude open` does the same without a terminal. It starts the server in the background if it is not running and opens Hub for Claude in its own app window (no tabs or address bar), and the server stops after 30 minutes without requests. If another program uses the port, it says so and does not touch it.
 
 ### Try it with demo data
 
@@ -67,7 +77,7 @@ To look around without touching your own notes, build a fake home folder:
 ```
 python examples/make_demo.py /tmp/hub-demo            # two accounts
 python examples/make_demo.py /tmp/hub-demo-1 --single # one account
-HOME=/tmp/hub-demo/home/alex claude-hub --root /tmp/hub-demo/home/alex/.claude serve
+HOME=/tmp/hub-demo/home/alex hub-for-claude --root /tmp/hub-demo/home/alex/.claude serve
 ```
 
 All screenshots in this README come from that demo data.
@@ -76,39 +86,39 @@ All screenshots in this README come from that demo data.
 
 **Linux.** Works as described above. Install `uv` or `pipx` from your package manager or from https://docs.astral.sh/uv/.
 
-**macOS.** Install Python and uv with Homebrew, then install Claude Hub:
+**macOS.** Install Python and uv with Homebrew, then install Hub for Claude:
 
 ```
 brew install uv
 uv tool install git+https://github.com/stevendejongnl/claude-hub
-claude-hub open
+hub-for-claude open
 ```
 
-Make sure `~/.local/bin` is on your `PATH` (`uv tool update-shell` does this). `claude-hub open` finds Chrome, Chromium, Brave or Edge in `/Applications` for the app window. CI runs the tests on macOS, but the app window is not tested there.
+Make sure `~/.local/bin` is on your `PATH` (`uv tool update-shell` does this). `hub-for-claude open` finds Chrome, Chromium, Brave or Edge in `/Applications` for the app window. CI runs the tests on macOS, but the app window is not tested there.
 
-**Windows.** Native Windows is not supported: Claude Hub relies on symlinks and POSIX paths. Use WSL 2:
+**Windows.** Native Windows is not supported: Hub for Claude relies on symlinks and POSIX paths. Use WSL 2:
 
-1. Install Claude Code and Claude Hub inside WSL, so the notes live in the WSL home folder (`~/.claude`).
-2. Run `claude-hub serve --no-open`.
+1. Install Claude Code and Hub for Claude inside WSL, so the notes live in the WSL home folder (`~/.claude`).
+2. Run `hub-for-claude serve --no-open`.
 3. Open `http://127.0.0.1:8791/` in your Windows browser. WSL 2 forwards localhost.
 
 If Claude Code runs natively on Windows, its notes are in `C:\Users\<you>\.claude`. From WSL you can browse and edit them with `--root /mnt/c/Users/<you>/.claude`. Do not use `sync` there, because symlinks on Windows drives are unreliable. The WSL route has not been tested by the author.
 
 ## Where it looks for notes
 
-Claude Code keeps memory notes per project folder, in `<config dir>/projects/<project>/memory/`. Claude Hub finds the config directories in this order:
+Claude Code keeps memory notes per project folder, in `<config dir>/projects/<project>/memory/`. Hub for Claude finds the config directories in this order:
 
 1. Every `--account NAME=DIR` you pass (repeat it for each account).
 2. Every folder `<root>/accounts/*` that has a `projects` folder inside.
 3. Otherwise a single account called `default`, when `<root>/projects` exists.
 
-The root is `~/.claude` by default. Change it with `--root DIR` or the `CLAUDE_HUB_ROOT` environment variable.
+The root is `~/.claude` by default. Change it with `--root DIR` or the `HUB_FOR_CLAUDE_ROOT` environment variable.
 
 | Your setup | What to do |
 |---|---|
 | One account, notes in `~/.claude/projects` | Nothing. |
-| One account with `CLAUDE_CONFIG_DIR=/path/x` | `claude-hub --root /path/x serve` |
-| Several accounts in any folders | `claude-hub --account work=/path/a --account personal=/path/b serve` |
+| One account with `CLAUDE_CONFIG_DIR=/path/x` | `hub-for-claude --root /path/x serve` |
+| Several accounts in any folders | `hub-for-claude --account work=/path/a --account personal=/path/b serve` |
 | Accounts under `~/.claude/accounts/<name>` | Nothing. |
 
 ![One account](docs/single-account.jpg)
@@ -129,7 +139,7 @@ metadata:
 ---
 ```
 
-Use the Share button on a note, or add the line yourself. Then `claude-hub sync`:
+Use the Share button on a note, or add the line yourself. Then `hub-for-claude sync`:
 
 1. Moves each flagged note from an account into the bank, `<root>/shared/memory-bank/<project>/`.
 2. Puts a symlink to it in the memory folder of every account.
@@ -144,7 +154,7 @@ The bank folder keeps the name `memory-bank` (the tool was called that before), 
 ### Which account owns a project
 
 The **Projects** page tags each project with its accounts. To give a folder one owner, add a rule to
-`~/.config/claude-hub/project-accounts.txt`:
+`~/.config/hub-for-claude/project-accounts.txt`:
 
 ```
 work ~/workspace/company
@@ -157,7 +167,7 @@ MCP server there. Without a rule, an account shows if it keeps notes, sessions o
 ## Notes for every project
 
 Claude Code loads the memory of a folder only when you work in that folder. For notes that apply
-everywhere, put them in `~/.claude/shared/memory-bank/generic/` with `scope: shared`. `claude-hub sync`
+everywhere, put them in `~/.claude/shared/memory-bank/generic/` with `scope: shared`. `hub-for-claude sync`
 writes an index in that folder. Import the index in the instruction file of each account:
 
 ```markdown
@@ -176,7 +186,7 @@ git remote add origin <url of your private repository>
 git push -u origin main
 ```
 
-On another machine, clone that repository to the same folder before the first sync. From then on **Sync now** and `claude-hub sync --remote` link the accounts, pull, and push. Git runs without a terminal, so use an SSH key in an agent or a credential helper. A conflict leaves the bank as it was and shows a warning. Plain `claude-hub sync` stays on this machine. Only shared notes are in the bank.
+On another machine, clone that repository to the same folder before the first sync. From then on **Sync now** and `hub-for-claude sync --remote` link the accounts, pull, and push. Git runs without a terminal, so use an SSH key in an agent or a credential helper. A conflict leaves the bank as it was and shows a warning. Plain `hub-for-claude sync` stays on this machine. Only shared notes are in the bank.
 
 ### Run sync from a SessionStart hook
 
@@ -186,17 +196,23 @@ Add this to the `settings.json` of each account, so new shared notes appear when
 {
   "hooks": {
     "SessionStart": [
-      { "hooks": [ { "type": "command", "command": "claude-hub sync" } ] }
+      { "hooks": [ { "type": "command", "command": "hub-for-claude sync" } ] }
     ]
   }
 }
 ```
 
-Make sure `claude-hub` is on the `PATH` that Claude Code sees. Use the absolute path if it is not.
+Make sure `hub-for-claude` is on the `PATH` that Claude Code sees. Use the absolute path if it is not.
 
 ## The views
 
 The five views sit in the top bar. Each has its own address (`#projects`, `#tools`, `#cleanup`, `#health`), so reload and the browser back button work.
+
+The page refreshes itself. Every few seconds it checks the notes, settings, skills, commands and agents on disk, and it redraws only what changed. It keeps your scroll position, and it does not replace a note that you are editing.
+
+A new window starts with a short splash screen. While content loads, placeholders in the shape of the content fade in one by one under a thin progress line. The real content then fades in without moving the page. A reload skips the splash screen. If your system asks for reduced motion, the animations are off.
+
+![Splash screen and placeholders](docs/loading.jpg)
 
 ### Notes
 
@@ -212,7 +228,7 @@ A sidebar with live counts for scope, type, age and project. Click a filter agai
 
 Groups everything by project folder. A project is named after its folder (`shop`), with the path in small text below it. Two folders with the same name get their parent in front. Folders that are gone show a best-effort name and a "folder gone" label.
 
-Each project shows its notes for every account and the instruction files found in the folder: `CLAUDE.md`, `AGENTS.md`, `.claude/rules`, `.claude/commands` and similar. Claude Hub edits these files in place and keeps no copy. Only paths that the server found itself can be opened or saved. Filter the list by account.
+Each project shows its notes for every account and the instruction files found in the folder: `CLAUDE.md`, `AGENTS.md`, `.claude/rules`, `.claude/commands` and similar. Hub for Claude edits these files in place and keeps no copy. Only paths that the server found itself can be opened or saved. Filter the list by account.
 
 ![File view](docs/file.jpg)
 
@@ -234,7 +250,7 @@ Each card can be removed. The button asks for a second click and names the accou
 
 Restart running Claude Code sessions after a removal. If you sync your configuration between machines, a removed entry can come back from the other machine.
 
-Every card has a status line: when it was last used, how often in total and in the last 30 days, in how many projects, when it was first used, and for MCP servers the tools you call most. The numbers come from your session transcripts (`projects/*/*.jsonl`): the hub only counts skill, agent, command and MCP tool calls, and shell commands that run a script of a skill directly. It keeps names, dates and counts, never the text. Commands built into Claude Code are not counted as skills. The first scan can take a few seconds; the result is cached in `~/.cache/claude-hub/usage.json` and later scans only read changed files. Hooks have no usage data.
+Every card has a status line: when it was last used, how often in total and in the last 30 days, in how many projects, when it was first used, and for MCP servers the tools you call most. The numbers come from your session transcripts (`projects/*/*.jsonl`): the hub only counts skill, agent, command and MCP tool calls, and shell commands that run a script of a skill directly. It keeps names, dates and counts, never the text. Commands built into Claude Code are not counted as skills. The first scan can take a few seconds; the result is cached in `~/.cache/hub-for-claude/usage.json` and later scans only read changed files. Hooks have no usage data.
 
 MCP secrets are never shown. Env and header values are not sent to the browser, URL paths and query strings are masked, and arguments after flags such as `--token` are masked.
 
@@ -244,7 +260,7 @@ MCP secrets are never shown. Env and header values are not sent to the browser, 
 
 Lists notes that may be stale, each with its reason: the project folder no longer exists, a project or reference note is older than a chosen number of days (30 to 365), or the note cites a path that is gone. Tick notes and trash them, or tick two and merge them: the older note is appended to the newer one under a "Merged from" heading and then trashed. Both actions need a second click to confirm.
 
-Trashed notes move to `~/.local/share/claude-hub/trash/` (or `$XDG_DATA_HOME/claude-hub/trash/`). They are never deleted for good.
+Trashed notes move to `~/.local/share/hub-for-claude/trash/` (or `$XDG_DATA_HOME/hub-for-claude/trash/`). They are never deleted for good.
 
 ### Health
 
@@ -256,7 +272,7 @@ When notes were deleted outside the hub, their lines stay in `MEMORY.md` and sho
 
 Dangling links, notes missing from the index, index lines without a file, near-duplicate notes across accounts, and shared notes that mention work terms. Each finding has an Open note button.
 
-The work terms check helps you avoid sharing work details by accident. It has no terms by default. Put your own regular expressions, one per line, in `~/.config/claude-hub/work-terms.txt` (or `$XDG_CONFIG_HOME/claude-hub/work-terms.txt`), for example `\bacme\b` and `\bPROJ-\d+\b`. A hit is a warning only.
+The work terms check helps you avoid sharing work details by accident. It has no terms by default. Put your own regular expressions, one per line, in `~/.config/hub-for-claude/work-terms.txt` (or `$XDG_CONFIG_HOME/hub-for-claude/work-terms.txt`), for example `\bacme\b` and `\bPROJ-\d+\b`. A hit is a warning only.
 
 ### Edit notes and files
 
@@ -269,10 +285,10 @@ Two ways to edit, for notes and for instruction files:
 
 The list shows what the server finds on your machine:
 
-- **Terminal editor:** your `$VISUAL` or `$EDITOR` (or nvim, vim, vi, nano) in a new terminal window. Claude Hub looks for `$TERMINAL`, then kitty, alacritty, foot, wezterm, gnome-terminal, konsole, xfce4-terminal and xterm. On macOS it uses Terminal.
+- **Terminal editor:** your `$VISUAL` or `$EDITOR` (or nvim, vim, vi, nano) in a new terminal window. Hub for Claude looks for `$TERMINAL`, then kitty, alacritty, foot, wezterm, gnome-terminal, konsole, xfce4-terminal and xterm. On macOS it uses Terminal.
 - **GUI editors** found on the `PATH`: VS Code (`code`), VSCodium, Cursor, Zed, Sublime Text, gedit and Kate.
 - **Default app:** `xdg-open` on Linux, `open` on macOS.
-- **Your own:** list more in `~/.config/claude-hub/editors.json` (or `$XDG_CONFIG_HOME/claude-hub/editors.json`). `{file}` is replaced by the path:
+- **Your own:** list more in `~/.config/hub-for-claude/editors.json` (or `$XDG_CONFIG_HOME/hub-for-claude/editors.json`). `{file}` is replaced by the path:
 
 ```json
 [
@@ -288,14 +304,14 @@ Add `"default": true` to an entry to list it first, so it is the choice until yo
   {
     "name": "nvim in tmux",
     "default": true,
-    "command": ["sh", "-c", "tmux new-window -t main: -c \"$(dirname \"$1\")\" nvim \"$1\"", "claude-hub", "{file}"]
+    "command": ["sh", "-c", "tmux new-window -t main: -c \"$(dirname \"$1\")\" nvim \"$1\"", "hub-for-claude", "{file}"]
   }
 ]
 ```
 
-The page remembers your choice. When you come back to the page after saving in the other editor, it reloads the note or file by itself, unless you are in the middle of an inline edit.
+The page remembers your choice. After you save in the other editor, the page updates the note or file by itself, unless you are in the middle of an inline edit.
 
-Safety: the commands come from Claude Hub and your config file, never from the page. The page sends only an editor id and a path that the server listed itself. Read-only files cannot be opened this way.
+Safety: the commands come from Hub for Claude and your config file, never from the page. The page sends only an editor id and a path that the server listed itself. Read-only files cannot be opened this way.
 
 ### Make a skill from notes
 
@@ -334,24 +350,24 @@ The theme is light, dark or automatic. The choice is remembered in the browser.
 ## Command line
 
 ```
-claude-hub serve     # start the web interface
-claude-hub open      # start it in the background if needed and open the browser
-claude-hub sync      # link shared notes into every account (needs 2+ accounts); --remote also pulls and pushes
-claude-hub health    # print problems, exit 1 when there is an error
-claude-hub mcp       # read-only MCP server over stdio
+hub-for-claude serve     # start the web interface
+hub-for-claude open      # start it in the background if needed and open the browser
+hub-for-claude sync      # link shared notes into every account (needs 2+ accounts); --remote also pulls and pushes
+hub-for-claude health    # print problems, exit 1 when there is an error
+hub-for-claude mcp       # read-only MCP server over stdio
 ```
 
-Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). Environment: `CLAUDE_HUB_ROOT`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`.
+Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). Environment: `HUB_FOR_CLAUDE_ROOT`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`.
 
 ## MCP server
 
-`claude-hub mcp` runs a read-only [MCP](https://modelcontextprotocol.io) server over stdio, so Claude Code or another MCP client can read what the hub sees. Add it to Claude Code:
+`hub-for-claude mcp` runs a read-only [MCP](https://modelcontextprotocol.io) server over stdio, so Claude Code or another MCP client can read what the hub sees. Add it to Claude Code:
 
 ```
-claude mcp add --scope user claude-hub -- claude-hub mcp
+claude mcp add --scope user hub-for-claude -- hub-for-claude mcp
 ```
 
-Other clients use the command `claude-hub` with the argument `mcp`. Options such as `--root` and `--account` go before `mcp`.
+Other clients use the command `hub-for-claude` with the argument `mcp`. Options such as `--root` and `--account` go before `mcp`.
 
 | Tool | Gives |
 |---|---|
@@ -380,21 +396,21 @@ The hub only hands out the notes. Writing them to a shared repository is up to t
 
 ## App window
 
-`claude-hub open` shows the page in a standalone window when a Chromium-based browser is installed (Chromium, Chrome, Brave or Edge, on Linux or macOS). The window uses its own browser profile in `~/.local/share/claude-hub/window-profile`, so it does not touch your normal browser. Without such a browser it opens a normal tab. Use `claude-hub open --tab` to force a tab. Firefox and Safari have no app-window mode.
+`hub-for-claude open` shows the page in a standalone window when a Chromium-based browser is installed (Chromium, Chrome, Brave or Edge, on Linux or macOS). The window uses its own browser profile in `~/.local/share/hub-for-claude/window-profile`, so it does not touch your normal browser. Without such a browser it opens a normal tab. Use `hub-for-claude open --tab` to force a tab. Firefox and Safari have no app-window mode.
 
 ![App window](docs/app-window.jpg)
 
 ## Launcher entry (optional)
 
-On Linux, `packaging/claude-hub.desktop` starts `claude-hub open`. Install it for your user:
+On Linux, `packaging/hub-for-claude.desktop` starts `hub-for-claude open`. Install it for your user:
 
 ```
-install -Dm644 packaging/claude-hub.desktop ~/.local/share/applications/claude-hub.desktop
+install -Dm644 packaging/hub-for-claude.desktop ~/.local/share/applications/hub-for-claude.desktop
 ```
 
-Launchers often have a short `PATH`. If it does not start, edit the `Exec=` line to use the absolute path from `command -v claude-hub`.
+Launchers often have a short `PATH`. If it does not start, edit the `Exec=` line to use the absolute path from `command -v hub-for-claude`.
 
-On macOS, make a Shortcuts or Automator action that runs `claude-hub open`, or just keep a terminal alias.
+On macOS, make a Shortcuts or Automator action that runs `hub-for-claude open`, or just keep a terminal alias.
 
 ## Security
 
@@ -402,7 +418,7 @@ On macOS, make a Shortcuts or Automator action that runs `claude-hub open`, or j
 - The server binds to `127.0.0.1` only. It refuses requests with another `Host` header, refuses writes that lack the `X-Requested-With` header, and sends a Content Security Policy that blocks inline scripts.
 - Raw HTML in a note is not rendered.
 - Only files and entries that the server listed itself can be read, edited or removed.
-- The only network traffic is the update check (see Updates): a request to the GitHub API for the newest release, with no data about you. Set `CLAUDE_HUB_NO_UPDATE_CHECK=1` to turn it off. Fonts and scripts are served from the package.
+- The only network traffic is the update check (see Updates): a request to the GitHub API for the newest release, with no data about you. Set `HUB_FOR_CLAUDE_NO_UPDATE_CHECK=1` to turn it off. Fonts and scripts are served from the package.
 - Claude reads your notes and instruction files as instructions. Treat write access to them as sensitive.
 - Do not put customer data or other personal data in notes that you share with an AI tool.
 
@@ -426,7 +442,7 @@ The hub shows its version next to the name. When a newer release exists, a bar a
 3. installs it with the tool that installed the hub (`uv tool install --force`, `pipx install --force` or `pip install --upgrade`),
 4. offers a `Restart now` button that starts the server again and reloads the page.
 
-A copy that runs from a source checkout is never updated this way; the bar then tells you to use `git pull`. The checksum protects the download, not the release itself: you trust the GitHub repository of this project. The check runs at most once every six hours and only asks for the newest release. `CLAUDE_HUB_NO_UPDATE_CHECK=1` turns it off.
+A copy that runs from a source checkout is never updated this way; the bar then tells you to use `git pull`. The checksum protects the download, not the release itself: you trust the GitHub repository of this project. The check runs at most once every six hours and only asks for the newest release. `HUB_FOR_CLAUDE_NO_UPDATE_CHECK=1` turns it off.
 
 ## Feedback
 
@@ -436,11 +452,11 @@ The `Feedback` button in the top bar opens a new GitHub issue in the browser: an
 
 ## Troubleshooting
 
-- **"No accounts found"**: Claude Hub could not find a `projects` folder. Check `--root` or pass `--account NAME=DIR`.
+- **"No accounts found"**: Hub for Claude could not find a `projects` folder. Check `--root` or pass `--account NAME=DIR`.
 - **Port in use**: pick another with `--port`.
 - **Nothing happens on `sync`**: with one account there is nothing to share.
 - **A save fails with "changed on disk"**: reload the note and apply your edit again.
-- **The GUI stops after 30 minutes**: that is the idle timeout of `claude-hub open`. Run `claude-hub serve` to keep it running.
+- **The GUI stops after you close the window**: `hub-for-claude open` stops its server after 30 idle minutes. An open page keeps the server running. Run `hub-for-claude serve` to keep it running without a page.
 
 ## Development
 
