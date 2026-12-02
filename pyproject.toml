@@ -1,6 +1,6 @@
 [project]
 name = "claude-hub"
-version = "0.2.0"
+version = "0.3.0"
 description = "A local web app to browse, edit and clean up Claude Code memory notes, project instruction files and installed tools, and to share notes between accounts"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -38,7 +38,7 @@ pipx install git+https://github.com/stevendejongnl/claude-hub
 From a release (each release on GitHub has a wheel):
 
 ```
-uv tool install https://github.com/stevendejongnl/claude-hub/releases/download/v0.2.0/claude_hub-0.2.0-py3-none-any.whl
+uv tool install https://github.com/stevendejongnl/claude-hub/releases/download/v0.3.0/claude_hub-0.3.0-py3-none-any.whl
 ```
 
 From a clone:
