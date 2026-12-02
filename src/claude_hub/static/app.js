@@ -6,6 +6,7 @@ const state = {
   filters: { scope: "", type: "", project: "", age: "", query: "" },
   cleanup: [],
   healthItems: [],
+  usage: null,
   projects: [],
   project: null,
   inventory: null,
@@ -803,10 +804,71 @@ function accountChips(accounts) {
   return accounts.map((account) => chip(account, account));
 }
 
-function toolRow({ title, detail, mono, chips, openPath }) {
+function normalName(name) {
+  return String(name).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
+function combineUsage(entries) {
+  if (!entries.length) return null;
+  const tools = new Map();
+  for (const entry of entries) for (const tool of entry.top_tools) tools.set(tool.name, (tools.get(tool.name) || 0) + tool.count);
+  return {
+    count: entries.reduce((sum, entry) => sum + entry.count, 0),
+    recent: entries.reduce((sum, entry) => sum + entry.recent, 0),
+    last: entries.map((entry) => entry.last).sort().pop(),
+    first: entries.map((entry) => entry.first).filter(Boolean).sort()[0] || "",
+    projects: Math.max(...entries.map((entry) => entry.projects)),
+    top_tools: [...tools].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 3),
+  };
+}
+
+function usageEntries(prefix, match) {
+  const usage = state.usage ? state.usage.usage : {};
+  return Object.keys(usage).filter((key) => key.startsWith(prefix) && match(key.slice(prefix.length))).map((key) => usage[key]);
+}
+
+function usageFor(category, record) {
+  const name = record.name;
+  const exact = (prefix) => combineUsage(usageEntries(prefix, (found) => found === name));
+  if (category === "skills") return exact("skill:");
+  if (category === "commands") return exact("command:");
+  if (category === "agents") return exact("agent:");
+  const slug = normalName(name);
+  if (category === "mcp_servers") return combineUsage(usageEntries("mcp:", (found) => found === slug || found.endsWith(`_${slug}`)));
+  if (category !== "plugins") return null;
+  const owned = (found) => found.startsWith(`${name}:`);
+  const mine = ["skill:", "command:", "agent:"].flatMap((prefix) => usageEntries(prefix, owned));
+  return combineUsage(mine.concat(usageEntries("mcp:", (found) => found.startsWith(`plugin_${slug}_`))));
+}
+
+function statusPart(label, value) {
+  const part = makeElement("span", "status-part");
+  part.append(makeElement("span", "status-label", label), makeElement("span", "status-value", value));
+  return part;
+}
+
+function statusLine(usage) {
+  const line = makeElement("div", "statusline");
+  if (!state.usage) return null;
+  if (!usage) {
+    line.appendChild(makeElement("span", "status-label", state.usage.ready ? "never used in your sessions" : "counting..."));
+    return line;
+  }
+  const last = usage.last ? relativeTime(usage.last.slice(0, 16).replace("T", " ")) : "-";
+  line.append(statusPart("last used", last), statusPart("total", String(usage.count)), statusPart("30 days", String(usage.recent)),
+    statusPart("projects", String(usage.projects)), statusPart("first", usage.first || "-"));
+  if (usage.top_tools.length) {
+    line.appendChild(statusPart("top", usage.top_tools.map((tool) => `${tool.name} ${tool.count}`).join(", ")));
+  }
+  return line;
+}
+
+function toolRow({ title, detail, mono, chips, openPath, usage }) {
   const item = makeElement("li", "row");
   item.appendChild(makeElement("div", "row-title", title));
   if (detail) item.appendChild(makeElement("div", `row-detail${mono ? " mono" : ""}`, detail));
+  const status = usage === undefined ? null : statusLine(usage);
+  if (status) item.appendChild(status);
   const chipBox = makeElement("div", "chips");
   chipBox.append(...chips);
   item.appendChild(chipBox);
@@ -821,13 +883,15 @@ function contentsText(contents) {
 }
 
 const TOOL_ROWS = {
-  skills: (record) => toolRow({ title: record.name, detail: record.description, chips: accountChips(record.accounts), openPath: record.path }),
-  plugins: (record) => toolRow({
+  skills: (record, usage) => toolRow({ usage, title: record.name, detail: record.description, chips: accountChips(record.accounts), openPath: record.path }),
+  plugins: (record, usage) => toolRow({
+    usage,
     title: `${record.name} ${record.version}`.trim(),
     detail: [record.description, contentsText(record.contents || {}), record.marketplace].filter(Boolean).join(" - "),
     chips: [chip(record.enabled ? "enabled" : "off", record.enabled ? "on" : "off"), ...accountChips(record.accounts)],
   }),
-  mcp_servers: (record) => toolRow({
+  mcp_servers: (record, usage) => toolRow({
+    usage,
     title: record.name,
     detail: record.target,
     mono: true,
@@ -844,8 +908,8 @@ const TOOL_ROWS = {
     mono: true,
     chips: accountChips(record.accounts),
   }),
-  commands: (record) => toolRow({ title: record.name, chips: accountChips(record.accounts), openPath: record.path }),
-  agents: (record) => toolRow({ title: record.name, chips: accountChips(record.accounts), openPath: record.path }),
+  commands: (record, usage) => toolRow({ usage, title: record.name, chips: accountChips(record.accounts), openPath: record.path }),
+  agents: (record, usage) => toolRow({ usage, title: record.name, chips: accountChips(record.accounts), openPath: record.path }),
 };
 
 function renderToolTabs() {
@@ -868,13 +932,24 @@ function renderTools() {
   renderToolTabs();
   const query = state.filters.query.trim().toLowerCase();
   const records = state.inventory[state.toolCategory].filter((record) => !query || JSON.stringify(record).toLowerCase().includes(query));
-  element("tool-list").replaceChildren(...records.map(TOOL_ROWS[state.toolCategory]));
+  element("tool-list").replaceChildren(...records.map((record) => TOOL_ROWS[state.toolCategory](record, usageFor(state.toolCategory, record))));
   element("tool-empty").hidden = records.length > 0;
+}
+
+async function loadUsage() {
+  try {
+    state.usage = await api("/api/usage");
+  } catch (problem) {
+    return;
+  }
+  renderTools();
+  if (!state.usage.ready) setTimeout(loadUsage, 2000);
 }
 
 async function loadInventory() {
   state.inventory = await api("/api/inventory");
   renderTools();
+  loadUsage();
 }
 
 /* ---------- file view ---------- */

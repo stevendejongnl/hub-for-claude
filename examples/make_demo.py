@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -128,6 +129,24 @@ def write_tools(config_dir, account):
     write_text(config_dir / ".claude.json", json.dumps({"mcpServers": servers}, indent=2))
 
 
+def usage_event(days_ago, name, arguments):
+    moment = datetime.now(timezone.utc) - timedelta(days=days_ago)
+    block = {"type": "tool_use", "name": name, "input": arguments}
+    return {"timestamp": moment.strftime("%Y-%m-%dT%H:%M:%S.000Z"), "message": {"content": [block]}}
+
+
+def write_usage(config_dir, account, slug):
+    """A small fake transcript, so the tool cards have a status line to show."""
+    events = [usage_event(day, "mcp__docs__search_pages", {}) for day in (0, 1, 1, 3, 12)]
+    events += [usage_event(day, "mcp__docs__read_page", {}) for day in (1, 3, 30)]
+    if account != "work":
+        events += [usage_event(day, "Skill", {"skill": "review"}) for day in (1, 2, 2, 5, 9, 20, 40)]
+    if account == "work":
+        events += [usage_event(day, "Skill", {"skill": "deploy"}) for day in (4, 11)]
+    path = config_dir / "projects" / slug / "session.jsonl"
+    write_text(path, "\n".join(json.dumps(event) for event in events) + "\n")
+
+
 def build_account(home, config_dir, account, single):
     write_tools(config_dir, account)
     rows = [(account, *row[1:5], None, *row[6:]) if single else row for row in NOTES if single or row[0] == account]
@@ -136,6 +155,7 @@ def build_account(home, config_dir, account, single):
         slug = slug_for(home, row[1])
         path = write_note(config_dir, slug, row)
         by_slug.setdefault(slug, []).append((path.stem, row[4]))
+    write_usage(config_dir, account, next(iter(by_slug)))
     for slug, entries in by_slug.items():
         write_index(config_dir, slug, [entry for entry in entries if entry[0] not in UNINDEXED])
 

@@ -49,6 +49,11 @@ def default_trash():
     return data_home / "claude-hub" / "trash"
 
 
+def usage_cache_path():
+    cache_home = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+    return cache_home / "claude-hub" / "usage.json"
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="claude-hub")
     parser.add_argument("--root", type=Path, default=default_root(), help="the .claude directory (default: ~/.claude)")
@@ -203,7 +208,8 @@ def run_health(layout):
 
 def run_serve(layout, port, open_browser, idle_minutes):
     hosts = {f"{HOST}:{port}", f"localhost:{port}"}
-    app = server.create_app(layout, default_trash(), hosts)
+    app = server.create_app(layout, default_trash(), hosts, usage_cache_path())
+    app.state.usage.start()
     uvicorn_server = uvicorn.Server(uvicorn.Config(app, host=HOST, port=port, log_level="warning"))
     if open_browser:
         threading.Timer(1.0, webbrowser.open, args=[f"http://{HOST}:{port}/"]).start()

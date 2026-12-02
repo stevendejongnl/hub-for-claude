@@ -178,6 +178,8 @@ Each project shows its notes for every account and the instruction files found i
 
 A read-only inventory per account: skills, plugins, MCP servers, hooks, commands and agents, with where each one comes from. You can open the files of skills, commands and agents to read them. The tool does not enable, install or edit anything here.
 
+Every card has a status line: when it was last used, how often in total and in the last 30 days, in how many projects, when it was first used, and for MCP servers the tools you call most. The numbers come from your session transcripts (`projects/*/*.jsonl`): the hub only counts skill, agent, command and MCP tool calls and keeps dates and counts, never the text. The first scan can take a few seconds; the result is cached in `~/.cache/claude-hub/usage.json` and later scans only read changed files. Hooks have no usage data.
+
 MCP secrets are never shown. Env and header values are not sent to the browser, URL paths and query strings are masked, and arguments after flags such as `--token` are masked.
 
 ### Cleanup

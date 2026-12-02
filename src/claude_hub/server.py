@@ -10,7 +10,7 @@ from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from claude_hub import catalog, cleanup, external, files, health, inventory, projects, skills, sync
+from claude_hub import catalog, cleanup, external, files, health, inventory, projects, skills, sync, usage
 
 STATIC_DIRECTORY = Path(__file__).parent / "static"
 SCAN_SECONDS = 30
@@ -231,6 +231,13 @@ async def get_project(request):
     return error_response("unknown project", 404)
 
 
+async def get_usage(request):
+    index = request.app.state.usage
+    if not index.finished or request.query_params.get("refresh") == "1":
+        index.start()
+    return JSONResponse(index.snapshot())
+
+
 async def get_inventory(request):
     return JSONResponse(current_scan(request.app, request.query_params.get("refresh") == "1")["tools"])
 
@@ -286,7 +293,7 @@ async def get_accounts(request):
     return JSONResponse(request.app.state.layout.account_names())
 
 
-def create_app(layout, trash_root, allowed_hosts):
+def create_app(layout, trash_root, allowed_hosts, usage_cache=None):
     routes = [
         Route("/", index_page),
         Route("/api/accounts", get_accounts),
@@ -305,6 +312,7 @@ def create_app(layout, trash_root, allowed_hosts):
         Route("/api/projects", list_projects),
         Route("/api/project", get_project),
         Route("/api/inventory", get_inventory),
+        Route("/api/usage", get_usage),
         Route("/api/file", get_file),
         Route("/api/file", put_file, methods=["PUT"]),
         Route("/api/merge", post_merge, methods=["POST"]),
@@ -318,4 +326,5 @@ def create_app(layout, trash_root, allowed_hosts):
     app.state.trash_root = Path(trash_root)
     app.state.last_request = time.monotonic()
     app.state.scan_cache = None
+    app.state.usage = usage.UsageIndex(layout, usage_cache)
     return app
