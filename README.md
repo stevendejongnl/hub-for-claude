@@ -359,7 +359,16 @@ On macOS, make a Shortcuts or Automator action that runs `claude-hub open`, or j
 
 ## Updates
 
-Releases are built by GitHub Actions. When a push to `main` has a version in `pyproject.toml` that has no release yet, the workflow runs the tests, builds the wheel and source archive and publishes a GitHub release with them (`.github/workflows/release.yml`). To make a release: bump `version` in `pyproject.toml` and merge to `main`.
+Releases are made by [semantic-release](https://semantic-release.gitbook.io) in GitHub Actions (`.github/workflows/release.yml`, rules in `.releaserc.json`). On each push to `main` it reads the [conventional commits](https://www.conventionalcommits.org) since the last release tag:
+
+| Commit | Release |
+|---|---|
+| `fix:`, `perf:`, `refactor:`, `revert:` | patch |
+| `feat:` | minor |
+| `feat!:` or a `BREAKING CHANGE:` footer | major |
+| anything else | none |
+
+When there is something to release, it writes the new version to `pyproject.toml`, `uv.lock` and the README, builds the wheel and source archive, commits to `main` and publishes a GitHub release. Do not change the version by hand. With squash merges, the pull request title must follow this form.
 
 The hub shows its version next to the name. When a newer release exists, a bar appears under the top bar with a link to the release notes and an `Update now` button. A click on the button (confirmed with a second click):
 
