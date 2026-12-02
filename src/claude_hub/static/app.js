@@ -17,6 +17,8 @@ const state = {
   current: null,
   selectedKey: null,
   editing: false,
+  picking: false,
+  picked: new Set(),
 };
 const element = (id) => document.getElementById(id);
 const ARM_SECONDS = 5;
@@ -223,9 +225,11 @@ function noteCard(note) {
   foot.append(chip(note.account, accountClass(note.account)), chip(note.type));
   foot.appendChild(makeElement("span", "when", relativeTime(note.modified)));
   card.appendChild(foot);
-  card.addEventListener("click", () => openNote(note));
+  if (state.picking) addPickBox(card, note);
+  const activate = () => (state.picking ? togglePicked(note) : openNote(note));
+  card.addEventListener("click", activate);
   card.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") openNote(note);
+    if (event.key === "Enter") activate();
   });
   item.appendChild(card);
   return item;

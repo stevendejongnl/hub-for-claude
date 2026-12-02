@@ -511,3 +511,19 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .chip.acct-d { background: var(--border); color: var(--muted); }
 .unshare-buttons { display: contents; }
 .unshare-buttons[hidden] { display: none; }
+
+.pick-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.pick-bar[hidden] { display: none; }
+.pick-bar .muted { flex: 1; }
+.note-card .pick-box { float: right; width: 16px; height: 16px; margin: 2px 0 0 8px; }
+.note-card.picked { outline: 2px solid var(--accent); }
+.skill-box { padding: 18px; gap: 10px; max-height: 84vh; overflow: auto; }
+.skill-title { margin: 0; font-size: 18px; }
+.skill-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.skill-field input, .skill-field select, .skill-field textarea { font: inherit; color: var(--text); }
+.skill-box .skill-field input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+#skill-text { min-height: 220px; font-family: ui-monospace, monospace; font-size: 12px; }
+.skill-problem { color: var(--danger); font-size: 13px; margin: 0; }
+.skill-problem[hidden] { display: none; }
+.skill-warning { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; background: var(--warn-soft, rgba(200, 140, 40, 0.18)); }
+.skill-warning[hidden] { display: none; }

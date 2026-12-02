@@ -196,6 +196,17 @@ Dangling links, notes missing from the index, index lines without a file, near-d
 
 The work terms check helps you avoid sharing work details by accident. It has no terms by default. Put your own regular expressions, one per line, in `~/.config/claude-hub/work-terms.txt` (or `$XDG_CONFIG_HOME/claude-hub/work-terms.txt`), for example `\bacme\b` and `\bPROJ-\d+\b`. A hit is a warning only.
 
+### Make a skill from notes
+
+![Make a skill](docs/skill.jpg)
+
+Press `Select` above the note list, click one or more notes, then `Make skill`. Or open a note and press `Make skill`. A dialog asks for a name (lowercase words with hyphens), a description that says when Claude should use the skill, and the account to save it in. It shows the generated `SKILL.md`, which you can edit before saving: one section per note, without the note front matter. The skill is written to `<account>/skills/<name>/SKILL.md`, and an existing skill is never overwritten. The notes themselves do not change.
+
+Two things to know:
+
+- A skill is a copy. Editing a note later does not update the skill.
+- If your accounts use one shared `skills` folder (for example a symlink), a skill made in one account shows up in all of them. The dialog warns about this, and also when the text matches your work terms (see Health below). Check before you make a skill from work notes in that case.
+
 ### Launcher
 
 ![Launcher](docs/launcher.jpg)

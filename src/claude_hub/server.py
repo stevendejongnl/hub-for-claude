@@ -10,7 +10,7 @@ from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from claude_hub import catalog, cleanup, files, health, inventory, projects, sync
+from claude_hub import catalog, cleanup, files, health, inventory, projects, skills, sync
 
 STATIC_DIRECTORY = Path(__file__).parent / "static"
 SCAN_SECONDS = 30
@@ -163,6 +163,28 @@ async def post_merge(request):
     return JSONResponse({"trash": str(destination)})
 
 
+async def post_skill_preview(request):
+    body = await request.json()
+    try:
+        references = [reference_from(note) for note in body["notes"]]
+        preview = skills.preview_skill(
+            request.app.state.layout, body["account"], body["name"], body.get("description", ""), references
+        )
+    except (ValueError, KeyError, OSError) as problem:
+        return error_response(str(problem), 400)
+    return JSONResponse(preview)
+
+
+async def post_skill(request):
+    body = await request.json()
+    try:
+        path = skills.create_skill(request.app.state.layout, body["account"], body["name"], body["text"])
+    except (ValueError, KeyError, OSError) as problem:
+        return error_response(str(problem), 400)
+    request.app.state.scan_cache = None
+    return JSONResponse({"path": str(path)})
+
+
 def current_scan(app, refresh=False):
     """Scanning every project folder takes a moment, so keep the result for a short while."""
     cache = app.state.scan_cache
@@ -258,6 +280,8 @@ def create_app(layout, trash_root, allowed_hosts):
         Route("/api/file", get_file),
         Route("/api/file", put_file, methods=["PUT"]),
         Route("/api/merge", post_merge, methods=["POST"]),
+        Route("/api/skill/preview", post_skill_preview, methods=["POST"]),
+        Route("/api/skill", post_skill, methods=["POST"]),
         Mount("/static", StaticFiles(directory=STATIC_DIRECTORY)),
     ]
     middleware = [Middleware(LocalOnlyMiddleware, allowed_hosts=set(allowed_hosts))]

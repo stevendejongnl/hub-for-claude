@@ -56,10 +56,16 @@
       <section class="list-pane" aria-label="Notes">
         <div class="list-head">
           <p id="count" class="muted"></p>
+          <button id="pick-button" type="button" class="ghost" title="Pick notes to turn into a skill">Select</button>
           <select id="sort-order" aria-label="Sort order">
             <option value="recent">Recently changed</option>
             <option value="name">Name</option>
           </select>
+        </div>
+        <div id="pick-bar" class="pick-bar" hidden>
+          <span id="pick-count" class="muted small"></span>
+          <button id="pick-make" type="button" class="primary" disabled>Make skill</button>
+          <button id="pick-cancel" type="button">Cancel</button>
         </div>
         <ul id="notes-list" class="note-list"></ul>
         <p id="list-empty" class="empty-text" hidden>No notes match these filters.</p>
@@ -83,6 +89,7 @@
             <div class="actions">
               <button id="edit-button" type="button" class="primary">Edit</button>
               <button id="share-button" type="button">Share with all accounts</button>
+              <button id="skill-button" type="button">Make skill</button>
               <span id="unshare-buttons" class="unshare-buttons"></span>
               <span class="spacer"></span>
               <button id="delete-button" type="button" class="danger">Delete</button>
@@ -222,7 +229,35 @@
       <p class="palette-foot muted small"><kbd>Up</kbd> <kbd>Down</kbd> move <kbd>Enter</kbd> open <kbd>Esc</kbd> close</p>
     </div>
   </div>
+  <div id="skill-dialog" class="palette" hidden>
+    <div id="skill-backdrop" class="palette-backdrop"></div>
+    <div class="palette-box skill-box" role="dialog" aria-modal="true" aria-label="Make a skill from notes">
+      <h2 class="skill-title">Make a skill</h2>
+      <p id="skill-sources" class="muted small"></p>
+      <label class="skill-field">Name
+        <input id="skill-name" type="text" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="skill-field">Description (say when Claude should use it)
+        <input id="skill-description" type="text" autocomplete="off" placeholder="Use when ...">
+      </label>
+      <label class="skill-field">Save in account
+        <select id="skill-account"></select>
+      </label>
+      <label class="skill-field">SKILL.md (changing the fields above rebuilds this text)
+        <textarea id="skill-text" spellcheck="false"></textarea>
+      </label>
+      <p id="skill-path" class="muted small"></p>
+      <p id="skill-warning" class="skill-warning" hidden></p>
+      <p id="skill-problem" class="skill-problem" hidden></p>
+      <div class="actions">
+        <button id="skill-create" type="button" class="primary">Create skill</button>
+        <button id="skill-cancel" type="button">Cancel</button>
+        <span class="muted small">The notes stay as they are.</span>
+      </div>
+    </div>
+  </div>
   <script src="/static/app.js"></script>
+  <script src="/static/skill_maker.js"></script>
   <script src="/static/palette.js"></script>
 </body>
 </html>
