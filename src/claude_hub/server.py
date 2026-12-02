@@ -15,7 +15,9 @@ from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from claude_hub import catalog, cleanup, external, files, health, inventory, projects, skills, sync, updates, usage
+from claude_hub import (
+    catalog, cleanup, external, files, health, inventory, projects, removal, skills, sync, updates, usage,
+)
 
 STATIC_DIRECTORY = Path(__file__).parent / "static"
 SCAN_SECONDS = 30
@@ -274,6 +276,22 @@ async def get_inventory(request):
     return JSONResponse(current_scan(request.app, request.query_params.get("refresh") == "1")["tools"])
 
 
+async def post_remove_tool(request):
+    body = await request.json()
+    if body.get("confirm") is not True:
+        return error_response("confirmation required", 400)
+    state = request.app.state
+    try:
+        destination = await run_in_threadpool(
+            removal.remove, state.layout, state.trash_root, body["category"], body["id"]
+        )
+    except (ValueError, KeyError, OSError) as problem:
+        return error_response(str(problem), 400)
+    finally:
+        state.scan_cache = None
+    return JSONResponse({"trash": str(destination) if destination else ""})
+
+
 def known_file(request, path):
     kind = current_scan(request.app)["known"].get(path)
     if kind is None:
@@ -356,6 +374,7 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None):
         Route("/api/project", get_project),
         Route("/api/inventory", get_inventory),
         Route("/api/usage", get_usage),
+        Route("/api/tools/remove", post_remove_tool, methods=["POST"]),
         Route("/api/about", get_about),
         Route("/api/update", post_update, methods=["POST"]),
         Route("/api/restart", post_restart, methods=["POST"]),

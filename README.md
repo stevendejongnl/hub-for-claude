@@ -4,7 +4,7 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 
 - Browse, search and edit your Claude Code memory notes.
 - Edit instruction files (`CLAUDE.md`, `AGENTS.md` and similar) in place, grouped by project.
-- See what each account has set up: skills, plugins, MCP servers, hooks, commands and agents (read-only, secrets hidden).
+- See what each account has set up: skills, plugins, MCP servers, hooks, commands and agents (secrets hidden), and remove what you do not need.
 - Find stale notes and clean them up. Nothing is deleted for good.
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
 - Let Claude Code and other tools read all of this through a read-only MCP server.
@@ -183,9 +183,20 @@ Each project shows its notes for every account and the instruction files found i
 
 ![Tools view](docs/tools.jpg)
 
-A read-only inventory per account: skills, plugins, MCP servers, hooks, commands and agents, with where each one comes from. You can open the files of skills, commands and agents to read them. The tool does not enable, install or edit anything here.
+An inventory per account: skills, plugins, MCP servers, hooks, commands and agents, with where each one comes from. You can open the files of skills, commands and agents to read them. Filter the list by account and usage, and sort it by name, last use or number of uses.
 
-Every card has a status line: when it was last used, how often in total and in the last 30 days, in how many projects, when it was first used, and for MCP servers the tools you call most. The numbers come from your session transcripts (`projects/*/*.jsonl`): the hub only counts skill, agent, command and MCP tool calls and keeps dates and counts, never the text. The first scan can take a few seconds; the result is cached in `~/.cache/claude-hub/usage.json` and later scans only read changed files. Hooks have no usage data.
+Each card can be removed. The button asks for a second click and names the accounts it applies to.
+
+| Entry | Button | What happens |
+|---|---|---|
+| Skill, command, agent | Delete | The skill folder or file moves to the trash |
+| MCP server | Unregister | Removed from `.claude.json`; the definition is saved in the trash |
+| Hook | Unregister | Removed from `settings.json`; a copy of the file is saved in the trash |
+| Plugin | Uninstall | Runs `claude plugin uninstall` for each account (user scope only) |
+
+Restart running Claude Code sessions after a removal. If you sync your configuration between machines, a removed entry can come back from the other machine.
+
+Every card has a status line: when it was last used, how often in total and in the last 30 days, in how many projects, when it was first used, and for MCP servers the tools you call most. The numbers come from your session transcripts (`projects/*/*.jsonl`): the hub only counts skill, agent, command and MCP tool calls, and shell commands that run a script of a skill directly. It keeps names, dates and counts, never the text. Commands built into Claude Code are not counted as skills. The first scan can take a few seconds; the result is cached in `~/.cache/claude-hub/usage.json` and later scans only read changed files. Hooks have no usage data.
 
 MCP secrets are never shown. Env and header values are not sent to the browser, URL paths and query strings are masked, and arguments after flags such as `--token` are masked.
 
@@ -352,7 +363,7 @@ On macOS, make a Shortcuts or Automator action that runs `claude-hub open`, or j
 - The MCP server gives the connected client the full text of your notes and instruction files, from every account the hub finds. Connect only clients you trust with that.
 - The server binds to `127.0.0.1` only. It refuses requests with another `Host` header, refuses writes that lack the `X-Requested-With` header, and sends a Content Security Policy that blocks inline scripts.
 - Raw HTML in a note is not rendered.
-- Only files that the server listed itself can be read, edited or trashed.
+- Only files and entries that the server listed itself can be read, edited or removed.
 - The only network traffic is the update check (see Updates): a request to the GitHub API for the newest release, with no data about you. Set `CLAUDE_HUB_NO_UPDATE_CHECK=1` to turn it off. Fonts and scripts are served from the package.
 - Claude reads your notes and instruction files as instructions. Treat write access to them as sensitive.
 - Do not put customer data or other personal data in notes that you share with an AI tool.

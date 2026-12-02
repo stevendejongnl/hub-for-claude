@@ -156,8 +156,27 @@
     <main id="tools-view" class="health" hidden>
       <header class="health-head">
         <h2>Skills, plugins and servers</h2>
-        <p class="muted">What each account has set up. This view is read-only and secret values are hidden.</p>
+        <p class="muted">What each account has set up. Secret values are hidden. Removed files and settings are saved in the trash.</p>
         <div id="tool-tabs" class="chips"></div>
+        <div class="tool-filters">
+          <label>Account <select id="tool-account"></select></label>
+          <label class="usage-only">Usage
+            <select id="tool-used">
+              <option value="">All</option>
+              <option value="used">Used</option>
+              <option value="never">Never used</option>
+              <option value="idle">Not used in 30 days</option>
+            </select>
+          </label>
+          <label class="usage-only">Sort
+            <select id="tool-sort">
+              <option value="name">Name</option>
+              <option value="last">Last used</option>
+              <option value="count">Most used</option>
+            </select>
+          </label>
+          <span id="tool-count" class="muted small" aria-live="polite"></span>
+        </div>
       </header>
       <p id="tool-empty" class="empty-text" hidden>Nothing found.</p>
       <ul id="tool-list" class="health-list"></ul>

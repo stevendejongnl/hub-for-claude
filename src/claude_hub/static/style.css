@@ -455,6 +455,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .row .chips { grid-column: 1; margin-top: 4px; }
 .row button { grid-column: 2; grid-row: 1 / span 3; }
 .tool-tabs button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.tool-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+.tool-filters .usage-only[hidden] { display: none; }
+.row .row-actions { grid-column: 2; grid-row: 1 / span 3; display: flex; gap: 6px; }
 #file-view article { max-width: 900px; margin: 0 auto; }
 #file-back { margin-bottom: 12px; }
 .chip.on { background: var(--personal-soft); color: var(--personal); }

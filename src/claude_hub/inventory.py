@@ -3,6 +3,7 @@
 Everything here is read-only. Secrets in the configuration are hidden before they leave this module.
 """
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -142,9 +143,24 @@ def hook_records(roots):
     return merge_accounts(records, lambda record: (record["name"], record["matcher"], record["command"]))
 
 
+IDENTITY_FIELDS = {
+    "skills": ("path",),
+    "plugins": ("name", "marketplace", "enabled"),
+    "mcp_servers": ("name", "scope", "project", "target"),
+    "hooks": ("name", "matcher", "command"),
+    "commands": ("path",),
+    "agents": ("path",),
+}
+
+
+def identify(category, record):
+    values = json.dumps([category, *(record[field] for field in IDENTITY_FIELDS[category])])
+    return hashlib.sha256(values.encode("utf-8")).hexdigest()[:16]
+
+
 def build_inventory(layout):
     roots = account_roots(layout)
-    return {
+    found = {
         "skills": skill_records(roots),
         "plugins": plugin_records(roots),
         "mcp_servers": server_records(roots),
@@ -152,6 +168,10 @@ def build_inventory(layout):
         "commands": merge_accounts(markdown_records(roots, "commands", "command"), lambda record: record["path"]),
         "agents": merge_accounts(markdown_records(roots, "agents", "agent"), lambda record: record["path"]),
     }
+    for category, records in found.items():
+        for record in records:
+            record["id"] = identify(category, record)
+    return found
 
 
 def inventory_paths(inventory):

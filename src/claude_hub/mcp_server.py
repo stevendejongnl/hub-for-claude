@@ -251,7 +251,8 @@ def register_setup_tools(tool, reader):
     def get_usage(kind: str | None = None) -> dict[str, Any]:
         """Show how often and when skills, agents, commands and MCP servers were used, from the transcripts.
 
-        kind: skill, agent, command or mcp. A tool that is not in the result was never used.
+        kind: skill, script, agent, command or mcp. "script" counts commands that ran a script of a skill
+        directly. A tool that is not in the result was not seen in the transcripts.
         The first call can take some seconds.
         """
         reader.usage.scan()

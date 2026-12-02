@@ -1,4 +1,4 @@
-"""Count how often skills, MCP servers, agents and commands were used, from the session transcripts.
+"""Count how often skills, skill scripts, MCP servers, agents and commands were used, from the session transcripts.
 
 Transcripts are read-only input. Each transcript is scanned once and the result is cached by file size and
 modification time, so a later scan only reads files that changed. Only counts, dates and tool names are kept:
@@ -11,10 +11,20 @@ import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-CACHE_VERSION = 2
-PREFILTER = ('"Skill"', '"Agent"', '"Task"', '"mcp__', "<command-name>")
+CACHE_VERSION = 3
+PREFILTER = ('"Skill"', '"Agent"', '"Task"', '"mcp__', "<command-name>", "skills/")
 COMMAND_PATTERN = re.compile(r"<command-name>/?([^<\s]+)</command-name>")
 AGENT_TOOLS = ("Agent", "Task")
+SCRIPT_PATTERN = re.compile(
+    r"""(?:^|[;&|(\n]\s*(?:\w+=\S*\s+)*|\b(?:bash|sh|zsh|python3?|node|uv\s+run)\s+(?:-\S+\s+)*)"""
+    r"""["']?[^\s"';&|()]*\.claude[^\s"';&|()]*/skills/([\w.-]+)/[^\s"';&|()]+\.(?:sh|py|mjs|js)\b"""
+)
+BUILT_IN_COMMANDS = frozenset(
+    "add-dir agents autocompact bug chrome clear compact config context cost design-login doctor effort exit "
+    "export fast goal help hooks ide login logout mcp memory model permissions plugin rate-limit-options "
+    "release-notes reload-plugins rename resume rewind status statusline theme upgrade usage usage-credits "
+    "vim".split()
+)
 RECENT_DAYS = 30
 
 
@@ -38,10 +48,21 @@ def keys_for_block(block):
         return [(f"skill:{arguments['skill']}", None), (f"command:{arguments['skill']}", None)]
     if name in AGENT_TOOLS and arguments.get("subagent_type"):
         return [(f"agent:{arguments['subagent_type']}", None)]
+    if name == "Bash":
+        folders = SCRIPT_PATTERN.findall(str(arguments.get("command", "")))
+        return [(f"script:{folder}", None) for folder in sorted(set(folders))]
     if name.startswith("mcp__"):
         server, _, tool = name[5:].partition("__")
         return [(f"mcp:{normal(server)}", tool)]
     return []
+
+
+def count_commands(text, day, stats):
+    """A typed slash command can be a skill. The commands built into Claude Code are not."""
+    for command in COMMAND_PATTERN.findall(text):
+        bump(stats, f"command:{command}", day)
+        if command not in BUILT_IN_COMMANDS:
+            bump(stats, f"skill:{command}", day)
 
 
 def scan_event(event, stats):
@@ -50,18 +71,14 @@ def scan_event(event, stats):
         return
     content = (event.get("message") or {}).get("content")
     if isinstance(content, str):
-        for command in COMMAND_PATTERN.findall(content):
-            bump(stats, f"command:{command}", day)
-            bump(stats, f"skill:{command}", day)
+        count_commands(content, day, stats)
         return
     for block in content if isinstance(content, list) else []:
         if isinstance(block, dict) and block.get("type") == "tool_use":
             for key, tool in keys_for_block(block):
                 bump(stats, key, day, tool)
         elif isinstance(block, dict) and block.get("type") == "text":
-            for command in COMMAND_PATTERN.findall(str(block.get("text", ""))):
-                bump(stats, f"command:{command}", day)
-                bump(stats, f"skill:{command}", day)
+            count_commands(str(block.get("text", "")), day, stats)
 
 
 def scan_file(path):

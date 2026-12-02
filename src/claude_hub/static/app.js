@@ -11,6 +11,7 @@ const state = {
   project: null,
   inventory: null,
   toolCategory: "skills",
+  toolFilters: { account: "", used: "", sort: "name" },
   file: null,
   fileReturn: "projects",
   fileEditing: false,
@@ -46,7 +47,9 @@ function noteKey(note) {
 async function api(path, options = {}) {
   const headers = { "X-Requested-With": "claude-hub", "Content-Type": "application/json" };
   const response = await fetch(path, { ...options, headers });
-  const payload = await response.json();
+  const payload = await response.json().catch(() => {
+    throw new Error(`The server answered "${response.status} ${response.statusText}". Restart Claude Hub and try again.`);
+  });
   if (!response.ok) {
     throw new Error(payload.error || response.statusText);
   }
@@ -800,8 +803,18 @@ const TOOL_CATEGORIES = [
   ["agents", "Agents"],
 ];
 
+const OUTSIDE_LABEL = "not in your accounts";
+
+function accountLabel(account) {
+  return account === "default" && !state.accounts.includes(account) ? OUTSIDE_LABEL : account;
+}
+
+function shownAccounts(accounts) {
+  return accounts.includes("shared") ? ["shared"] : accounts;
+}
+
 function accountChips(accounts) {
-  return accounts.map((account) => chip(account, account));
+  return shownAccounts(accounts).map((account) => chip(accountLabel(account), account));
 }
 
 function normalName(name) {
@@ -827,10 +840,20 @@ function usageEntries(prefix, match) {
   return Object.keys(usage).filter((key) => key.startsWith(prefix) && match(key.slice(prefix.length))).map((key) => usage[key]);
 }
 
+function skillUsage(record) {
+  const matches = (found) => found === record.name || found === record.label;
+  const calls = combineUsage(usageEntries("skill:", matches));
+  const runs = combineUsage(usageEntries("script:", matches));
+  if (!runs) return calls;
+  const both = combineUsage([...usageEntries("skill:", matches), ...usageEntries("script:", matches)]);
+  const direct = { count: calls ? calls.count : 0, recent: calls ? calls.recent : 0 };
+  return { ...both, ...direct, scripts: runs.count, uses: both.count, recentUses: both.recent };
+}
+
 function usageFor(category, record) {
   const name = record.name;
   const exact = (prefix) => combineUsage(usageEntries(prefix, (found) => found === name));
-  if (category === "skills") return exact("skill:");
+  if (category === "skills") return skillUsage(record);
   if (category === "commands") return exact("command:");
   if (category === "agents") return exact("agent:");
   const slug = normalName(name);
@@ -857,13 +880,14 @@ function statusLine(usage) {
   const last = usage.last ? relativeTime(usage.last.slice(0, 16).replace("T", " ")) : "-";
   line.append(statusPart("last used", last), statusPart("total", String(usage.count)), statusPart("30 days", String(usage.recent)),
     statusPart("projects", String(usage.projects)), statusPart("first", usage.first || "-"));
+  if (usage.scripts) line.appendChild(statusPart("direct script runs", String(usage.scripts)));
   if (usage.top_tools.length) {
     line.appendChild(statusPart("top", usage.top_tools.map((tool) => `${tool.name} ${tool.count}`).join(", ")));
   }
   return line;
 }
 
-function toolRow({ title, detail, mono, chips, openPath, usage }) {
+function toolRow({ title, detail, mono, chips, openPath, usage, remove }) {
   const item = makeElement("li", "row");
   item.appendChild(makeElement("div", "row-title", title));
   if (detail) item.appendChild(makeElement("div", `row-detail${mono ? " mono" : ""}`, detail));
@@ -872,8 +896,43 @@ function toolRow({ title, detail, mono, chips, openPath, usage }) {
   const chipBox = makeElement("div", "chips");
   chipBox.append(...chips);
   item.appendChild(chipBox);
-  if (openPath) item.appendChild(rowButton("Open", () => openFile(openPath, "tools")));
+  const actions = makeElement("div", "row-actions");
+  if (openPath) actions.appendChild(rowButton("Open", () => openFile(openPath, "tools")));
+  if (remove) actions.appendChild(removeButton(remove));
+  item.appendChild(actions);
   return item;
+}
+
+const REMOVE_LABELS = {
+  skills: "Delete", commands: "Delete", agents: "Delete",
+  mcp_servers: "Unregister", hooks: "Unregister", plugins: "Uninstall",
+};
+
+function removalTarget(accounts) {
+  if (accounts.includes("shared")) return "all accounts";
+  return accounts.map((account) => (accountLabel(account) === OUTSIDE_LABEL ? "the default folder" : account)).join(", ");
+}
+
+function removeButton(record) {
+  const category = state.toolCategory;
+  const label = REMOVE_LABELS[category];
+  const button = makeElement("button", "danger", label);
+  button.type = "button";
+  armButton(button, `${label} from ${removalTarget(record.accounts)}?`, () => removeTool(category, record));
+  return button;
+}
+
+async function removeTool(category, record) {
+  try {
+    await post("/api/tools/remove", { category, id: record.id, confirm: true });
+  } catch (problem) {
+    showMessage(problem.message, true);
+    await loadInventory();
+    return;
+  }
+  await loadInventory();
+  const kept = category === "plugins" ? "Uninstalled." : "Removed. A copy is in the trash.";
+  showMessage(`${kept} Restart running Claude sessions to apply it.`);
 }
 
 function contentsText(contents) {
@@ -883,15 +942,17 @@ function contentsText(contents) {
 }
 
 const TOOL_ROWS = {
-  skills: (record, usage) => toolRow({ usage, title: record.name, detail: record.description, chips: accountChips(record.accounts), openPath: record.path }),
+  skills: (record, usage) => toolRow({ usage, title: record.name, detail: record.description, chips: accountChips(record.accounts), openPath: record.path, remove: record }),
   plugins: (record, usage) => toolRow({
     usage,
+    remove: record,
     title: `${record.name} ${record.version}`.trim(),
     detail: [record.description, contentsText(record.contents || {}), record.marketplace].filter(Boolean).join(" - "),
     chips: [chip(record.enabled ? "enabled" : "off", record.enabled ? "on" : "off"), ...accountChips(record.accounts)],
   }),
   mcp_servers: (record, usage) => toolRow({
     usage,
+    remove: record,
     title: record.name,
     detail: record.target,
     mono: true,
@@ -903,13 +964,14 @@ const TOOL_ROWS = {
     ],
   }),
   hooks: (record) => toolRow({
+    remove: record,
     title: record.matcher ? `${record.name} (${record.matcher})` : record.name,
     detail: record.command,
     mono: true,
     chips: accountChips(record.accounts),
   }),
-  commands: (record, usage) => toolRow({ usage, title: record.name, chips: accountChips(record.accounts), openPath: record.path }),
-  agents: (record, usage) => toolRow({ usage, title: record.name, chips: accountChips(record.accounts), openPath: record.path }),
+  commands: (record, usage) => toolRow({ usage, title: record.name, chips: accountChips(record.accounts), openPath: record.path, remove: record }),
+  agents: (record, usage) => toolRow({ usage, title: record.name, chips: accountChips(record.accounts), openPath: record.path, remove: record }),
 };
 
 function renderToolTabs() {
@@ -927,13 +989,57 @@ function renderToolTabs() {
   element("tool-tabs").replaceChildren(...buttons);
 }
 
+function renderAccountFilter() {
+  const found = new Set(state.inventory[state.toolCategory].flatMap((record) => record.accounts));
+  if (!found.has(state.toolFilters.account)) state.toolFilters.account = "";
+  const options = [new Option("All", ""), ...[...found].sort().map((account) => new Option(accountLabel(account), account))];
+  element("tool-account").replaceChildren(...options);
+  element("tool-account").value = state.toolFilters.account;
+}
+
+function passesUsage(usage, wanted) {
+  if (!wanted) return true;
+  if (wanted === "never") return !usage;
+  if (wanted === "used") return Boolean(usage);
+  return !usage || (usage.recentUses ?? usage.recent) === 0;
+}
+
+const TOOL_SORTS = {
+  name: () => 0,
+  last: (a, b) => (b.usage?.last || "").localeCompare(a.usage?.last || ""),
+  count: (a, b) => (b.usage?.uses ?? b.usage?.count ?? 0) - (a.usage?.uses ?? a.usage?.count ?? 0),
+};
+
+function filteredTools() {
+  const query = state.filters.query.trim().toLowerCase();
+  const { account, used, sort } = state.toolFilters;
+  const hasUsage = state.toolCategory !== "hooks" && Boolean(state.usage?.ready);
+  return state.inventory[state.toolCategory]
+    .filter((record) => !query || JSON.stringify(record).toLowerCase().includes(query))
+    .filter((record) => !account || record.accounts.includes(account))
+    .map((record) => ({ record, usage: usageFor(state.toolCategory, record) }))
+    .filter((entry) => !hasUsage || passesUsage(entry.usage, used))
+    .sort(hasUsage ? TOOL_SORTS[sort] : TOOL_SORTS.name);
+}
+
 function renderTools() {
   if (!state.inventory) return;
   renderToolTabs();
-  const query = state.filters.query.trim().toLowerCase();
-  const records = state.inventory[state.toolCategory].filter((record) => !query || JSON.stringify(record).toLowerCase().includes(query));
-  element("tool-list").replaceChildren(...records.map((record) => TOOL_ROWS[state.toolCategory](record, usageFor(state.toolCategory, record))));
-  element("tool-empty").hidden = records.length > 0;
+  renderAccountFilter();
+  for (const label of document.querySelectorAll(".tool-filters .usage-only")) label.hidden = state.toolCategory === "hooks";
+  const entries = filteredTools();
+  element("tool-list").replaceChildren(...entries.map((entry) => TOOL_ROWS[state.toolCategory](entry.record, entry.usage)));
+  element("tool-empty").hidden = entries.length > 0;
+  element("tool-count").textContent = `${entries.length} of ${state.inventory[state.toolCategory].length} shown`;
+}
+
+function wireToolFilters() {
+  for (const key of ["account", "used", "sort"]) {
+    element(`tool-${key}`).addEventListener("change", (event) => {
+      state.toolFilters[key] = event.target.value;
+      renderTools();
+    });
+  }
 }
 
 async function loadUsage() {
@@ -1109,6 +1215,7 @@ async function openFromHash() {
 }
 
 function wireFilters() {
+  wireToolFilters();
   element("search").addEventListener("input", (event) => {
     state.filters.query = event.target.value;
     renderAll();
