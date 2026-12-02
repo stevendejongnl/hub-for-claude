@@ -37,3 +37,9 @@ def write_note(layout):
         return path
 
     return write
+
+
+@pytest.fixture(autouse=True)
+def no_update_check(monkeypatch):
+    """Tests never talk to GitHub."""
+    monkeypatch.setenv("CLAUDE_HUB_NO_UPDATE_CHECK", "1")

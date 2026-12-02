@@ -11,6 +11,7 @@
   <header class="topbar">
     <a class="brand" href="#" aria-label="Claude Hub home">
       <span class="brand-name">Claude Hub</span>
+      <span id="version-label" class="version-label"></span>
     </a>
     <nav class="view-switch" role="tablist" aria-label="Views">
         <button role="tab" id="tab-notes" aria-selected="true">Notes</button>
@@ -26,10 +27,19 @@
     </label>
     <div class="topbar-actions">
       <button id="palette-button" type="button" class="ghost" aria-label="Open the search launcher">Search all <kbd>Ctrl K</kbd></button>
+      <span class="menu-wrap">
+        <button id="feedback-button" type="button" class="ghost" aria-haspopup="menu" aria-expanded="false">Feedback</button>
+        <ul id="feedback-menu" class="topbar-menu" role="menu" hidden></ul>
+      </span>
       <button id="sync-button" type="button" class="ghost">Sync now</button>
       <button id="theme-button" type="button" class="ghost" aria-label="Switch theme">Auto</button>
     </div>
   </header>
+  <div id="update-bar" class="update-bar" hidden>
+    <span id="update-text"></span>
+    <a id="update-notes" href="#" target="_blank" rel="noopener noreferrer">What is new</a>
+    <button id="update-button" type="button" class="primary">Update now</button>
+  </div>
 
   <div class="shell" id="shell" data-view="notes">
     <nav class="sidebar" aria-label="Filters" data-view="notes">
@@ -275,5 +285,6 @@
   <script src="/static/skill_maker.js"></script>
   <script src="/static/editors.js"></script>
   <script src="/static/palette.js"></script>
+  <script src="/static/about.js"></script>
 </body>
 </html>

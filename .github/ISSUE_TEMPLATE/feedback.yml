@@ -1,0 +1,15 @@
+name: Feedback
+description: Share what works well or what is in your way
+labels: [feedback]
+body:
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Your feedback
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version
+      description: Filled in by the feedback button.

@@ -1,0 +1,43 @@
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Read the version
+        id: version
+        run: echo "number=$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")" >> "$GITHUB_OUTPUT"
+      - name: Check whether this version is released already
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.version.outputs.number }}" >/dev/null 2>&1; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test
+        if: steps.exists.outputs.released == 'false'
+        run: |
+          git config --global user.email ci@example.com
+          git config --global user.name ci
+          uv sync
+          uv run pytest
+      - name: Build
+        if: steps.exists.outputs.released == 'false'
+        run: uv build
+      - name: Create the release
+        if: steps.exists.outputs.released == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.number }}" dist/* \
+            --target "$GITHUB_SHA" --title "v${{ steps.version.outputs.number }}" --generate-notes

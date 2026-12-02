@@ -34,6 +34,12 @@ With pipx:
 pipx install git+https://github.com/stevendejongnl/claude-hub
 ```
 
+From a release (each release on GitHub has a wheel):
+
+```
+uv tool install https://github.com/stevendejongnl/claude-hub/releases/download/v0.1.0/claude_hub-0.1.0-py3-none-any.whl
+```
+
 From a clone:
 
 ```
@@ -309,9 +315,28 @@ On macOS, make a Shortcuts or Automator action that runs `claude-hub open`, or j
 - The server binds to `127.0.0.1` only. It refuses requests with another `Host` header, refuses writes that lack the `X-Requested-With` header, and sends a Content Security Policy that blocks inline scripts.
 - Raw HTML in a note is not rendered.
 - Only files that the server listed itself can be read, edited or trashed.
-- Nothing is sent over the network. Fonts and scripts are served from the package.
+- The only network traffic is the update check (see Updates): a request to the GitHub API for the newest release, with no data about you. Set `CLAUDE_HUB_NO_UPDATE_CHECK=1` to turn it off. Fonts and scripts are served from the package.
 - Claude reads your notes and instruction files as instructions. Treat write access to them as sensitive.
 - Do not put customer data or other personal data in notes that you share with an AI tool.
+
+## Updates
+
+Releases are built by GitHub Actions. When a push to `main` has a version in `pyproject.toml` that has no release yet, the workflow runs the tests, builds the wheel and source archive and publishes a GitHub release with them (`.github/workflows/release.yml`). To make a release: bump `version` in `pyproject.toml` and merge to `main`.
+
+The hub shows its version next to the name. When a newer release exists, a bar appears under the top bar with a link to the release notes and an `Update now` button. A click on the button (confirmed with a second click):
+
+1. downloads the wheel of that release from GitHub,
+2. checks it against the SHA-256 checksum that GitHub publishes for the asset and refuses on a mismatch or a missing checksum,
+3. installs it with the tool that installed the hub (`uv tool install --force`, `pipx install --force` or `pip install --upgrade`),
+4. offers a `Restart now` button that starts the server again and reloads the page.
+
+A copy that runs from a source checkout is never updated this way; the bar then tells you to use `git pull`. The checksum protects the download, not the release itself: you trust the GitHub repository of this project. The check runs at most once every six hours and only asks for the newest release. `CLAUDE_HUB_NO_UPDATE_CHECK=1` turns it off.
+
+## Feedback
+
+![Update bar and feedback menu](docs/update-and-feedback.jpg)
+
+The `Feedback` button in the top bar opens a new GitHub issue in the browser: an idea, a bug or general feedback, each with a form. The issue form is filled in with the hub version, the Python version and your operating system, nothing else. Nothing is sent until you press `Submit` on GitHub. Do not paste private notes or tokens into an issue.
 
 ## Troubleshooting
 

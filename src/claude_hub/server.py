@@ -1,16 +1,20 @@
 """Local web server: JSON API plus the single page that browses the notes."""
 
+import os
+import sys
+import threading
 import time
 from pathlib import Path
 
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from claude_hub import catalog, cleanup, external, files, health, inventory, projects, skills, sync, usage
+from claude_hub import catalog, cleanup, external, files, health, inventory, projects, skills, sync, updates, usage
 
 STATIC_DIRECTORY = Path(__file__).parent / "static"
 SCAN_SECONDS = 30
@@ -231,6 +235,33 @@ async def get_project(request):
     return error_response("unknown project", 404)
 
 
+async def get_about(request):
+    return JSONResponse(await run_in_threadpool(updates.about))
+
+
+async def post_update(request):
+    try:
+        version = await run_in_threadpool(updates.apply_update)
+    except (ValueError, OSError) as problem:
+        return error_response(str(problem), 400)
+    return JSONResponse({"installed": version})
+
+
+async def post_restart(request):
+    command = restart_command()
+    if command is None:
+        return error_response("could not work out how to restart: stop and start claude-hub yourself", 400)
+    threading.Timer(0.5, os.execv, args=[command[0], command]).start()
+    return JSONResponse({"restarting": True})
+
+
+def restart_command():
+    script = sys.argv[0]
+    if os.path.isfile(script) and os.access(script, os.X_OK):
+        return [script, *sys.argv[1:]]
+    return None
+
+
 async def get_usage(request):
     index = request.app.state.usage
     if not index.finished or request.query_params.get("refresh") == "1":
@@ -313,6 +344,9 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None):
         Route("/api/project", get_project),
         Route("/api/inventory", get_inventory),
         Route("/api/usage", get_usage),
+        Route("/api/about", get_about),
+        Route("/api/update", post_update, methods=["POST"]),
+        Route("/api/restart", post_restart, methods=["POST"]),
         Route("/api/file", get_file),
         Route("/api/file", put_file, methods=["PUT"]),
         Route("/api/merge", post_merge, methods=["POST"]),

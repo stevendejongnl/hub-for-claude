@@ -1,0 +1,16 @@
+name: Bug
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect and what happened instead? Do not paste private notes or tokens.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Version
+      description: Filled in by the feedback button.
