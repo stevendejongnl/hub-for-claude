@@ -66,6 +66,7 @@ function showUpdateBar(update) {
     ? `Version ${update.version} is available. This copy runs from a source checkout: update it with git pull.`
     : `Version ${update.version} is available (you have ${aboutInfo.version}).`;
   element("update-notes").href = update.page;
+  element("update-notes").addEventListener("click", (event) => openInDefaultBrowser(event, update.page));
   element("update-button").hidden = source;
   element("update-button").textContent = "Update now";
   element("update-bar").hidden = false;
