@@ -209,6 +209,8 @@ Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). 
 
 `claude-hub open` shows the page in a standalone window when a Chromium-based browser is installed (Chromium, Chrome, Brave or Edge, on Linux or macOS). The window uses its own browser profile in `~/.local/share/claude-hub/window-profile`, so it does not touch your normal browser. Without such a browser it opens a normal tab. Use `claude-hub open --tab` to force a tab. Firefox and Safari have no app-window mode.
 
+![App window](docs/app-window.jpg)
+
 ## Launcher entry (optional)
 
 On Linux, `packaging/claude-hub.desktop` starts `claude-hub open`. Install it for your user:
