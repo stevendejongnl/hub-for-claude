@@ -848,6 +848,7 @@ function renderFile(record) {
   element("file-chips").replaceChildren(chip(record.kind));
   element("file-rendered").innerHTML = record.html;
   element("file-edit").hidden = !record.editable;
+  document.querySelector('.open-with[data-for="file"]').classList.toggle("read-only", !record.editable);
   element("file-readonly").hidden = record.editable;
   stopFileEditing();
 }

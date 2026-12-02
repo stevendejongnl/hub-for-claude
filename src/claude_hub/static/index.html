@@ -91,6 +91,10 @@
               <button id="share-button" type="button">Share with all accounts</button>
               <button id="skill-button" type="button">Make skill</button>
               <span id="unshare-buttons" class="unshare-buttons"></span>
+              <span class="open-with" data-for="note">
+                <select class="open-with-select" aria-label="Editor"></select>
+                <button type="button" class="open-with-button">Open in editor</button>
+              </span>
               <span class="spacer"></span>
               <button id="delete-button" type="button" class="danger">Delete</button>
             </div>
@@ -158,6 +162,10 @@
           <p id="file-meta" class="muted small"></p>
           <div class="actions">
             <button id="file-edit" type="button" class="primary">Edit</button>
+            <span class="open-with" data-for="file">
+              <select class="open-with-select" aria-label="Editor"></select>
+              <button type="button" class="open-with-button">Open in editor</button>
+            </span>
             <span id="file-readonly" class="muted small" hidden>Read-only</span>
           </div>
         </header>
@@ -264,6 +272,7 @@
   </div>
   <script src="/static/app.js"></script>
   <script src="/static/skill_maker.js"></script>
+  <script src="/static/editors.js"></script>
   <script src="/static/palette.js"></script>
 </body>
 </html>

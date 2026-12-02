@@ -530,3 +530,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .skill-prompt { font-size: 13px; }
 .skill-prompt summary { cursor: pointer; color: var(--accent); }
 #skill-prompt { width: 100%; min-height: 150px; margin: 6px 0; font-family: ui-monospace, monospace; font-size: 12px; }
+.open-with { display: inline-flex; gap: 6px; align-items: center; }
+.open-with[hidden] { display: none; }
+.open-with-select { max-width: 200px; }
+.open-with.read-only { display: none; }

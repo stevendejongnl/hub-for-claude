@@ -196,6 +196,33 @@ Dangling links, notes missing from the index, index lines without a file, near-d
 
 The work terms check helps you avoid sharing work details by accident. It has no terms by default. Put your own regular expressions, one per line, in `~/.config/claude-hub/work-terms.txt` (or `$XDG_CONFIG_HOME/claude-hub/work-terms.txt`), for example `\bacme\b` and `\bPROJ-\d+\b`. A hit is a warning only.
 
+### Edit notes and files
+
+Two ways to edit, for notes and for instruction files:
+
+- **Inline:** `Edit` (or `e`) turns the page into a plain text editor. `Ctrl+S` saves. A save fails if the file changed on disk after you opened it.
+- **In your own editor:** pick an editor next to `Open in editor` and press the button.
+
+![Open in editor](docs/open-in-editor.jpg)
+
+The list shows what the server finds on your machine:
+
+- **Terminal editor:** your `$VISUAL` or `$EDITOR` (or nvim, vim, vi, nano) in a new terminal window. Claude Hub looks for `$TERMINAL`, then kitty, alacritty, foot, wezterm, gnome-terminal, konsole, xfce4-terminal and xterm. On macOS it uses Terminal.
+- **GUI editors** found on the `PATH`: VS Code (`code`), VSCodium, Cursor, Zed, Sublime Text, gedit and Kate.
+- **Default app:** `xdg-open` on Linux, `open` on macOS.
+- **Your own:** list more in `~/.config/claude-hub/editors.json` (or `$XDG_CONFIG_HOME/claude-hub/editors.json`). `{file}` is replaced by the path:
+
+```json
+[
+  { "name": "Neovide", "command": ["neovide", "{file}"] },
+  { "name": "IntelliJ", "command": ["idea", "{file}"] }
+]
+```
+
+The page remembers your choice. When you come back to the page after saving in the other editor, it reloads the note or file by itself, unless you are in the middle of an inline edit.
+
+Safety: the commands come from Claude Hub and your config file, never from the page. The page sends only an editor id and a path that the server listed itself. Read-only files cannot be opened this way.
+
 ### Make a skill from notes
 
 ![Make a skill](docs/skill.jpg)

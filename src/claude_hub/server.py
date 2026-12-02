@@ -10,7 +10,7 @@ from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from claude_hub import catalog, cleanup, files, health, inventory, projects, skills, sync
+from claude_hub import catalog, cleanup, external, files, health, inventory, projects, skills, sync
 
 STATIC_DIRECTORY = Path(__file__).parent / "static"
 SCAN_SECONDS = 30
@@ -257,6 +257,25 @@ async def put_file(request):
     return JSONResponse({"modified_ns": modified_ns})
 
 
+async def get_editors(request):
+    return JSONResponse(external.list_editors())
+
+
+async def post_open_external(request):
+    body = await request.json()
+    try:
+        if body.get("kind") == "file":
+            path, kind = known_file(request, body["path"])
+            if kind not in files.EDITABLE_KINDS:
+                raise ValueError("this file is shown read-only")
+        else:
+            path = catalog.resolve_path(request.app.state.layout, body["account"], body["slug"], body["filename"])
+        label = external.open_in_editor(body["editor"], path)
+    except (ValueError, KeyError, OSError) as problem:
+        return error_response(str(problem), 400)
+    return JSONResponse({"opened_with": label})
+
+
 async def get_accounts(request):
     return JSONResponse(request.app.state.layout.account_names())
 
@@ -265,6 +284,8 @@ def create_app(layout, trash_root, allowed_hosts):
     routes = [
         Route("/", index_page),
         Route("/api/accounts", get_accounts),
+        Route("/api/editors", get_editors),
+        Route("/api/open-external", post_open_external, methods=["POST"]),
         Route("/api/notes", list_notes),
         Route("/api/note", get_note),
         Route("/api/note", put_note, methods=["PUT"]),
