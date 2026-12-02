@@ -1,0 +1,51 @@
+[project]
+name = "claude-hub"
+version = "0.1.0"
+description = "A local web app to browse, edit and clean up Claude Code memory notes, project instruction files and installed tools, and to share notes between accounts"
+readme = "README.md"
+requires-python = ">=3.10"
+keywords = ["claude", "claude-code", "memory", "agents", "cli"]
+classifiers = [
+    "Environment :: Web Environment",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development",
+]
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+dependencies = [
+    "pyyaml>=6",
+    "starlette>=0.40",
+    "uvicorn>=0.30",
+    "markdown>=3.6",
+]
+
+[project.urls]
+Homepage = "https://github.com/stevendejongnl/claude-hub"
+Issues = "https://github.com/stevendejongnl/claude-hub/issues"
+
+[project.scripts]
+claude-hub = "claude_hub.command_line:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/claude_hub"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["F", "E", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+"examples/*" = ["E501"]

@@ -1,0 +1,249 @@
+# Claude Hub
+
+A local web app and command line tool for your Claude Code setup. It runs on your own machine, on `127.0.0.1` only.
+
+- Browse, search and edit your Claude Code memory notes.
+- Edit instruction files (`CLAUDE.md`, `AGENTS.md` and similar) in place, grouped by project.
+- See what each account has set up: skills, plugins, MCP servers, hooks, commands and agents (read-only, secrets hidden).
+- Find stale notes and clean them up. Nothing is deleted for good.
+- Run health checks: dangling links, notes missing from the index, near-duplicates.
+- If you use more than one Claude Code account (for example work and personal): share chosen notes between accounts. Sharing is opt-in for each note.
+
+One account is the normal case, and everything except sharing works with it.
+
+![Notes view](docs/notes.jpg)
+
+## Requirements
+
+- Python 3.10 or newer
+- Linux or macOS (Windows works through WSL)
+- `git` (only used for the local history of the shared bank)
+- Claude Code, with notes in `~/.claude`
+
+## Install
+
+With [uv](https://docs.astral.sh/uv/):
+
+```
+uv tool install git+https://github.com/stevendejongnl/claude-hub
+```
+
+With pipx:
+
+```
+pipx install git+https://github.com/stevendejongnl/claude-hub
+```
+
+From a clone:
+
+```
+git clone https://github.com/stevendejongnl/claude-hub
+cd claude-hub
+uv sync
+uv run claude-hub serve
+```
+
+## Quick start
+
+```
+claude-hub serve
+```
+
+This opens `http://127.0.0.1:8791/`. Use `--port 9000` for another port and `--no-open` to skip opening the browser.
+
+`claude-hub open` does the same without a terminal. It starts the server in the background if it is not running, opens the browser, and the server stops after 30 minutes without requests. If another program uses the port, it says so and does not touch it.
+
+### Try it with demo data
+
+To look around without touching your own notes, build a fake home folder:
+
+```
+python examples/make_demo.py /tmp/hub-demo            # two accounts
+python examples/make_demo.py /tmp/hub-demo-1 --single # one account
+HOME=/tmp/hub-demo/home/alex claude-hub --root /tmp/hub-demo/home/alex/.claude serve
+```
+
+All screenshots in this README come from that demo data.
+
+## Where it looks for notes
+
+Claude Code keeps memory notes per project folder, in `<config dir>/projects/<project>/memory/`. Claude Hub finds the config directories in this order:
+
+1. Every `--account NAME=DIR` you pass (repeat it for each account).
+2. Every folder `<root>/accounts/*` that has a `projects` folder inside.
+3. Otherwise a single account called `default`, when `<root>/projects` exists.
+
+The root is `~/.claude` by default. Change it with `--root DIR` or the `CLAUDE_HUB_ROOT` environment variable.
+
+| Your setup | What to do |
+|---|---|
+| One account, notes in `~/.claude/projects` | Nothing. |
+| One account with `CLAUDE_CONFIG_DIR=/path/x` | `claude-hub --root /path/x serve` |
+| Several accounts in any folders | `claude-hub --account work=/path/a --account personal=/path/b serve` |
+| Accounts under `~/.claude/accounts/<name>` | Nothing. |
+
+![One account](docs/single-account.jpg)
+
+With one account, the sharing controls and the scope filter are hidden.
+
+## Sharing notes between accounts
+
+This needs at least two accounts. A note is shared when its front matter has `scope: shared` under `metadata`:
+
+```
+---
+name: feedback-reply-in-english
+description: "Reply in English even when the user writes Dutch"
+metadata:
+  type: feedback
+  scope: shared
+---
+```
+
+Use the Share button on a note, or add the line yourself. Then `claude-hub sync`:
+
+1. Moves each flagged note from an account into the bank, `<root>/shared/memory-bank/<project>/`.
+2. Puts a symlink to it in the memory folder of every account.
+3. Lists the shared notes in each account's `MEMORY.md`, between `<!-- memory-bank:start -->` and `<!-- memory-bank:end -->`. Lines outside these markers are never touched.
+4. Removes links to notes that left the bank.
+5. Commits the bank in a local git repository (no remote), so every change has a history.
+
+Notes without the flag never leave their account. When two accounts changed the same shared note, the newer edit wins and an older, different copy is kept as `<name>.from-<account>.md` with a warning.
+
+The bank folder keeps the name `memory-bank` (the tool was called that before), so older notes stay valid.
+
+### Run sync from a SessionStart hook
+
+Add this to the `settings.json` of each account, so new shared notes appear when a session starts:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "claude-hub sync" } ] }
+    ]
+  }
+}
+```
+
+Make sure `claude-hub` is on the `PATH` that Claude Code sees. Use the absolute path if it is not.
+
+## The views
+
+The five views sit in the top bar. Each has its own address (`#projects`, `#tools`, `#cleanup`, `#health`), so reload and the browser back button work.
+
+### Notes
+
+A sidebar with live counts for scope, type, age and project. Click a filter again to clear it. A search box and a sort order sit above the card list.
+
+- Rendered note with clickable `[[links]]`. Links to missing notes are struck through.
+- Edit the raw note (front matter and body). A save fails if the file changed on disk after you opened it, so an edit by a running Claude session is not lost.
+- Share, unshare (you choose which account keeps the note) and delete. Each needs a second click to confirm. Delete moves the note to the trash folder.
+
+### Projects
+
+![Projects view](docs/projects.jpg)
+
+Groups everything by project folder. A project is named after its folder (`shop`), with the path in small text below it. Two folders with the same name get their parent in front. Folders that are gone show a best-effort name and a "folder gone" label.
+
+Each project shows its notes for every account and the instruction files found in the folder: `CLAUDE.md`, `AGENTS.md`, `.claude/rules`, `.claude/commands` and similar. Claude Hub edits these files in place and keeps no copy. Only paths that the server found itself can be opened or saved.
+
+![File view](docs/file.jpg)
+
+### Tools
+
+![Tools view](docs/tools.jpg)
+
+A read-only inventory per account: skills, plugins, MCP servers, hooks, commands and agents, with where each one comes from. You can open the files of skills, commands and agents to read them. The tool does not enable, install or edit anything here.
+
+MCP secrets are never shown. Env and header values are not sent to the browser, URL paths and query strings are masked, and arguments after flags such as `--token` are masked.
+
+### Cleanup
+
+![Cleanup view](docs/cleanup.jpg)
+
+Lists notes that may be stale, each with its reason: the project folder no longer exists, a project or reference note is older than a chosen number of days (30 to 365), or the note cites a path that is gone. Tick notes and trash them, or tick two and merge them: the older note is appended to the newer one under a "Merged from" heading and then trashed. Both actions need a second click to confirm.
+
+Trashed notes move to `~/.local/share/claude-hub/trash/` (or `$XDG_DATA_HOME/claude-hub/trash/`). They are never deleted for good.
+
+### Health
+
+![Health view](docs/health.jpg)
+
+Dangling links, notes missing from the index, index lines without a file, near-duplicate notes across accounts, and shared notes that mention work terms. Each finding has an Open note button.
+
+The work terms check helps you avoid sharing work details by accident. It has no terms by default. Put your own regular expressions, one per line, in `~/.config/claude-hub/work-terms.txt` (or `$XDG_CONFIG_HOME/claude-hub/work-terms.txt`), for example `\bacme\b` and `\bPROJ-\d+\b`. A hit is a warning only.
+
+### Launcher
+
+![Launcher](docs/launcher.jpg)
+
+`Ctrl+K` (or the "Search all" button) opens one fuzzy search over views, actions, notes, projects, instruction files, skills, commands, agents, plugins, MCP servers and hooks. Type several words to narrow, move with the arrow keys, `Enter` opens, `Esc` closes. The search runs in your browser and sends nothing anywhere.
+
+### Keys
+
+| Key | Action |
+|---|---|
+| `1` to `5` | Switch view |
+| `Ctrl+K` | Launcher |
+| `/` | Search |
+| `j` / `k` | Move through the list |
+| `e` | Edit |
+| `Ctrl+S` | Save |
+| `Esc` | Back |
+
+The theme is light, dark or automatic. The choice is remembered in the browser.
+
+## Command line
+
+```
+claude-hub serve     # start the web interface
+claude-hub open      # start it in the background if needed and open the browser
+claude-hub sync      # link shared notes into every account (needs 2+ accounts)
+claude-hub health    # print problems, exit 1 when there is an error
+```
+
+Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). Environment: `CLAUDE_HUB_ROOT`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`.
+
+## Launcher entry (optional)
+
+On Linux, `packaging/claude-hub.desktop` starts `claude-hub open`. Install it for your user:
+
+```
+install -Dm644 packaging/claude-hub.desktop ~/.local/share/applications/claude-hub.desktop
+```
+
+Launchers often have a short `PATH`. If it does not start, edit the `Exec=` line to use the absolute path from `command -v claude-hub`.
+
+On macOS, make a Shortcuts or Automator action that runs `claude-hub open`, or just keep a terminal alias.
+
+## Security
+
+- The server binds to `127.0.0.1` only. It refuses requests with another `Host` header, refuses writes that lack the `X-Requested-With` header, and sends a Content Security Policy that blocks inline scripts.
+- Raw HTML in a note is not rendered.
+- Only files that the server listed itself can be read, edited or trashed.
+- Nothing is sent over the network. Fonts and scripts are served from the package.
+- Claude reads your notes and instruction files as instructions. Treat write access to them as sensitive.
+- Do not put customer data or other personal data in notes that you share with an AI tool.
+
+## Troubleshooting
+
+- **"No accounts found"**: Claude Hub could not find a `projects` folder. Check `--root` or pass `--account NAME=DIR`.
+- **Port in use**: pick another with `--port`.
+- **Nothing happens on `sync`**: with one account there is nothing to share.
+- **A save fails with "changed on disk"**: reload the note and apply your edit again.
+- **The GUI stops after 30 minutes**: that is the idle timeout of `claude-hub open`. Run `claude-hub serve` to keep it running.
+
+## Development
+
+```
+uv sync
+uv run pytest
+uvx ruff check
+```
+
+Tests run on Linux and macOS with Python 3.10 to 3.13 in CI.
+
+## License
+
+AGPL-3.0-only. See `LICENSE`.

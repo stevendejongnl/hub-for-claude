@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Git identity
+        run: |
+          git config --global user.email ci@example.com
+          git config --global user.name ci
+      - run: uv sync --python ${{ matrix.python }}
+      - run: uv run pytest
+      - run: uvx ruff check

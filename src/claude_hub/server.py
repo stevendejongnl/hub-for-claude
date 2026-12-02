@@ -1,0 +1,269 @@
+"""Local web server: JSON API plus the single page that browses the notes."""
+
+import time
+from pathlib import Path
+
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
+from starlette.routing import Mount, Route
+from starlette.staticfiles import StaticFiles
+
+from claude_hub import catalog, cleanup, files, health, inventory, projects, sync
+
+STATIC_DIRECTORY = Path(__file__).parent / "static"
+SCAN_SECONDS = 30
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+REQUIRED_HEADER = ("x-requested-with", "claude-hub")
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+        "img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
+
+
+class LocalOnlyMiddleware(BaseHTTPMiddleware):
+    """Refuse other hosts (DNS rebinding) and writes that lack the custom header."""
+
+    def __init__(self, app, allowed_hosts):
+        super().__init__(app)
+        self.allowed_hosts = allowed_hosts
+
+    async def dispatch(self, request, call_next):
+        request.app.state.last_request = time.monotonic()
+        if request.headers.get("host", "") not in self.allowed_hosts:
+            return PlainTextResponse("forbidden host", status_code=403)
+        name, value = REQUIRED_HEADER
+        if request.method not in SAFE_METHODS and request.headers.get(name) != value:
+            return PlainTextResponse("missing request header", status_code=403)
+        response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        return response
+
+
+def reference_from(source):
+    return source["account"], source["slug"], source["filename"]
+
+
+def error_response(message, status_code):
+    return JSONResponse({"error": message}, status_code=status_code)
+
+
+def report_payload(report):
+    return {"changes": report.changes, "warnings": report.warnings}
+
+
+async def index_page(request):
+    return FileResponse(STATIC_DIRECTORY / "index.html")
+
+
+def label_notes(notes, labels):
+    for note in notes:
+        label = labels.get(note["slug"], {"title": projects.slug_title(note["slug"]), "subtitle": note["slug"]})
+        note["project_title"] = label["title"]
+        note["project_subtitle"] = label["subtitle"]
+    return notes
+
+
+async def list_notes(request):
+    labels = projects.slug_labels(current_scan(request.app)["scan"]["projects"])
+    return JSONResponse(label_notes(catalog.list_notes(request.app.state.layout), labels))
+
+
+async def get_note(request):
+    account, slug, filename = reference_from(request.query_params)
+    try:
+        note = catalog.read_note(request.app.state.layout, account, slug, filename)
+    except (ValueError, OSError) as problem:
+        return error_response(str(problem), 404)
+    return JSONResponse(note)
+
+
+async def put_note(request):
+    body = await request.json()
+    account, slug, filename = reference_from(body)
+    try:
+        modified_ns = catalog.write_note(
+            request.app.state.layout, account, slug, filename, body["raw"], body["modified_ns"]
+        )
+    except catalog.StaleEdit as problem:
+        return error_response(str(problem), 409)
+    except (ValueError, OSError) as problem:
+        return error_response(str(problem), 400)
+    return JSONResponse({"modified_ns": modified_ns})
+
+
+async def post_share(request):
+    body = await request.json()
+    account, slug, filename = reference_from(body)
+    try:
+        report = sync.share_note(request.app.state.layout, account, slug, filename)
+    except (ValueError, OSError) as problem:
+        return error_response(str(problem), 400)
+    return JSONResponse(report_payload(report))
+
+
+async def post_unshare(request):
+    body = await request.json()
+    try:
+        report = sync.unshare_note(
+            request.app.state.layout, body["slug"], body["filename"], body["keep_account"]
+        )
+    except (ValueError, OSError) as problem:
+        return error_response(str(problem), 400)
+    return JSONResponse(report_payload(report))
+
+
+async def post_delete(request):
+    body = await request.json()
+    if body.get("confirm") is not True:
+        return error_response("confirmation required", 400)
+    account, slug, filename = reference_from(body)
+    try:
+        destination = catalog.delete_note(
+            request.app.state.layout, request.app.state.trash_root, account, slug, filename
+        )
+    except (ValueError, OSError) as problem:
+        return error_response(str(problem), 400)
+    return JSONResponse({"trash": str(destination)})
+
+
+async def post_sync(request):
+    return JSONResponse(report_payload(sync.sync_all(request.app.state.layout)))
+
+
+async def get_health(request):
+    return JSONResponse(health.run_health_checks(request.app.state.layout))
+
+
+async def get_cleanup(request):
+    try:
+        stale_days = int(request.query_params.get("stale_days", cleanup.DEFAULT_STALE_DAYS))
+    except ValueError:
+        return error_response("stale_days must be a number", 400)
+    return JSONResponse(cleanup.find_candidates(request.app.state.layout, stale_days))
+
+
+async def post_merge(request):
+    body = await request.json()
+    try:
+        destination = cleanup.merge_notes(
+            request.app.state.layout,
+            request.app.state.trash_root,
+            reference_from(body["keep"]),
+            reference_from(body["fold"]),
+        )
+    except (ValueError, KeyError, OSError) as problem:
+        return error_response(str(problem), 400)
+    return JSONResponse({"trash": str(destination)})
+
+
+def current_scan(app, refresh=False):
+    """Scanning every project folder takes a moment, so keep the result for a short while."""
+    cache = app.state.scan_cache
+    if refresh or cache is None or time.monotonic() - cache["at"] > SCAN_SECONDS:
+        scan = projects.scan_projects(app.state.layout)
+        tools = inventory.build_inventory(app.state.layout)
+        known = projects.known_files(app.state.layout, scan, tools)
+        cache = {"at": time.monotonic(), "scan": scan, "tools": tools, "known": known}
+        app.state.scan_cache = cache
+    return cache
+
+
+def project_summary(project):
+    return {
+        "slugs": project["slugs"],
+        "name": project["name"],
+        "subtitle": project["subtitle"],
+        "path": project["path"],
+        "exists": project["exists"],
+        "note_count": project["note_count"],
+        "file_count": len(project["files"]),
+        "server_count": len(project["servers"]),
+    }
+
+
+async def list_projects(request):
+    cache = current_scan(request.app, request.query_params.get("refresh") == "1")
+    return JSONResponse([project_summary(project) for project in cache["scan"]["projects"]])
+
+
+async def get_project(request):
+    cache = current_scan(request.app)
+    slug = request.query_params.get("slug", "")
+    for project in cache["scan"]["projects"]:
+        if slug in project["slugs"]:
+            notes = [note for note in cache["scan"]["notes"] if note["slug"] in project["slugs"]]
+            return JSONResponse({**project, "notes": notes})
+    return error_response("unknown project", 404)
+
+
+async def get_inventory(request):
+    return JSONResponse(current_scan(request.app, request.query_params.get("refresh") == "1")["tools"])
+
+
+def known_file(request, path):
+    kind = current_scan(request.app)["known"].get(path)
+    if kind is None:
+        raise ValueError("not a file that Claude Hub lists")
+    return Path(path), kind
+
+
+async def get_file(request):
+    try:
+        path, kind = known_file(request, request.query_params.get("path", ""))
+        return JSONResponse(files.read_file(path, kind))
+    except (ValueError, OSError) as problem:
+        return error_response(str(problem), 404)
+
+
+async def put_file(request):
+    body = await request.json()
+    try:
+        path, kind = known_file(request, body["path"])
+        modified_ns = files.write_file(path, kind, body["raw"], body["modified_ns"])
+    except catalog.StaleEdit as problem:
+        return error_response(str(problem), 409)
+    except (ValueError, KeyError, OSError) as problem:
+        return error_response(str(problem), 400)
+    current_scan(request.app, refresh=True)
+    return JSONResponse({"modified_ns": modified_ns})
+
+
+async def get_accounts(request):
+    return JSONResponse(request.app.state.layout.account_names())
+
+
+def create_app(layout, trash_root, allowed_hosts):
+    routes = [
+        Route("/", index_page),
+        Route("/api/accounts", get_accounts),
+        Route("/api/notes", list_notes),
+        Route("/api/note", get_note),
+        Route("/api/note", put_note, methods=["PUT"]),
+        Route("/api/share", post_share, methods=["POST"]),
+        Route("/api/unshare", post_unshare, methods=["POST"]),
+        Route("/api/delete", post_delete, methods=["POST"]),
+        Route("/api/sync", post_sync, methods=["POST"]),
+        Route("/api/health", get_health),
+        Route("/api/cleanup", get_cleanup),
+        Route("/api/projects", list_projects),
+        Route("/api/project", get_project),
+        Route("/api/inventory", get_inventory),
+        Route("/api/file", get_file),
+        Route("/api/file", put_file, methods=["PUT"]),
+        Route("/api/merge", post_merge, methods=["POST"]),
+        Mount("/static", StaticFiles(directory=STATIC_DIRECTORY)),
+    ]
+    middleware = [Middleware(LocalOnlyMiddleware, allowed_hosts=set(allowed_hosts))]
+    app = Starlette(routes=routes, middleware=middleware)
+    app.state.layout = layout
+    app.state.trash_root = Path(trash_root)
+    app.state.last_request = time.monotonic()
+    app.state.scan_cache = None
+    return app

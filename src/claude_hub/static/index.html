@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Claude Hub</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Claude Hub home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Claude Hub</span>
+    </a>
+    <nav class="view-switch" role="tablist" aria-label="Views">
+        <button role="tab" id="tab-notes" aria-selected="true">Notes</button>
+        <button role="tab" id="tab-projects" aria-selected="false">Projects</button>
+        <button role="tab" id="tab-tools" aria-selected="false">Tools</button>
+        <button role="tab" id="tab-cleanup" aria-selected="false">Cleanup <span id="cleanup-count" class="badge" hidden></span></button>
+        <button role="tab" id="tab-health" aria-selected="false">Health <span id="health-count" class="badge" hidden></span></button>
+    </nav>
+    <label class="searchbox">
+      <span class="visually-hidden">Search notes</span>
+      <input id="search" type="search" placeholder="Search notes by name, description or file" autocomplete="off">
+      <kbd class="hint" aria-hidden="true">/</kbd>
+    </label>
+    <div class="topbar-actions">
+      <button id="palette-button" type="button" class="ghost" aria-label="Open the search launcher">Search all <kbd>Ctrl K</kbd></button>
+      <button id="sync-button" type="button" class="ghost">Sync now</button>
+      <button id="theme-button" type="button" class="ghost" aria-label="Switch theme">Auto</button>
+    </div>
+  </header>
+
+  <div class="shell" id="shell" data-view="notes">
+    <nav class="sidebar" aria-label="Filters" data-view="notes">
+      <section class="side-group">
+        <h2 class="side-title">Scope</h2>
+        <ul id="scope-list" class="side-list"></ul>
+      </section>
+      <section class="side-group">
+        <h2 class="side-title">Type</h2>
+        <ul id="type-list" class="side-list"></ul>
+      </section>
+      <section class="side-group">
+        <h2 class="side-title">Last edited</h2>
+        <ul id="age-list" class="side-list"></ul>
+      </section>
+      <section class="side-group grow">
+        <h2 class="side-title">Project</h2>
+        <ul id="project-list" class="side-list scroll"></ul>
+      </section>
+    </nav>
+
+    <main id="notes-view" class="notes-view">
+      <section class="list-pane" aria-label="Notes">
+        <div class="list-head">
+          <p id="count" class="muted"></p>
+          <select id="sort-order" aria-label="Sort order">
+            <option value="recent">Recently changed</option>
+            <option value="name">Name</option>
+          </select>
+        </div>
+        <ul id="notes-list" class="note-list"></ul>
+        <p id="list-empty" class="empty-text" hidden>No notes match these filters.</p>
+      </section>
+
+      <section class="detail-pane" aria-label="Note detail">
+        <div id="empty" class="welcome">
+          <h2>Pick a note</h2>
+          <p class="muted">Your Claude Code memory notes live here. With two or more accounts, a shared note is stored once and linked into each account.</p>
+          <dl id="stats" class="stats"></dl>
+          <p class="muted keys">
+            <kbd>/</kbd> search &nbsp; <kbd>j</kbd> <kbd>k</kbd> move &nbsp; <kbd>e</kbd> edit &nbsp; <kbd>Esc</kbd> back
+          </p>
+        </div>
+        <article id="detail" hidden>
+          <header class="detail-head">
+            <div id="detail-chips" class="chips"></div>
+            <h2 id="detail-name"></h2>
+            <p id="detail-description" class="lead"></p>
+            <p id="detail-meta" class="muted small"></p>
+            <div class="actions">
+              <button id="edit-button" type="button" class="primary">Edit</button>
+              <button id="share-button" type="button">Share with all accounts</button>
+              <span id="unshare-buttons" class="unshare-buttons"></span>
+              <span class="spacer"></span>
+              <button id="delete-button" type="button" class="danger">Delete</button>
+            </div>
+          </header>
+          <details id="front-matter" class="front-matter">
+            <summary>Front matter</summary>
+            <dl id="front-matter-list"></dl>
+          </details>
+          <div id="rendered" class="rendered"></div>
+          <div id="editor" hidden>
+            <textarea id="editor-text" spellcheck="false" aria-label="Note source"></textarea>
+            <div class="actions sticky">
+              <button id="save-button" type="button" class="primary">Save</button>
+              <button id="cancel-button" type="button">Cancel</button>
+              <span class="muted small">Ctrl+S saves, Esc cancels</span>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <main id="projects-view" class="notes-view" hidden>
+      <section class="list-pane" aria-label="Projects">
+        <div class="list-head"><p id="project-count" class="muted"></p></div>
+        <ul id="project-cards" class="note-list"></ul>
+        <p id="project-list-empty" class="empty-text" hidden>No projects match.</p>
+      </section>
+      <section class="detail-pane" aria-label="Project detail">
+        <div id="project-empty" class="welcome">
+          <h2>Pick a project</h2>
+          <p class="muted">Each project folder with its instruction files (CLAUDE.md, AGENTS.md, rules), its notes and its MCP servers. Files open and save in place.</p>
+        </div>
+        <article id="project-detail" hidden>
+          <header class="detail-head">
+            <div id="project-chips" class="chips"></div>
+            <h2 id="project-name"></h2>
+            <p id="project-path" class="muted small"></p>
+          </header>
+          <h3 class="section-title">Instruction files</h3>
+          <ul id="project-files" class="plain-list"></ul>
+          <h3 class="section-title">Notes</h3>
+          <ul id="project-notes" class="plain-list"></ul>
+          <h3 class="section-title">MCP servers for this project</h3>
+          <ul id="project-servers" class="plain-list"></ul>
+        </article>
+      </section>
+    </main>
+
+    <main id="tools-view" class="health" hidden>
+      <header class="health-head">
+        <h2>Skills, plugins and servers</h2>
+        <p class="muted">What each account has set up. This view is read-only and secret values are hidden.</p>
+        <div id="tool-tabs" class="chips"></div>
+      </header>
+      <p id="tool-empty" class="empty-text" hidden>Nothing found.</p>
+      <ul id="tool-list" class="health-list"></ul>
+    </main>
+
+    <main id="file-view" class="health" hidden>
+      <article>
+        <header class="detail-head">
+          <button id="file-back" type="button" class="ghost">Back</button>
+          <div id="file-chips" class="chips"></div>
+          <h2 id="file-name"></h2>
+          <p id="file-meta" class="muted small"></p>
+          <div class="actions">
+            <button id="file-edit" type="button" class="primary">Edit</button>
+            <span id="file-readonly" class="muted small" hidden>Read-only</span>
+          </div>
+        </header>
+        <div id="file-rendered" class="rendered"></div>
+        <div id="file-editor" hidden>
+          <textarea id="file-text" spellcheck="false" aria-label="File source"></textarea>
+          <div class="actions sticky">
+            <button id="file-save" type="button" class="primary">Save</button>
+            <button id="file-cancel" type="button">Cancel</button>
+            <span class="muted small">Ctrl+S saves, Esc cancels</span>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <main id="health-view" class="health" hidden>
+      <header class="health-head">
+        <h2>Health checks</h2>
+        <p class="muted">Problems found across your accounts and the shared bank.</p>
+        <div id="health-summary" class="chips"></div>
+      </header>
+      <p id="health-empty" class="empty-text" hidden>Nothing to fix. Every note is indexed, linked and valid.</p>
+      <ul id="health-list" class="health-list"></ul>
+    </main>
+
+    <main id="cleanup-view" class="health" hidden>
+      <header class="health-head">
+        <h2>Cleanup</h2>
+        <p class="muted">Notes that may be stale. Nothing is deleted for good: trashed notes go to the trash folder.</p>
+        <div class="cleanup-controls">
+          <label>Old after
+            <select id="stale-days" aria-label="Days after which a project or reference note counts as old">
+              <option value="30">30 days</option>
+              <option value="60">60 days</option>
+              <option value="90" selected>90 days</option>
+              <option value="180">180 days</option>
+              <option value="365">365 days</option>
+            </select>
+          </label>
+          <label>Reason
+            <select id="reason-filter" aria-label="Filter by reason">
+              <option value="">All reasons</option>
+              <option value="folder-missing">Project folder gone</option>
+              <option value="old">Old</option>
+              <option value="dead-path">Cites a missing path</option>
+            </select>
+          </label>
+          <button id="select-all" type="button" class="ghost">Select all shown</button>
+          <button id="select-none" type="button" class="ghost">Select none</button>
+        </div>
+        <div class="actions">
+          <button id="trash-selected" type="button" class="danger" disabled>Trash selected</button>
+          <button id="merge-selected" type="button" disabled>Merge two selected</button>
+          <span id="cleanup-hint" class="muted small"></span>
+        </div>
+      </header>
+      <p id="cleanup-empty" class="empty-text" hidden>No notes match. Nothing to clean up.</p>
+      <ul id="cleanup-list" class="health-list"></ul>
+    </main>
+  </div>
+
+  <div id="message" role="status" class="toast" hidden></div>
+  <div id="palette" class="palette" hidden>
+    <div id="palette-backdrop" class="palette-backdrop"></div>
+    <div class="palette-box" role="dialog" aria-modal="true" aria-label="Search everything">
+      <input id="palette-input" type="text" placeholder="Search notes, projects, files, skills, plugins and actions" autocomplete="off" spellcheck="false">
+      <ul id="palette-list" class="palette-list" role="listbox"></ul>
+      <p id="palette-empty" class="empty-text" hidden>Nothing matches.</p>
+      <p class="palette-foot muted small"><kbd>Up</kbd> <kbd>Down</kbd> move <kbd>Enter</kbd> open <kbd>Esc</kbd> close</p>
+    </div>
+  </div>
+  <script src="/static/app.js"></script>
+  <script src="/static/palette.js"></script>
+</body>
+</html>
