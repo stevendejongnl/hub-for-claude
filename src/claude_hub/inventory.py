@@ -1,4 +1,4 @@
-"""List the skills, plugins, MCP servers, hooks, commands and agents each account uses.
+"""List the skills, plugins, MCP servers, connectors, marketplaces, hooks, commands and agents each account uses.
 
 Everything here is read-only. Secrets in the configuration are hidden before they leave this module.
 """
@@ -11,7 +11,8 @@ from claude_hub.files import file_record
 from claude_hub.notes import parse_text, read_text
 from claude_hub.redact import redact_arguments, redact_command, redact_url
 
-CATEGORIES = ("skills", "plugins", "mcp_servers", "hooks", "commands", "agents")
+CATEGORIES = ("skills", "plugins", "mcp_servers", "connectors", "marketplaces", "hooks", "commands", "agents")
+CONNECTOR_PREFIX = "claude.ai "
 
 
 def read_json(path):
@@ -84,23 +85,33 @@ def plugin_description(install_path):
     return " ".join(str(manifest.get("description", "")).split())
 
 
+def installed_plugins(root):
+    """Yield name, marketplace, installs and whether it is on, for each plugin of one account."""
+    installed = read_json(root / "plugins" / "installed_plugins.json").get("plugins", {})
+    enabled = read_json(root / "settings.json").get("enabledPlugins", {})
+    for identifier, installs in installed.items():
+        name, _, marketplace = identifier.partition("@")
+        yield name, marketplace, installs, bool(enabled.get(identifier))
+
+
+def install_path(installs):
+    return installs[0].get("installPath", "") if installs else ""
+
+
 def plugin_records(roots):
     records = []
     for account, root in roots.items():
-        installed = read_json(root / "plugins" / "installed_plugins.json").get("plugins", {})
-        enabled = read_json(root / "settings.json").get("enabledPlugins", {})
-        for identifier, installs in installed.items():
-            name, _, marketplace = identifier.partition("@")
-            first = installs[0] if installs else {}
+        for name, marketplace, installs, enabled in installed_plugins(root):
+            path = install_path(installs)
             records.append({
                 "account": account,
                 "name": name,
                 "marketplace": marketplace,
-                "version": str(first.get("version", "")),
+                "version": str(installs[0].get("version", "")) if installs else "",
                 "scopes": sorted({item.get("scope", "") for item in installs}),
-                "enabled": bool(enabled.get(identifier)),
-                "description": plugin_description(first["installPath"]) if first.get("installPath") else "",
-                "contents": plugin_contents(first["installPath"]) if first.get("installPath") else {},
+                "enabled": enabled,
+                "description": plugin_description(path) if path else "",
+                "contents": plugin_contents(path) if path else {},
             })
     return merge_accounts(records, lambda record: (record["name"], record["marketplace"], record["enabled"]))
 
@@ -116,19 +127,93 @@ def server_summary(name, definition):
     return summary
 
 
+def declared_servers(data):
+    """A .mcp.json file lists servers under mcpServers, or at the top level."""
+    found = data.get("mcpServers", data)
+    if not isinstance(found, dict):
+        return {}
+    return {name: definition for name, definition in found.items() if isinstance(definition, dict)}
+
+
+def plugin_servers(path):
+    """The MCP servers a plugin brings, from its .mcp.json and its manifest."""
+    root = Path(path)
+    servers = declared_servers(read_json(root / ".mcp.json"))
+    declared = read_json(root / ".claude-plugin" / "plugin.json").get("mcpServers")
+    if isinstance(declared, dict):
+        servers.update(declared_servers({"mcpServers": declared}))
+    elif isinstance(declared, str) and (root / declared).resolve().is_relative_to(root.resolve()):
+        servers.update(declared_servers(read_json(root / declared)))
+    return servers
+
+
+def plugin_server_records(account, root):
+    records = []
+    for plugin, _, installs, enabled in installed_plugins(root):
+        path = install_path(installs)
+        for name, definition in plugin_servers(path).items() if path else ():
+            origin = {"account": account, "scope": "plugin", "project": "", "plugin": plugin, "enabled": enabled}
+            records.append({**server_summary(name, definition), **origin})
+    return records
+
+
 def server_records(roots):
     records = []
+    own = {"plugin": "", "enabled": True}
     for account, root in roots.items():
         configuration = read_json(root / ".claude.json")
         for name, definition in configuration.get("mcpServers", {}).items():
-            records.append({**server_summary(name, definition), "account": account, "scope": "user", "project": ""})
+            origin = {"account": account, "scope": "user", "project": "", **own}
+            records.append({**server_summary(name, definition), **origin})
         for project, settings in configuration.get("projects", {}).items():
             for name, definition in settings.get("mcpServers", {}).items():
-                summary = server_summary(name, definition)
-                records.append({**summary, "account": account, "scope": "project", "project": project})
-    return merge_accounts(
-        records, lambda record: (record["name"], record["scope"], record["project"], record["target"])
-    )
+                origin = {"account": account, "scope": "project", "project": project, **own}
+                records.append({**server_summary(name, definition), **origin})
+        records += plugin_server_records(account, root)
+    key_fields = ("name", "scope", "project", "target", "plugin", "enabled")
+    return merge_accounts(records, lambda record: tuple(record[field] for field in key_fields))
+
+
+def connector_names(values):
+    return {str(value) for value in values if str(value).startswith(CONNECTOR_PREFIX)}
+
+
+def connector_records(roots):
+    """claude.ai connectors live on claude.ai. These are the traces Claude Code keeps, not a live list."""
+    records = []
+    for account, root in roots.items():
+        connected = connector_names(read_json(root / ".claude.json").get("claudeAiMcpEverConnected", []))
+        waiting = connector_names(read_json(root / "mcp-needs-auth-cache.json"))
+        for full_name in connected | waiting:
+            status = "needs authentication" if full_name in waiting else "connected before"
+            name = full_name.removeprefix(CONNECTOR_PREFIX)
+            records.append({"account": account, "name": name, "status": status})
+    return merge_accounts(records, lambda record: (record["name"], record["status"]))
+
+
+def marketplace_target(source):
+    if source.get("repo"):
+        return str(source["repo"])
+    if source.get("url"):
+        return redact_url(source["url"])
+    return str(source.get("path", ""))
+
+
+def marketplace_records(roots):
+    records = []
+    for account, root in roots.items():
+        plugins = list(installed_plugins(root))
+        for name, entry in read_json(root / "plugins" / "known_marketplaces.json").items():
+            source = entry.get("source", {})
+            records.append({
+                "account": account,
+                "name": name,
+                "source": str(source.get("source", "")),
+                "target": marketplace_target(source),
+                "updated": str(entry.get("lastUpdated", ""))[:10],
+                "installed": sorted(plugin for plugin, marketplace, _, _ in plugins if marketplace == name),
+            })
+    return merge_accounts(records, lambda record: (record["name"], record["target"], tuple(record["installed"])))
 
 
 def hook_records(roots):
@@ -146,7 +231,9 @@ def hook_records(roots):
 IDENTITY_FIELDS = {
     "skills": ("path",),
     "plugins": ("name", "marketplace", "enabled"),
-    "mcp_servers": ("name", "scope", "project", "target"),
+    "mcp_servers": ("name", "scope", "project", "target", "plugin", "enabled"),
+    "connectors": ("name", "status"),
+    "marketplaces": ("name", "target", "installed"),
     "hooks": ("name", "matcher", "command"),
     "commands": ("path",),
     "agents": ("path",),
@@ -164,6 +251,8 @@ def build_inventory(layout):
         "skills": skill_records(roots),
         "plugins": plugin_records(roots),
         "mcp_servers": server_records(roots),
+        "connectors": connector_records(roots),
+        "marketplaces": marketplace_records(roots),
         "hooks": hook_records(roots),
         "commands": merge_accounts(markdown_records(roots, "commands", "command"), lambda record: record["path"]),
         "agents": merge_accounts(markdown_records(roots, "agents", "agent"), lambda record: record["path"]),

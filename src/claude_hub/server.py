@@ -342,8 +342,8 @@ async def post_open_external(request):
 async def post_open_url(request):
     body = await request.json()
     url = str(body.get("url", ""))
-    if not url.startswith(updates.PROJECT_URL_PREFIX):
-        return error_response("only links to the project on GitHub can be opened", 400)
+    if not url.startswith(updates.PROJECT_URL_PREFIX) and url != updates.CONNECTORS_URL:
+        return error_response("only links to the project on GitHub and the connector settings can be opened", 400)
     if not await run_in_threadpool(webbrowser.open, url):
         return error_response("no default browser found", 500)
     return JSONResponse({"opened": url})

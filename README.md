@@ -4,7 +4,7 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 
 - Browse, search and edit your Claude Code memory notes.
 - Edit instruction files (`CLAUDE.md`, `AGENTS.md` and similar) in place, grouped by project.
-- See what each account has set up: skills, plugins, MCP servers, hooks, commands and agents (secrets hidden), and remove what you do not need.
+- See what each account has set up: skills, plugins, MCP servers, connectors, marketplaces, hooks, commands and agents (secrets hidden), and remove what you do not need.
 - Find stale notes and clean them up. Nothing is deleted for good.
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
 - Let Claude Code and other tools read all of this through a read-only MCP server.
@@ -183,7 +183,7 @@ Each project shows its notes for every account and the instruction files found i
 
 ![Tools view](docs/tools.jpg)
 
-An inventory per account: skills, plugins, MCP servers, hooks, commands and agents, with where each one comes from. You can open the files of skills, commands and agents to read them. Filter the list by account and usage, and sort it by name, last use or number of uses.
+An inventory per account: skills, plugins, MCP servers, connectors, marketplaces, hooks, commands and agents, with where each one comes from. MCP servers include the ones that plugins bring; remove those by uninstalling the plugin. Connectors come from the records Claude Code keeps locally (`claudeAiMcpEverConnected` and `mcp-needs-auth-cache.json`), so that tab is not a live list, and you manage connectors on claude.ai. You can open the files of skills, commands and agents to read them. Filter the list by account and usage, and sort it by name, last use or number of uses.
 
 Each card can be removed. The button asks for a second click and names the accounts it applies to.
 
@@ -193,6 +193,7 @@ Each card can be removed. The button asks for a second click and names the accou
 | MCP server | Unregister | Removed from `.claude.json`; the definition is saved in the trash |
 | Hook | Unregister | Removed from `settings.json`; a copy of the file is saved in the trash |
 | Plugin | Uninstall | Runs `claude plugin uninstall` for each account (user scope only) |
+| Marketplace | Remove | Runs `claude plugin marketplace remove` for each account, which also uninstalls its plugins |
 
 Restart running Claude Code sessions after a removal. If you sync your configuration between machines, a removed entry can come back from the other machine.
 

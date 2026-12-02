@@ -798,6 +798,8 @@ const TOOL_CATEGORIES = [
   ["skills", "Skills"],
   ["plugins", "Plugins"],
   ["mcp_servers", "MCP servers"],
+  ["connectors", "Connectors"],
+  ["marketplaces", "Marketplaces"],
   ["hooks", "Hooks"],
   ["commands", "Commands"],
   ["agents", "Agents"],
@@ -857,7 +859,9 @@ function usageFor(category, record) {
   if (category === "commands") return exact("command:");
   if (category === "agents") return exact("agent:");
   const slug = normalName(name);
-  if (category === "mcp_servers") return combineUsage(usageEntries("mcp:", (found) => found === slug || found.endsWith(`_${slug}`)));
+  const server = (wanted) => combineUsage(usageEntries("mcp:", (found) => found === wanted));
+  if (category === "mcp_servers") return server(record.plugin ? normalName(`plugin_${record.plugin}_${name}`) : slug);
+  if (category === "connectors") return server(normalName(`claude.ai ${name}`));
   if (category !== "plugins") return null;
   const owned = (found) => found.startsWith(`${name}:`);
   const mine = ["skill:", "command:", "agent:"].flatMap((prefix) => usageEntries(prefix, owned));
@@ -887,7 +891,16 @@ function statusLine(usage) {
   return line;
 }
 
-function toolRow({ title, detail, mono, chips, openPath, usage, remove }) {
+function externalLink({ label, url }) {
+  const anchor = makeElement("a", "row-link", label);
+  anchor.href = url;
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  anchor.addEventListener("click", (event) => openInDefaultBrowser(event, url));
+  return anchor;
+}
+
+function toolRow({ title, detail, mono, chips, openPath, usage, remove, link }) {
   const item = makeElement("li", "row");
   item.appendChild(makeElement("div", "row-title", title));
   if (detail) item.appendChild(makeElement("div", `row-detail${mono ? " mono" : ""}`, detail));
@@ -897,6 +910,7 @@ function toolRow({ title, detail, mono, chips, openPath, usage, remove }) {
   chipBox.append(...chips);
   item.appendChild(chipBox);
   const actions = makeElement("div", "row-actions");
+  if (link) actions.appendChild(externalLink(link));
   if (openPath) actions.appendChild(rowButton("Open", () => openFile(openPath, "tools")));
   if (remove) actions.appendChild(removeButton(remove));
   item.appendChild(actions);
@@ -905,7 +919,7 @@ function toolRow({ title, detail, mono, chips, openPath, usage, remove }) {
 
 const REMOVE_LABELS = {
   skills: "Delete", commands: "Delete", agents: "Delete",
-  mcp_servers: "Unregister", hooks: "Unregister", plugins: "Uninstall",
+  mcp_servers: "Unregister", hooks: "Unregister", plugins: "Uninstall", marketplaces: "Remove",
 };
 
 function removalTarget(accounts) {
@@ -918,7 +932,8 @@ function removeButton(record) {
   const label = REMOVE_LABELS[category];
   const button = makeElement("button", "danger", label);
   button.type = "button";
-  armButton(button, `${label} from ${removalTarget(record.accounts)}?`, () => removeTool(category, record));
+  const also = category === "marketplaces" && record.installed.length ? ` Also uninstalls ${record.installed.join(", ")}.` : "";
+  armButton(button, `${label} from ${removalTarget(record.accounts)}?${also}`, () => removeTool(category, record));
   return button;
 }
 
@@ -931,7 +946,8 @@ async function removeTool(category, record) {
     return;
   }
   await loadInventory();
-  const kept = category === "plugins" ? "Uninstalled." : "Removed. A copy is in the trash.";
+  const byClaude = { plugins: "Uninstalled.", marketplaces: "Marketplace removed." };
+  const kept = byClaude[category] || "Removed. A copy is in the trash.";
   showMessage(`${kept} Restart running Claude sessions to apply it.`);
 }
 
@@ -939,6 +955,17 @@ function contentsText(contents) {
   const labels = { skills: "skills", commands: "commands", agents: "agents", mcp: "MCP" };
   const parts = Object.entries(labels).filter(([key]) => contents[key]).map(([key, label]) => `${contents[key]} ${label}`);
   return parts.join(", ");
+}
+
+const CONNECTORS_URL = "https://claude.ai/settings/connectors";
+const WITHOUT_USAGE = ["hooks", "marketplaces"];
+const TOOL_NOTES = {
+  connectors: "From the records Claude Code keeps on this machine, not a live list. Connectors are added and removed on claude.ai.",
+};
+
+function serverOrigin(record) {
+  if (record.plugin) return `plugin: ${record.plugin}`;
+  return record.scope === "project" ? `project: ${record.project}` : "user";
 }
 
 const TOOL_ROWS = {
@@ -952,14 +979,33 @@ const TOOL_ROWS = {
   }),
   mcp_servers: (record, usage) => toolRow({
     usage,
-    remove: record,
+    remove: record.plugin ? undefined : record,
     title: record.name,
     detail: record.target,
     mono: true,
     chips: [
       chip(record.transport),
-      chip(record.scope === "project" ? `project: ${record.project}` : "user"),
+      chip(serverOrigin(record)),
+      ...(record.enabled ? [] : [chip("off", "off")]),
       ...(record.secret_names.length ? [chip(`secrets set: ${record.secret_names.join(", ")}`)] : []),
+      ...accountChips(record.accounts),
+    ],
+  }),
+  connectors: (record, usage) => toolRow({
+    usage,
+    title: record.name,
+    chips: [chip(record.status, record.status === "needs authentication" ? "warning" : "on"), ...accountChips(record.accounts)],
+    link: { label: "Manage on claude.ai", url: CONNECTORS_URL },
+  }),
+  marketplaces: (record) => toolRow({
+    remove: record,
+    title: record.name,
+    detail: record.target,
+    mono: true,
+    chips: [
+      chip(record.source),
+      chip(record.installed.length ? `installed: ${record.installed.join(", ")}` : "no plugins installed"),
+      ...(record.updated ? [chip(`updated ${record.updated}`)] : []),
       ...accountChips(record.accounts),
     ],
   }),
@@ -1013,7 +1059,7 @@ const TOOL_SORTS = {
 function filteredTools() {
   const query = state.filters.query.trim().toLowerCase();
   const { account, used, sort } = state.toolFilters;
-  const hasUsage = state.toolCategory !== "hooks" && Boolean(state.usage?.ready);
+  const hasUsage = !WITHOUT_USAGE.includes(state.toolCategory) && Boolean(state.usage?.ready);
   return state.inventory[state.toolCategory]
     .filter((record) => !query || JSON.stringify(record).toLowerCase().includes(query))
     .filter((record) => !account || record.accounts.includes(account))
@@ -1026,7 +1072,9 @@ function renderTools() {
   if (!state.inventory) return;
   renderToolTabs();
   renderAccountFilter();
-  for (const label of document.querySelectorAll(".tool-filters .usage-only")) label.hidden = state.toolCategory === "hooks";
+  for (const label of document.querySelectorAll(".tool-filters .usage-only")) label.hidden = WITHOUT_USAGE.includes(state.toolCategory);
+  element("tool-note").textContent = TOOL_NOTES[state.toolCategory] || "";
+  element("tool-note").hidden = !TOOL_NOTES[state.toolCategory];
   const entries = filteredTools();
   element("tool-list").replaceChildren(...entries.map((entry) => TOOL_ROWS[state.toolCategory](entry.record, entry.usage)));
   element("tool-empty").hidden = entries.length > 0;

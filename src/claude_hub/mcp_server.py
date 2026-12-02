@@ -241,7 +241,8 @@ def register_setup_tools(tool, reader):
     def list_tools(category: str) -> dict[str, Any]:
         """List what the accounts have installed. Secrets are hidden.
 
-        category: skills, plugins, mcp_servers, hooks, commands or agents.
+        category: skills, plugins, mcp_servers, connectors, marketplaces, hooks, commands or agents.
+        connectors comes from local records of claude.ai connectors and is not a live list.
         """
         if category not in inventory.CATEGORIES:
             raise ValueError(f"category must be one of: {', '.join(inventory.CATEGORIES)}")

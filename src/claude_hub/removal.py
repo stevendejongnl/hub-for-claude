@@ -70,6 +70,8 @@ def take_server(configuration, record):
 
 
 def remove_server(layout, trash_root, record):
+    if record["scope"] == "plugin":
+        raise ValueError(f"this server comes with the {record['plugin']} plugin: uninstall the plugin instead")
     folder = trash_folder(trash_root, "mcp_servers")
     for number, path in enumerate(configurations(layout, record, ".claude.json")):
         configuration = inventory.read_json(path)
@@ -120,8 +122,8 @@ def plugin_environment(layout, account, root):
     return environment
 
 
-def uninstall_plugin(layout, account, root, identifier):
-    command = [shutil.which("claude") or "claude", "plugin", "uninstall", identifier, "--scope", "user"]
+def run_claude(layout, account, root, arguments):
+    command = [shutil.which("claude") or "claude", *arguments]
     try:
         result = subprocess.run(
             command, env=plugin_environment(layout, account, root), capture_output=True, text=True,
@@ -131,17 +133,24 @@ def uninstall_plugin(layout, account, root, identifier):
         raise ValueError(f"claude did not answer for {account}") from problem
     if result.returncode != 0:
         message = (result.stderr or result.stdout).strip()
-        raise ValueError(f"could not uninstall from {account}: {message}")
+        raise ValueError(f"claude could not do this for {account}: {message}")
+
+
+def run_for_accounts(layout, record, arguments):
+    roots = inventory.account_roots(layout)
+    for account in record["accounts"]:
+        run_claude(layout, account, roots[account], arguments)
 
 
 def remove_plugin(layout, trash_root, record):
     if "user" not in record["scopes"]:
         raise ValueError("this plugin is installed for a project: uninstall it from that project with /plugin")
-    roots = inventory.account_roots(layout)
     identifier = f"{record['name']}@{record['marketplace']}"
-    for account in record["accounts"]:
-        uninstall_plugin(layout, account, roots[account], identifier)
-    return None
+    run_for_accounts(layout, record, ["plugin", "uninstall", identifier, "--scope", "user"])
+
+
+def remove_marketplace(layout, trash_root, record):
+    run_for_accounts(layout, record, ["plugin", "marketplace", "remove", record["name"]])
 
 
 REMOVERS = {
@@ -151,6 +160,7 @@ REMOVERS = {
     "mcp_servers": remove_server,
     "hooks": remove_hook,
     "plugins": remove_plugin,
+    "marketplaces": remove_marketplace,
 }
 
 
