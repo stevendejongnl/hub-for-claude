@@ -232,9 +232,9 @@ def entry_removal_range(lines, index):
 
 def remove_entry_lines(text, filename):
     lines = text.split("\n")
-    marker = f"]({filename})"
+    markers = (f"]({filename})", f"](./{filename})")
     while True:
-        found = [index for index, line in enumerate(lines) if marker in line]
+        found = [index for index, line in enumerate(lines) if any(marker in line for marker in markers)]
         if not found:
             return "\n".join(lines)
         start, end = entry_removal_range(lines, found[0])

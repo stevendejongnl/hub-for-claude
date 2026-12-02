@@ -241,3 +241,11 @@ def test_fix_index_removes_only_dead_lines(client, layout, write_note):
     done = client.post("/api/health/fix-index", json={}, headers=HEADERS)
     assert done.json() == {"removed": 1}
     assert index.read_text(encoding="utf-8") == "- [b](feedback_b.md) - second\n"
+
+
+def test_fix_index_handles_dot_slash_links(client, layout, write_note):
+    write_note("work", SLUG, "feedback_b.md", make_note("b"))
+    index = layout.memory_dir("work", SLUG) / "MEMORY.md"
+    index.write_text("- [gone](./feedback_gone.md) - x\n- [b](./feedback_b.md) - second\n", encoding="utf-8")
+    assert client.post("/api/health/fix-index", json={}, headers=HEADERS).json() == {"removed": 1}
+    assert index.read_text(encoding="utf-8") == "- [b](./feedback_b.md) - second\n"
