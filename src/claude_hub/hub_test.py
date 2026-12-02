@@ -6,7 +6,7 @@ from starlette.testclient import TestClient
 from claude_hub.paths import sanitize
 from claude_hub.redact import redact_arguments, redact_command, redact_url
 from claude_hub.server import create_app
-from tests.conftest import make_note
+from claude_hub.conftest import make_note
 
 HEADERS = {"X-Requested-With": "claude-hub"}
 

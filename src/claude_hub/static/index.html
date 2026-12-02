@@ -128,7 +128,10 @@
 
     <main id="projects-view" class="notes-view" hidden>
       <section class="list-pane" aria-label="Projects">
-        <div class="list-head"><p id="project-count" class="muted"></p></div>
+        <div class="list-head">
+          <p id="project-count" class="muted"></p>
+          <label id="project-account-label">Account <select id="project-account"></select></label>
+        </div>
         <ul id="project-cards" class="note-list"></ul>
         <p id="project-list-empty" class="empty-text" hidden>No projects match.</p>
       </section>

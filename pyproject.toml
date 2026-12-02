@@ -38,9 +38,10 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/claude_hub"]
+exclude = ["*_test.py", "conftest.py"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["src", "scripts"]
 
 [tool.ruff]
 line-length = 120

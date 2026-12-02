@@ -10,6 +10,7 @@ from pathlib import Path
 from claude_hub import catalog
 from claude_hub.notes import parse_text, read_text
 from claude_hub.paths import slug_directory
+from claude_hub.sync import GENERIC_SLUG
 
 DEFAULT_STALE_DAYS = 90
 STALE_TYPES = ("project", "reference")
@@ -32,6 +33,8 @@ def reason(kind, detail):
 
 
 def folder_reasons(slug, folder_cache):
+    if slug == GENERIC_SLUG:
+        return []
     if slug not in folder_cache:
         folder_cache[slug] = slug_directory(slug) is not None
     if folder_cache[slug]:

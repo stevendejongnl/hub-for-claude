@@ -1,7 +1,7 @@
 import importlib.util
 from pathlib import Path
 
-SCRIPT = Path(__file__).parent.parent / "scripts" / "set_version.py"
+SCRIPT = Path(__file__).parent / "set_version.py"
 specification = importlib.util.spec_from_file_location("set_version", SCRIPT)
 script = importlib.util.module_from_spec(specification)
 specification.loader.exec_module(script)

@@ -8,6 +8,7 @@ const state = {
   healthItems: [],
   usage: null,
   projects: [],
+  projectAccount: "",
   project: null,
   inventory: null,
   toolCategory: "skills",
@@ -281,7 +282,7 @@ async function loadNotes() {
 function setButtonVisibility(note) {
   const shared = note.account === "shared";
   element("share-button").hidden = shared || state.accounts.length < 2;
-  element("unshare-buttons").hidden = !shared;
+  element("unshare-buttons").hidden = !shared || note.slug === "generic";
 }
 
 function buildUnshareButtons() {
@@ -477,7 +478,10 @@ async function deleteCurrent() {
 async function syncNow() {
   const report = await post("/api/sync", {});
   const lines = [...report.warnings, ...report.changes];
-  showMessage(lines.length ? lines.join("; ") : "Already in sync.");
+  const nothingToDo = report.remote
+    ? "Already in sync, including the memory bank remote."
+    : "The accounts on this machine are in sync. The memory bank has no remote, so nothing goes to other machines.";
+  showMessage(lines.length ? lines.join("; ") : nothingToDo);
   await loadNotes();
   await loadHealth();
 }
@@ -700,7 +704,17 @@ function emptyLine(text) {
 
 function matchesProject(project) {
   const query = state.filters.query.trim().toLowerCase();
+  if (state.projectAccount && !project.accounts.includes(state.projectAccount)) return false;
   return !query || `${project.name} ${project.subtitle}`.toLowerCase().includes(query);
+}
+
+function renderProjectAccounts() {
+  const found = [...new Set(state.projects.flatMap((project) => project.accounts))].sort();
+  if (!found.includes(state.projectAccount)) state.projectAccount = "";
+  const options = [new Option("All", ""), ...found.map((account) => new Option(accountLabel(account), account))];
+  element("project-account").replaceChildren(...options);
+  element("project-account").value = state.projectAccount;
+  element("project-account-label").hidden = found.length < 2;
 }
 
 function projectCard(project) {
@@ -713,6 +727,7 @@ function projectCard(project) {
   card.appendChild(makeElement("div", "card-sub", project.subtitle));
   const foot = makeElement("div", "card-foot");
   foot.append(chip(count(project.note_count, "note")), chip(count(project.file_count, "file")));
+  foot.append(...accountChips(project.accounts));
   if (project.server_count) foot.appendChild(chip(`${project.server_count} MCP`));
   if (!project.exists) foot.appendChild(chip("folder gone", "warning"));
   card.appendChild(foot);
@@ -734,6 +749,7 @@ function renderProjectList() {
 
 async function loadProjects() {
   state.projects = await api("/api/projects");
+  renderProjectAccounts();
   renderProjectList();
 }
 
@@ -1297,6 +1313,10 @@ function wireButtons() {
   element("cancel-button").addEventListener("click", stopEditing);
   element("save-button").addEventListener("click", saveEdit);
   element("sync-button").addEventListener("click", syncNow);
+  element("project-account").addEventListener("change", (event) => {
+    state.projectAccount = event.target.value;
+    renderProjectList();
+  });
   element("theme-button").addEventListener("click", cycleTheme);
   element("rendered").addEventListener("click", followNoteLink);
   armButton(element("share-button"), "Click again to share", shareCurrent);

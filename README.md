@@ -135,11 +135,48 @@ Use the Share button on a note, or add the line yourself. Then `claude-hub sync`
 2. Puts a symlink to it in the memory folder of every account.
 3. Lists the shared notes in each account's `MEMORY.md`, between `<!-- memory-bank:start -->` and `<!-- memory-bank:end -->`. Lines outside these markers are never touched.
 4. Removes links to notes that left the bank.
-5. Commits the bank in a local git repository (no remote), so every change has a history.
+5. Commits the bank in a local git repository, so every change has a history.
 
 Notes without the flag never leave their account. When two accounts changed the same shared note, the newer edit wins and an older, different copy is kept as `<name>.from-<account>.md` with a warning.
 
 The bank folder keeps the name `memory-bank` (the tool was called that before), so older notes stay valid.
+
+### Which account owns a project
+
+The **Projects** page tags each project with its accounts. To give a folder one owner, add a rule to
+`~/.config/claude-hub/project-accounts.txt`:
+
+```
+work ~/workspace/company
+personal ~/workspace/personal
+```
+
+A project below such a folder shows the owner. Another account shows only if it keeps notes or an
+MCP server there. Without a rule, an account shows if it keeps notes, sessions or a server there.
+
+## Notes for every project
+
+Claude Code loads the memory of a folder only when you work in that folder. For notes that apply
+everywhere, put them in `~/.claude/shared/memory-bank/generic/` with `scope: shared`. `claude-hub sync`
+writes an index in that folder. Import the index in the instruction file of each account:
+
+```markdown
+@~/.claude/shared/memory-bank/generic/MEMORY.md
+```
+
+The web interface lists these notes as the **Generic** project.
+
+## Sync the bank between machines
+
+The bank has no remote until you add one. Use a private repository, because notes can hold private or work details.
+
+```sh
+cd ~/.claude/shared/memory-bank
+git remote add origin <url of your private repository>
+git push -u origin main
+```
+
+On another machine, clone that repository to the same folder before the first sync. From then on **Sync now** and `claude-hub sync --remote` link the accounts, pull, and push. Git runs without a terminal, so use an SSH key in an agent or a credential helper. A conflict leaves the bank as it was and shows a warning. Plain `claude-hub sync` stays on this machine. Only shared notes are in the bank.
 
 ### Run sync from a SessionStart hook
 
@@ -175,7 +212,7 @@ A sidebar with live counts for scope, type, age and project. Click a filter agai
 
 Groups everything by project folder. A project is named after its folder (`shop`), with the path in small text below it. Two folders with the same name get their parent in front. Folders that are gone show a best-effort name and a "folder gone" label.
 
-Each project shows its notes for every account and the instruction files found in the folder: `CLAUDE.md`, `AGENTS.md`, `.claude/rules`, `.claude/commands` and similar. Claude Hub edits these files in place and keeps no copy. Only paths that the server found itself can be opened or saved.
+Each project shows its notes for every account and the instruction files found in the folder: `CLAUDE.md`, `AGENTS.md`, `.claude/rules`, `.claude/commands` and similar. Claude Hub edits these files in place and keeps no copy. Only paths that the server found itself can be opened or saved. Filter the list by account.
 
 ![File view](docs/file.jpg)
 
@@ -299,7 +336,7 @@ The theme is light, dark or automatic. The choice is remembered in the browser.
 ```
 claude-hub serve     # start the web interface
 claude-hub open      # start it in the background if needed and open the browser
-claude-hub sync      # link shared notes into every account (needs 2+ accounts)
+claude-hub sync      # link shared notes into every account (needs 2+ accounts); --remote also pulls and pushes
 claude-hub health    # print problems, exit 1 when there is an error
 claude-hub mcp       # read-only MCP server over stdio
 ```

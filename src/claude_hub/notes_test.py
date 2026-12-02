@@ -6,7 +6,7 @@ from claude_hub.notes import (
     set_scope_in_text,
     type_of,
 )
-from tests.conftest import make_note
+from claude_hub.conftest import make_note
 
 
 def test_parse_reads_front_matter_and_body():

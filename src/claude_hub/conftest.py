@@ -43,3 +43,9 @@ def write_note(layout):
 def no_update_check(monkeypatch):
     """Tests never talk to GitHub."""
     monkeypatch.setenv("CLAUDE_HUB_NO_UPDATE_CHECK", "1")
+
+
+@pytest.fixture(autouse=True)
+def own_configuration(monkeypatch, tmp_path):
+    """Tests never read the configuration of the person who runs them."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "configuration"))

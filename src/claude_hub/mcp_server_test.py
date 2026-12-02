@@ -6,7 +6,7 @@ import pytest
 from mcp import Client, StdioServerParameters, stdio_client
 
 from claude_hub.mcp_server import create_server, repository_identity
-from tests.conftest import make_note
+from claude_hub.conftest import make_note
 
 SLUG = "-nowhere-shop"
 

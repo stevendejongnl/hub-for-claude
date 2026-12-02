@@ -65,7 +65,8 @@ def build_parser():
         help="a config directory that holds projects/, like work=$HOME/.claude-work; repeat per account",
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("sync", help="link shared notes into every account")
+    syncer = commands.add_parser("sync", help="link shared notes into every account")
+    syncer.add_argument("--remote", action="store_true", help="also pull and push the memory bank")
     commands.add_parser("health", help="print problems found in the notes")
     serve = commands.add_parser("serve", help="start the local web interface")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -187,11 +188,13 @@ def describe_layout(layout):
     return None
 
 
-def run_sync(layout):
-    if not layout.can_share():
+def run_sync(layout, remote=False):
+    if not remote and not layout.can_share():
         print("Only one account found, so there is nothing to share. Notes stay where they are.")
         return 0
-    report = sync.sync_all(layout)
+    report = sync.sync_everywhere(layout) if remote else sync.sync_all(layout)
+    if remote and not report.remote:
+        print("claude-hub: the memory bank has no remote, so nothing was sent or received")
     for message in report.warnings:
         print(f"claude-hub warning: {message}")
     for message in report.changes:
@@ -240,7 +243,7 @@ def main(argv=None):
     if arguments.command == "mcp":
         return run_mcp(layout)
     if arguments.command == "sync":
-        return run_sync(layout)
+        return run_sync(layout, arguments.remote)
     if arguments.command == "health":
         return run_health(layout)
     if arguments.command == "open":

@@ -23,13 +23,19 @@ SECTION_START = "<!-- memory-bank:start -->"
 SECTION_END = "<!-- memory-bank:end -->"
 SECTION_TITLE = "## Shared (both accounts)"
 SHARED_ACCOUNT = "shared"
+GENERIC_SLUG = "generic"
+GENERIC_INTRODUCTION = (
+    "# Generic notes\n\nThese notes apply to every project. Read a note when its line is relevant."
+)
 GIT_IDENTITY = ["-c", "user.name=memory-bank", "-c", "user.email=memory-bank@localhost"]
+REMOTE_TIMEOUT_SECONDS = 60
 
 
 @dataclass
 class Report:
     changes: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
+    remote: bool = False
 
     def change(self, message):
         self.changes.append(message)
@@ -272,7 +278,38 @@ def rewrite_index(layout, account, slug, report):
     report.change(f"{account}/{slug}: index updated")
 
 
+def display_location(path):
+    """Write a path below the home folder with ~, so that one index is right on every machine."""
+    try:
+        return f"~/{path.relative_to(Path.home())}"
+    except ValueError:
+        return str(path)
+
+
+def generic_line(note_path):
+    return index_line(note_path).replace(f"]({note_path.name})", f"]({display_location(note_path)})", 1)
+
+
+def rewrite_generic_index(layout, report):
+    """List the generic notes in one index. An instruction file can import it, so every project sees them."""
+    directory = layout.bank_dir(GENERIC_SLUG)
+    notes = note_files(directory)
+    index_path = directory / INDEX_NAME
+    if not notes and not index_path.exists():
+        return
+    updated = "\n".join([GENERIC_INTRODUCTION, "", *[generic_line(note) for note in notes]]).rstrip("\n") + "\n"
+    if index_path.exists() and read_text(index_path) == updated:
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    index_path.write_text(updated, encoding="utf-8")
+    report.change(f"{GENERIC_SLUG}: index updated")
+
+
 def sync_slug(layout, slug, report):
+    if slug == GENERIC_SLUG:
+        rewrite_generic_index(layout, report)
+        warn_unflagged(layout, slug, report)
+        return
     accounts = layout.account_names()
     for account in accounts:
         absorb_shared_notes(layout, account, slug, report)
@@ -317,6 +354,61 @@ def commit_bank(layout, message, report):
     result = run_git(layout, ["commit", "-q", "-m", message])
     if result.returncode != 0:
         report.warn(f"git commit failed: {result.stderr.strip()}")
+
+
+def bank_has_remote(layout):
+    """True when the bank is its own repository and its branch tracks a remote branch."""
+    if not (layout.bank_root / ".git").exists():
+        return False
+    return run_git(layout, ["rev-parse", "--abbrev-ref", "@{u}"]).returncode == 0
+
+
+def run_remote_git(layout, arguments):
+    """Run git in its own session, without a terminal or input, so that nothing can wait for a password."""
+    command = ["git", *GIT_IDENTITY, "-c", "commit.gpgsign=false", "-C", str(layout.bank_root), *arguments]
+    try:
+        return subprocess.run(
+            command, capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
+            start_new_session=True, timeout=REMOTE_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(command, 1, "", "the remote did not answer in time")
+
+
+def pull_bank(layout, report):
+    """Rebase the bank on its remote. Returns True when the pull worked."""
+    before = run_git(layout, ["rev-parse", "@{u}"]).stdout
+    result = run_remote_git(layout, ["pull", "--rebase", "-q"])
+    if result.returncode != 0:
+        run_git(layout, ["rebase", "--abort"])
+        report.warn(f"memory bank: could not pull from the remote: {result.stderr.strip()}")
+        return False
+    if run_git(layout, ["rev-parse", "@{u}"]).stdout != before:
+        report.change("memory bank: received changes from the remote")
+    return True
+
+
+def push_bank(layout, report):
+    waiting = int(run_git(layout, ["rev-list", "--count", "@{u}..HEAD"]).stdout.strip() or 0)
+    if not waiting:
+        return
+    result = run_remote_git(layout, ["push", "-q"])
+    if result.returncode != 0:
+        report.warn(f"memory bank: could not push to the remote: {result.stderr.strip()}")
+        return
+    report.change(f"memory bank: sent {waiting} commit(s) to the remote")
+
+
+def sync_everywhere(layout):
+    """Link the accounts on this machine, then exchange the bank with its remote when it has one."""
+    report = sync_all(layout)
+    if not bank_has_remote(layout):
+        return report
+    report.remote = True
+    if pull_bank(layout, report):
+        report.merge(sync_all(layout))
+        push_bank(layout, report)
+    return report
 
 
 def safe_name(value):
@@ -369,6 +461,8 @@ def unshare_note(layout, slug, filename, keep_account):
     filename = safe_name(filename)
     if keep_account not in layout.account_names():
         raise ValueError(f"unknown account: {keep_account}")
+    if slug == GENERIC_SLUG:
+        raise ValueError("a generic note belongs to every project and cannot move to one account")
     bank_note = layout.bank_dir(slug) / filename
     if not bank_note.is_file():
         raise ValueError("note is not in the bank")

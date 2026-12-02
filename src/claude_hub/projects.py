@@ -2,10 +2,11 @@
 
 from pathlib import Path
 
-from claude_hub import catalog
+from claude_hub import catalog, ownership
 from claude_hub.files import file_record
 from claude_hub.inventory import account_roots, inventory_paths, read_json
 from claude_hub.paths import sanitize, slug_directory
+from claude_hub.sync import GENERIC_SLUG
 
 INSTRUCTION_FILES = (
     "CLAUDE.md",
@@ -151,6 +152,13 @@ def build_project(layout, slug, directory, note_count):
     }
 
 
+def generic_project(layout, note_count):
+    """The notes that belong to no project folder."""
+    return {"slugs": [GENERIC_SLUG], "name": "Generic", "subtitle": "notes for every project", "path": "",
+            "exists": True, "note_count": note_count, "files": [], "servers": [],
+            "accounts": layout.account_names()}
+
+
 def prefer_home_name(first, second):
     return first if first["subtitle"].startswith("~") or not second["subtitle"].startswith("~") else second
 
@@ -196,18 +204,28 @@ def slug_labels(projects):
     return labels
 
 
+def with_accounts(layout, project, rules):
+    return {**project, "accounts": ownership.project_accounts(layout, project, rules)}
+
+
 def scan_projects(layout):
     notes = catalog.list_notes(layout)
     counts = count_notes(notes)
     projects = []
     for slug in project_slugs(layout):
+        if slug == GENERIC_SLUG:
+            continue
         project = build_project(layout, slug, slug_directory(slug), counts.get(slug, 0))
         if project["note_count"] or project["files"] or project["servers"]:
             projects.append(project)
     glob = {"slugs": [GLOBAL_SLUG], "name": "Global", "subtitle": "instructions for every project", "path": "",
-            "exists": True, "note_count": 0, "files": global_files(layout), "servers": []}
-    ordered = sorted(disambiguate(group_projects(projects)), key=lambda project: project["name"].lower())
-    return {"projects": [glob] + ordered, "notes": notes}
+            "exists": True, "note_count": 0, "files": global_files(layout), "servers": [],
+            "accounts": layout.account_names()}
+    rules = ownership.load_rules()
+    grouped = [with_accounts(layout, project, rules) for project in group_projects(projects)]
+    ordered = sorted(disambiguate(grouped), key=lambda project: project["name"].lower())
+    generic = [generic_project(layout, counts[GENERIC_SLUG])] if counts.get(GENERIC_SLUG) else []
+    return {"projects": [glob, *generic, *ordered], "notes": notes}
 
 
 def known_files(layout, scan, inventory):

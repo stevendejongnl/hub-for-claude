@@ -62,7 +62,7 @@ def error_response(message, status_code):
 
 
 def report_payload(report):
-    return {"changes": report.changes, "warnings": report.warnings}
+    return {"changes": report.changes, "warnings": report.warnings, "remote": report.remote}
 
 
 async def index_page(request):
@@ -141,7 +141,8 @@ async def post_delete(request):
 
 
 async def post_sync(request):
-    return JSONResponse(report_payload(sync.sync_all(request.app.state.layout)))
+    report = await run_in_threadpool(sync.sync_everywhere, request.app.state.layout)
+    return JSONResponse(report_payload(report))
 
 
 async def post_fix_index(request):
@@ -217,6 +218,7 @@ def project_summary(project):
         "subtitle": project["subtitle"],
         "path": project["path"],
         "exists": project["exists"],
+        "accounts": project["accounts"],
         "note_count": project["note_count"],
         "file_count": len(project["files"]),
         "server_count": len(project["servers"]),

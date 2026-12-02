@@ -5,7 +5,7 @@ from starlette.testclient import TestClient
 
 from claude_hub import external
 from claude_hub.server import create_app
-from tests.conftest import make_note
+from claude_hub.conftest import make_note
 
 SLUG = "-home-test"
 HEADERS = {"X-Requested-With": "claude-hub"}

@@ -1,7 +1,7 @@
 import os
 
 from claude_hub.sync import INDEX_NAME, points_into_bank, share_note, sync_all, unshare_note
-from tests.conftest import make_note
+from claude_hub.conftest import make_note
 
 SLUG = "-home-test"
 
