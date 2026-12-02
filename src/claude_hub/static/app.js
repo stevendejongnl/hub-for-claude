@@ -5,6 +5,7 @@ const state = {
   accounts: [],
   filters: { scope: "", type: "", project: "", age: "", query: "" },
   cleanup: [],
+  healthItems: [],
   projects: [],
   project: null,
   inventory: null,
@@ -325,6 +326,7 @@ function renderDetail(note) {
   element("detail-meta").textContent = `${note.filename} - modified ${note.modified} (${relativeTime(note.modified)})`;
   element("rendered").innerHTML = note.html;
   renderChips(note);
+  renderNoteHealth();
   renderFrontMatter(note.front_matter);
   stopEditing();
   setButtonVisibility(note);
@@ -348,6 +350,12 @@ async function openNote(summary) {
   if (element("shell").dataset.view !== "notes") selectTab("notes");
   renderDetail(state.current);
   renderList();
+  scrollListToSelected();
+}
+
+function scrollListToSelected() {
+  const card = element("notes-list").querySelector(".selected");
+  if (card) card.scrollIntoView({ block: "nearest" });
 }
 
 function closeNote() {
@@ -477,6 +485,20 @@ function openFromHealth(item) {
   openNote({ account: item.account, slug: item.slug, filename: item.filename });
 }
 
+function renderNoteHealth() {
+  const list = element("note-health");
+  const note = state.current;
+  const mine = note ? state.healthItems.filter((item) => item.account === note.account
+    && item.slug === note.slug && item.filename === note.filename) : [];
+  const rows = mine.map((item) => {
+    const row = makeElement("li", `note-health-item ${item.severity}`);
+    row.append(chip(item.severity, item.severity), makeElement("span", "", `${item.kind}: ${item.detail}`));
+    return row;
+  });
+  list.replaceChildren(...rows);
+  list.hidden = rows.length === 0;
+}
+
 function healthItem(item) {
   const row = makeElement("li", "health-item");
   row.appendChild(chip(item.severity, item.severity));
@@ -501,6 +523,8 @@ function renderHealthSummary(items) {
 
 async function loadHealth() {
   const items = await api("/api/health");
+  state.healthItems = items;
+  renderNoteHealth();
   element("health-list").replaceChildren(...items.map(healthItem));
   element("health-empty").hidden = items.length > 0;
   renderHealthSummary(items);
@@ -847,8 +871,7 @@ function renderFile(record) {
   element("file-meta").textContent = `${record.path} - ${record.kind} - modified ${record.modified}`;
   element("file-chips").replaceChildren(chip(record.kind));
   element("file-rendered").innerHTML = record.html;
-  element("file-edit").hidden = !record.editable;
-  document.querySelector('.open-with[data-for="file"]').classList.toggle("read-only", !record.editable);
+  document.querySelector('.split[data-for="file"]').classList.toggle("read-only", !record.editable);
   element("file-readonly").hidden = record.editable;
   stopFileEditing();
 }

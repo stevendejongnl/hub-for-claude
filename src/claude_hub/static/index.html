@@ -10,7 +10,6 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#" aria-label="Claude Hub home">
-      <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-name">Claude Hub</span>
     </a>
     <nav class="view-switch" role="tablist" aria-label="Views">
@@ -86,15 +85,16 @@
             <h2 id="detail-name"></h2>
             <p id="detail-description" class="lead"></p>
             <p id="detail-meta" class="muted small"></p>
+            <ul id="note-health" class="note-health" hidden></ul>
             <div class="actions">
-              <button id="edit-button" type="button" class="primary">Edit</button>
+              <span class="split" data-for="note">
+                <button id="edit-button" type="button" class="primary">Edit</button>
+                <button type="button" class="primary split-caret" aria-haspopup="menu" aria-expanded="false" aria-label="Choose how to edit"></button>
+                <ul class="split-menu" role="menu" hidden></ul>
+              </span>
               <button id="share-button" type="button">Share with all accounts</button>
               <button id="skill-button" type="button">Make skill</button>
               <span id="unshare-buttons" class="unshare-buttons"></span>
-              <span class="open-with" data-for="note">
-                <select class="open-with-select" aria-label="Editor"></select>
-                <button type="button" class="open-with-button">Open in editor</button>
-              </span>
               <span class="spacer"></span>
               <button id="delete-button" type="button" class="danger">Delete</button>
             </div>
@@ -161,10 +161,10 @@
           <h2 id="file-name"></h2>
           <p id="file-meta" class="muted small"></p>
           <div class="actions">
-            <button id="file-edit" type="button" class="primary">Edit</button>
-            <span class="open-with" data-for="file">
-              <select class="open-with-select" aria-label="Editor"></select>
-              <button type="button" class="open-with-button">Open in editor</button>
+            <span class="split" data-for="file">
+              <button id="file-edit" type="button" class="primary">Edit</button>
+              <button type="button" class="primary split-caret" aria-haspopup="menu" aria-expanded="false" aria-label="Choose how to edit"></button>
+              <ul class="split-menu" role="menu" hidden></ul>
             </span>
             <span id="file-readonly" class="muted small" hidden>Read-only</span>
           </div>

@@ -201,7 +201,7 @@ The work terms check helps you avoid sharing work details by accident. It has no
 Two ways to edit, for notes and for instruction files:
 
 - **Inline:** `Edit` (or `Shift+E`) turns the page into a plain text editor. `Ctrl+S` saves. A save fails if the file changed on disk after you opened it.
-- **In your own editor:** pick an editor next to `Open in editor` and press the button, or press `e` to open the note or file in the editor you used last.
+- **In your own editor:** open the arrow on the blue `Edit` button and pick an editor. Press `e` to open the note or file in the editor you used last.
 
 ![Open in editor](docs/open-in-editor.jpg)
 

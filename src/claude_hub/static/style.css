@@ -177,14 +177,6 @@ select {
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
 .brand-name { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
 
-.brand-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background:
-    linear-gradient(135deg, var(--work) 0 33%, var(--shared) 33% 66%, var(--personal) 66% 100%);
-}
-
 .searchbox { position: relative; display: block; }
 
 .searchbox input {
@@ -530,7 +522,24 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .skill-prompt { font-size: 13px; }
 .skill-prompt summary { cursor: pointer; color: var(--accent); }
 #skill-prompt { width: 100%; min-height: 150px; margin: 6px 0; font-family: ui-monospace, monospace; font-size: 12px; }
-.open-with { display: inline-flex; gap: 6px; align-items: center; }
-.open-with[hidden] { display: none; }
-.open-with-select { max-width: 200px; }
-.open-with.read-only { display: none; }
+.split { position: relative; display: inline-flex; }
+.split.read-only { display: none; }
+.split > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split-caret { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid rgba(255, 255, 255, 0.35); padding: 0 10px; min-width: 30px; }
+.split-caret::after { content: ""; display: inline-block; border: 5px solid transparent; border-top-color: currentColor; border-bottom-width: 0; vertical-align: middle; }
+.split-caret[hidden] { display: none; }
+.split-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 240px; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+.split-menu[hidden] { display: none; }
+.split-menu button { display: flex; width: 100%; justify-content: space-between; gap: 12px; text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 6px; color: var(--text); }
+.split-menu button:hover, .split-menu button:focus-visible { background: var(--accent-soft); }
+.split-menu .last { color: var(--muted); font-size: 12px; }
+
+.note-health { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.note-health-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px;
+  border: 1px solid var(--border); font-size: 13px; }
+.note-health-item.error { background: var(--danger-soft); border-color: var(--danger); }
+.note-health-item.warning { background: var(--warning-soft); border-color: var(--warning); }
+.note-health-item.info { background: var(--info-soft); border-color: var(--info); }
+
+.split-menu button { white-space: nowrap; gap: 16px; }
+.split-menu { min-width: 240px; }

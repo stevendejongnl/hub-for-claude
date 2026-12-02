@@ -1,7 +1,7 @@
 "use strict";
 
-// Open the current note or instruction file in the user's own editor (vim in a terminal, VS Code and so on).
-// Loaded after app.js. The server decides which editors exist and how they start.
+// The Edit button has a menu: edit here, or open the note or file in your own editor (vim in a terminal,
+// VS Code and so on). Loaded after app.js. The server decides which editors exist and how they start.
 
 const EDITOR_KEY = "claude-hub-editor";
 let editorChoices = [];
@@ -22,15 +22,8 @@ function storeEditor(id) {
   }
 }
 
-function fillEditorSelects() {
-  const wanted = storedEditor();
-  for (const holder of document.querySelectorAll(".open-with")) {
-    const select = holder.querySelector("select");
-    select.replaceChildren(...editorChoices.map((choice) => new Option(choice.label, choice.id)));
-    if (editorChoices.some((choice) => choice.id === wanted)) select.value = wanted;
-    holder.hidden = editorChoices.length === 0;
-    select.addEventListener("change", () => storeEditor(select.value));
-  }
+function lastEditor() {
+  return editorChoices.find((choice) => choice.id === storedEditor()) || editorChoices[0];
 }
 
 function openTarget(kind) {
@@ -39,31 +32,72 @@ function openTarget(kind) {
   return { kind: "note", account: note.account, slug: note.slug, filename: note.filename };
 }
 
-async function openExternally(holder) {
-  const kind = holder.dataset.for;
+async function openExternally(kind, editorId) {
   if (kind === "note" && state.editing) {
     showMessage("Save or cancel the inline edit first.", true);
     return;
   }
   try {
-    const editor = holder.querySelector("select").value;
-    const done = await post("/api/open-external", { ...openTarget(kind), editor });
+    const done = await post("/api/open-external", { ...openTarget(kind), editor: editorId });
+    storeEditor(editorId);
     showMessage(`Opened in ${done.opened_with}. Save there, then come back: this page reloads.`);
   } catch (problem) {
     showMessage(problem.message, true);
   }
 }
 
+function closeMenus() {
+  for (const split of document.querySelectorAll(".split")) {
+    split.querySelector(".split-menu").hidden = true;
+    split.querySelector(".split-caret").setAttribute("aria-expanded", "false");
+  }
+}
+
+function menuItem(label, hint, action) {
+  const item = makeElement("li");
+  item.setAttribute("role", "none");
+  const button = makeElement("button", "", label);
+  button.type = "button";
+  button.setAttribute("role", "menuitem");
+  if (hint) button.appendChild(makeElement("span", "last", hint));
+  button.addEventListener("click", () => {
+    closeMenus();
+    action();
+  });
+  item.appendChild(button);
+  return item;
+}
+
+function fillMenu(split) {
+  const kind = split.dataset.for;
+  const inline = kind === "file" ? startFileEditing : startEditing;
+  const last = lastEditor();
+  const items = [menuItem("Edit here", "inline", inline)];
+  for (const choice of editorChoices) {
+    const hint = last && choice.id === last.id ? "last used" : "";
+    items.push(menuItem(choice.label, hint, () => openExternally(kind, choice.id)));
+  }
+  split.querySelector(".split-menu").replaceChildren(...items);
+}
+
+function toggleMenu(split) {
+  const menu = split.querySelector(".split-menu");
+  const opening = menu.hidden;
+  closeMenus();
+  if (!opening) return;
+  fillMenu(split);
+  menu.hidden = false;
+  split.querySelector(".split-caret").setAttribute("aria-expanded", "true");
+  menu.querySelector("button").focus();
+}
+
 function openInLastEditor() {
-  const view = element("shell").dataset.view;
-  const kind = view === "file" ? "file" : "note";
+  const kind = element("shell").dataset.view === "file" ? "file" : "note";
   const available = kind === "file" ? state.file && state.file.editable : state.current;
   if (!available) return;
-  if (editorChoices.length === 0) {
-    if (kind === "note") startEditing();
-    return;
-  }
-  openExternally(document.querySelector(`.open-with[data-for="${kind}"]`));
+  const choice = lastEditor();
+  if (choice) openExternally(kind, choice.id);
+  else if (kind === "note") startEditing();
 }
 
 async function reloadAfterExternalEdit() {
@@ -85,10 +119,16 @@ async function reloadAfterExternalEdit() {
 
 async function startEditors() {
   editorChoices = await api("/api/editors").catch(() => []);
-  fillEditorSelects();
-  for (const holder of document.querySelectorAll(".open-with")) {
-    holder.querySelector("button").addEventListener("click", () => openExternally(holder));
+  for (const split of document.querySelectorAll(".split")) {
+    split.querySelector(".split-caret").hidden = editorChoices.length === 0;
+    split.querySelector(".split-caret").addEventListener("click", () => toggleMenu(split));
   }
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".split")) closeMenus();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMenus();
+  }, true);
   window.addEventListener("focus", () => reloadAfterExternalEdit().catch(() => {}));
 }
 
