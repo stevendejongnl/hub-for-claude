@@ -65,6 +65,28 @@ HOME=/tmp/hub-demo/home/alex claude-hub --root /tmp/hub-demo/home/alex/.claude s
 
 All screenshots in this README come from that demo data.
 
+## Platform notes
+
+**Linux.** Works as described above. Install `uv` or `pipx` from your package manager or from https://docs.astral.sh/uv/.
+
+**macOS.** Install Python and uv with Homebrew, then install Claude Hub:
+
+```
+brew install uv
+uv tool install git+https://github.com/stevendejongnl/claude-hub
+claude-hub open
+```
+
+Make sure `~/.local/bin` is on your `PATH` (`uv tool update-shell` does this). `claude-hub open` finds Chrome, Chromium, Brave or Edge in `/Applications` for the app window. CI runs the tests on macOS, but the app window is not tested there.
+
+**Windows.** Native Windows is not supported: Claude Hub relies on symlinks and POSIX paths. Use WSL 2:
+
+1. Install Claude Code and Claude Hub inside WSL, so the notes live in the WSL home folder (`~/.claude`).
+2. Run `claude-hub serve --no-open`.
+3. Open `http://127.0.0.1:8791/` in your Windows browser. WSL 2 forwards localhost.
+
+If Claude Code runs natively on Windows, its notes are in `C:\Users\<you>\.claude`. From WSL you can browse and edit them with `--root /mnt/c/Users/<you>/.claude`. Do not use `sync` there, because symlinks on Windows drives are unreliable. The WSL route has not been tested by the author.
+
 ## Where it looks for notes
 
 Claude Code keeps memory notes per project folder, in `<config dir>/projects/<project>/memory/`. Claude Hub finds the config directories in this order:
