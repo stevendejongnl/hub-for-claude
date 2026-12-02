@@ -527,3 +527,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .skill-problem[hidden] { display: none; }
 .skill-warning { margin: 0; padding: 8px 10px; border-radius: 8px; font-size: 13px; background: var(--warn-soft, rgba(200, 140, 40, 0.18)); }
 .skill-warning[hidden] { display: none; }
+.skill-prompt { font-size: 13px; }
+.skill-prompt summary { cursor: pointer; color: var(--accent); }
+#skill-prompt { width: 100%; min-height: 150px; margin: 6px 0; font-family: ui-monospace, monospace; font-size: 12px; }

@@ -79,6 +79,7 @@ async function rebuildSkillText() {
     const preview = await post("/api/skill/preview", body);
     element("skill-text").value = preview.text;
     element("skill-path").textContent = preview.exists ? `Already exists, will not overwrite: ${preview.path}` : `Will be written to ${preview.path}`;
+    element("skill-prompt").value = preview.prompt;
     showSkillProblem("");
     showSkillWarning(preview);
   } catch (problem) {
@@ -96,12 +97,24 @@ function openSkillDialog(notes) {
   select.replaceChildren(...state.accounts.map((account) => new Option(account, account)));
   select.value = defaultAccount(notes);
   element("skill-text").value = "";
+  element("skill-prompt").value = "";
   element("skill-path").textContent = "";
   showSkillProblem("");
   showSkillWarning({ shared_with: [], term_hits: [] });
   element("skill-dialog").hidden = false;
   element("skill-name").focus();
   rebuildSkillText();
+}
+
+async function copyPrompt() {
+  const text = element("skill-prompt").value;
+  try {
+    await navigator.clipboard.writeText(text);
+    showMessage("Prompt copied.");
+  } catch (problem) {
+    element("skill-prompt").select();
+    showMessage("Copy failed. The prompt is selected: press Ctrl+C.", true);
+  }
 }
 
 function closeSkillDialog() {
@@ -151,6 +164,7 @@ function wireSkillMaker() {
   element("skill-cancel").addEventListener("click", closeSkillDialog);
   element("skill-backdrop").addEventListener("click", closeSkillDialog);
   element("skill-create").addEventListener("click", createSkill);
+  element("skill-copy").addEventListener("click", copyPrompt);
   for (const id of ["skill-name", "skill-description", "skill-account"]) {
     element(id).addEventListener("change", rebuildSkillText);
   }

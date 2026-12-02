@@ -29,8 +29,28 @@ def read_parsed_notes(layout, references):
         path = catalog.resolve_path(layout, account, slug, filename)
         note = parse_text(read_text(path))
         title = str(note.front_matter.get("name") or path.stem)
-        parsed.append({"title": title, "body": note.body})
+        parsed.append({"title": title, "body": note.body, "path": str(path)})
     return parsed
+
+
+def build_prompt(name, description, path, source_paths):
+    """A prompt the user can paste into Claude Code, so Claude writes the skill from the notes itself."""
+    sources = "\n".join(f"- {source}" for source in source_paths)
+    return (
+        "Make a Claude Code skill from these memory notes.\n\n"
+        f"Notes:\n{sources}\n\n"
+        f"Write the skill to: {path}\n"
+        f"Skill name: {name}\n"
+        f"Draft description: {description or '(write one)'}\n\n"
+        "Steps:\n"
+        "1. Read every note.\n"
+        "2. Combine notes that overlap. Remove details that apply only once: dates, ticket keys, names of people.\n"
+        "3. Write SKILL.md with front matter (name and description). "
+        "The description must say when to use the skill, and start with \"Use when\".\n"
+        "4. Write the body as short, direct instructions. Keep it under 200 lines.\n"
+        "5. Show me the result and wait for my approval before you save the file.\n\n"
+        "Rules: do not change or delete the notes. Do not overwrite an existing skill."
+    )
 
 
 def front_matter_text(name, description):
@@ -64,10 +84,19 @@ def preview_skill(layout, account, name, description, references):
     if not references:
         raise ValueError("choose at least one note")
     path = target_path(layout, account, name)
-    text = build_skill_text(name, description, read_parsed_notes(layout, references))
+    parsed_notes = read_parsed_notes(layout, references)
+    text = build_skill_text(name, description, parsed_notes)
     hits = health.work_term_hits(text, health.load_work_terms())
     shared_with = accounts_sharing_skills(layout, account)
-    return {"text": text, "path": str(path), "exists": path.exists(), "shared_with": shared_with, "term_hits": hits}
+    prompt = build_prompt(name, description, path, [note["path"] for note in parsed_notes])
+    return {
+        "text": text,
+        "path": str(path),
+        "exists": path.exists(),
+        "shared_with": shared_with,
+        "term_hits": hits,
+        "prompt": prompt,
+    }
 
 
 def check_skill_text(name, text):

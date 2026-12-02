@@ -246,6 +246,12 @@
       <label class="skill-field">SKILL.md (changing the fields above rebuilds this text)
         <textarea id="skill-text" spellcheck="false"></textarea>
       </label>
+      <details class="skill-prompt">
+        <summary>Or let Claude write it: prompt for better results</summary>
+        <p class="muted small">Paste this into Claude Code. Claude reads the notes, merges them and writes a tighter skill. It asks you before it saves.</p>
+        <textarea id="skill-prompt" readonly spellcheck="false"></textarea>
+        <button id="skill-copy" type="button">Copy prompt</button>
+      </details>
       <p id="skill-path" class="muted small"></p>
       <p id="skill-warning" class="skill-warning" hidden></p>
       <p id="skill-problem" class="skill-problem" hidden></p>

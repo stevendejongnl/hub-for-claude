@@ -202,6 +202,8 @@ The work terms check helps you avoid sharing work details by accident. It has no
 
 Press `Select` above the note list, click one or more notes, then `Make skill`. Or open a note and press `Make skill`. A dialog asks for a name (lowercase words with hyphens), a description that says when Claude should use the skill, and the account to save it in. It shows the generated `SKILL.md`, which you can edit before saving: one section per note, without the note front matter. The skill is written to `<account>/skills/<name>/SKILL.md`, and an existing skill is never overwritten. The notes themselves do not change.
 
+The dialog also has a ready-made prompt ("let Claude write it") with a Copy button. Paste it into Claude Code and Claude reads the notes, merges overlap, drops one-off details and writes a tighter skill. It asks for your approval before it saves. Use it when the plain join of notes is too rough.
+
 Two things to know:
 
 - A skill is a copy. Editing a note later does not update the skill.

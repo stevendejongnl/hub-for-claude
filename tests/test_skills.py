@@ -83,3 +83,11 @@ def test_preview_warns_when_skills_folder_is_shared_and_on_work_terms(layout, wr
     preview = skills.preview_skill(layout, "work", "my-skill", "Use it", [("work", SLUG, "a.md")])
     assert preview["shared_with"] == ["personal"]
     assert preview["term_hits"] == ["acme"]
+
+
+def test_preview_has_a_prompt_with_note_paths_and_target(layout, write_note):
+    note = write_note("work", SLUG, "a.md", make_note("a"))
+    preview = skills.preview_skill(layout, "work", "my-skill", "Use when testing", [("work", SLUG, "a.md")])
+    assert str(note) in preview["prompt"]
+    assert preview["path"] in preview["prompt"]
+    assert "wait for my approval" in preview["prompt"]
