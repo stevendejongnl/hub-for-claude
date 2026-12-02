@@ -90,8 +90,8 @@ function openSkillDialog(notes) {
   skillDraft.notes = notes;
   const names = notes.map((note) => note.name).join(", ");
   element("skill-sources").textContent = `From ${notes.length} ${notes.length === 1 ? "note" : "notes"}: ${names}`;
-  element("skill-name").value = notes.length === 1 ? skillNameFrom(notes[0].name) : "";
-  element("skill-description").value = notes.length === 1 ? notes[0].description || "" : "";
+  element("skill-name").value = skillNameFrom(notes[0].name);
+  element("skill-description").value = joinedDescriptions(notes);
   const select = element("skill-account");
   select.replaceChildren(...state.accounts.map((account) => new Option(account, account)));
   select.value = defaultAccount(notes);
@@ -101,11 +101,16 @@ function openSkillDialog(notes) {
   showSkillWarning({ shared_with: [], term_hits: [] });
   element("skill-dialog").hidden = false;
   element("skill-name").focus();
-  if (element("skill-name").value) rebuildSkillText();
+  rebuildSkillText();
 }
 
 function closeSkillDialog() {
   element("skill-dialog").hidden = true;
+}
+
+function joinedDescriptions(notes) {
+  const seen = notes.map((note) => (note.description || "").trim()).filter(Boolean);
+  return [...new Set(seen)].join("; ");
 }
 
 function skillNameFrom(text) {
