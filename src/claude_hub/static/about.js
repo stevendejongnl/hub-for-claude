@@ -15,6 +15,16 @@ function issueLink(template) {
   return `${aboutInfo.issues_url}/new?${query}`;
 }
 
+async function openInDefaultBrowser(event, url) {
+  closeFeedbackMenu();
+  event.preventDefault();
+  try {
+    await post("/api/open-url", { url });
+  } catch (problem) {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
 function feedbackItem(label, href) {
   const item = makeElement("li");
   item.setAttribute("role", "none");
@@ -23,7 +33,7 @@ function feedbackItem(label, href) {
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.setAttribute("role", "menuitem");
-  link.addEventListener("click", closeFeedbackMenu);
+  link.addEventListener("click", (event) => openInDefaultBrowser(event, link.href));
   item.appendChild(link);
   return item;
 }

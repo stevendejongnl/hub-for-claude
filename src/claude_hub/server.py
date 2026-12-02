@@ -3,6 +3,7 @@
 import os
 import sys
 import threading
+import webbrowser
 import time
 from pathlib import Path
 
@@ -320,6 +321,16 @@ async def post_open_external(request):
     return JSONResponse({"opened_with": label})
 
 
+async def post_open_url(request):
+    body = await request.json()
+    url = str(body.get("url", ""))
+    if not url.startswith(updates.PROJECT_URL_PREFIX):
+        return error_response("only links to the project on GitHub can be opened", 400)
+    if not await run_in_threadpool(webbrowser.open, url):
+        return error_response("no default browser found", 500)
+    return JSONResponse({"opened": url})
+
+
 async def get_accounts(request):
     return JSONResponse(request.app.state.layout.account_names())
 
@@ -330,6 +341,7 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None):
         Route("/api/accounts", get_accounts),
         Route("/api/editors", get_editors),
         Route("/api/open-external", post_open_external, methods=["POST"]),
+        Route("/api/open-url", post_open_url, methods=["POST"]),
         Route("/api/notes", list_notes),
         Route("/api/note", get_note),
         Route("/api/note", put_note, methods=["PUT"]),

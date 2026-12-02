@@ -19,6 +19,7 @@ from importlib import metadata
 from pathlib import Path
 
 REPOSITORY = "stevendejongnl/claude-hub"
+PROJECT_URL_PREFIX = f"https://github.com/{REPOSITORY}/"
 LATEST_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 ISSUES_URL = f"https://github.com/{REPOSITORY}/issues"
 DOWNLOAD_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")

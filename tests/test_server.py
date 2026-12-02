@@ -249,3 +249,14 @@ def test_fix_index_handles_dot_slash_links(client, layout, write_note):
     index.write_text("- [gone](./feedback_gone.md) - x\n- [b](./feedback_b.md) - second\n", encoding="utf-8")
     assert client.post("/api/health/fix-index", json={}, headers=HEADERS).json() == {"removed": 1}
     assert index.read_text(encoding="utf-8") == "- [b](./feedback_b.md) - second\n"
+
+
+def test_open_url_only_allows_project_links(client, monkeypatch):
+    opened = []
+    monkeypatch.setattr("webbrowser.open", lambda url: opened.append(url) or True)
+    headers = {"X-Requested-With": "claude-hub"}
+    url = "https://github.com/stevendejongnl/claude-hub/issues"
+    good = client.post("/api/open-url", json={"url": url}, headers=headers)
+    bad = client.post("/api/open-url", json={"url": "https://example.com/"}, headers=headers)
+    assert good.status_code == 200 and bad.status_code == 400
+    assert opened == [url]
