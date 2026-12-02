@@ -137,6 +137,12 @@ async def post_sync(request):
     return JSONResponse(report_payload(sync.sync_all(request.app.state.layout)))
 
 
+async def post_fix_index(request):
+    layout = request.app.state.layout
+    removed = catalog.drop_dead_index_entries(layout, health.run_health_checks(layout))
+    return JSONResponse({"removed": removed})
+
+
 async def get_health(request):
     return JSONResponse(health.run_health_checks(request.app.state.layout))
 
@@ -294,6 +300,7 @@ def create_app(layout, trash_root, allowed_hosts):
         Route("/api/delete", post_delete, methods=["POST"]),
         Route("/api/sync", post_sync, methods=["POST"]),
         Route("/api/health", get_health),
+        Route("/api/health/fix-index", post_fix_index, methods=["POST"]),
         Route("/api/cleanup", get_cleanup),
         Route("/api/projects", list_projects),
         Route("/api/project", get_project),

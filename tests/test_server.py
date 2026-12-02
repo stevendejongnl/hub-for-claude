@@ -222,3 +222,22 @@ def test_launcher_script_is_served(client):
     response = client.get("/static/palette.js")
     assert response.status_code == 200
     assert "paletteOpen" in response.text
+
+
+def test_delete_removes_the_index_line(client, layout, write_note):
+    write_note("work", SLUG, "feedback_a.md", make_note("a"))
+    write_note("work", SLUG, "feedback_b.md", make_note("b"))
+    index = layout.memory_dir("work", SLUG) / "MEMORY.md"
+    index.write_text("- [a](feedback_a.md) - first\n- [b](feedback_b.md) - second\n", encoding="utf-8")
+    body = {**query("work", "feedback_a.md"), "confirm": True}
+    assert client.post("/api/delete", json=body, headers=HEADERS).status_code == 200
+    assert index.read_text(encoding="utf-8") == "- [b](feedback_b.md) - second\n"
+
+
+def test_fix_index_removes_only_dead_lines(client, layout, write_note):
+    write_note("work", SLUG, "feedback_b.md", make_note("b"))
+    index = layout.memory_dir("work", SLUG) / "MEMORY.md"
+    index.write_text("- [gone](feedback_gone.md) - x\n- [b](feedback_b.md) - second\n", encoding="utf-8")
+    done = client.post("/api/health/fix-index", json={}, headers=HEADERS)
+    assert done.json() == {"removed": 1}
+    assert index.read_text(encoding="utf-8") == "- [b](feedback_b.md) - second\n"

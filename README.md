@@ -194,6 +194,8 @@ Trashed notes move to `~/.local/share/claude-hub/trash/` (or `$XDG_DATA_HOME/cla
 
 A note with a health problem also shows it as a banner under its title, so you see it without opening this view.
 
+When notes were deleted outside the hub, their lines stay in `MEMORY.md` and show up as "listed in the index but missing". The button `Remove dead index lines` cleans them up. Deleting a note in the hub removes its index line itself.
+
 Dangling links, notes missing from the index, index lines without a file, near-duplicate notes across accounts, and shared notes that mention work terms. Each finding has an Open note button.
 
 The work terms check helps you avoid sharing work details by accident. It has no terms by default. Put your own regular expressions, one per line, in `~/.config/claude-hub/work-terms.txt` (or `$XDG_CONFIG_HOME/claude-hub/work-terms.txt`), for example `\bacme\b` and `\bPROJ-\d+\b`. A hit is a warning only.

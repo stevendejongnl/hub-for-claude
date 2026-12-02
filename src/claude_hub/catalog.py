@@ -13,6 +13,7 @@ import markdown
 from claude_hub.notes import metadata_of, parse_text, read_text, type_of
 from claude_hub.sync import (
     SHARED_ACCOUNT,
+    drop_index_entry,
     local_notes,
     note_files,
     safe_name,
@@ -190,5 +191,20 @@ def delete_note(layout, trash_root, account, slug, filename):
     destination = Path(trash_root) / stamp / account / slug / filename
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(path), str(destination))
+    if account != SHARED_ACCOUNT:
+        drop_index_entry(layout.memory_dir(account, slug), filename)
     sync_all(layout)
     return destination
+
+
+def drop_dead_index_entries(layout, items):
+    """Remove the index lines of notes that no longer exist. Only the items health reported are touched."""
+    removed = 0
+    for item in items:
+        if item["kind"] != "index-without-file":
+            continue
+        memory_dir = layout.memory_dir(item["account"], item["slug"])
+        if (memory_dir / item["filename"]).exists():
+            continue
+        removed += drop_index_entry(memory_dir, item["filename"])
+    return removed

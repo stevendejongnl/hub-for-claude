@@ -344,6 +344,19 @@ def drop_links_to(layout, slug, filename):
             entry.unlink()
 
 
+def drop_index_entry(memory_dir, filename):
+    """Remove the lines that link to filename from the memory index. Returns True when the index changed."""
+    index_path = memory_dir / INDEX_NAME
+    if not index_path.is_file():
+        return False
+    current = read_text(index_path)
+    updated = remove_entry_lines(current, filename)
+    if updated == current:
+        return False
+    index_path.write_text(updated, encoding="utf-8")
+    return True
+
+
 def append_local_index_line(memory_dir, note_path):
     index_path = memory_dir / INDEX_NAME
     current = read_text(index_path) if index_path.exists() else ""

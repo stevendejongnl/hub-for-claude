@@ -521,6 +521,16 @@ function renderHealthSummary(items) {
   element("health-summary").replaceChildren(...chips);
 }
 
+async function fixDeadIndexLines() {
+  try {
+    const done = await post("/api/health/fix-index", {});
+    showMessage(`Removed ${done.removed} dead index line${done.removed === 1 ? "" : "s"} from MEMORY.md.`);
+    await loadHealth();
+  } catch (problem) {
+    showMessage(problem.message, true);
+  }
+}
+
 async function loadHealth() {
   const items = await api("/api/health");
   state.healthItems = items;
@@ -528,6 +538,9 @@ async function loadHealth() {
   element("health-list").replaceChildren(...items.map(healthItem));
   element("health-empty").hidden = items.length > 0;
   renderHealthSummary(items);
+  const dead = items.filter((item) => item.kind === "index-without-file").length;
+  element("fix-index").hidden = dead === 0;
+  element("fix-index").textContent = `Remove ${dead} dead index line${dead === 1 ? "" : "s"}`;
   const badge = element("health-count");
   const urgent = items.filter((item) => item.severity !== "info").length;
   badge.hidden = urgent === 0;
@@ -1036,6 +1049,7 @@ function wireFilters() {
 function wireButtons() {
   element("tab-notes").addEventListener("click", () => selectTab("notes"));
   element("tab-health").addEventListener("click", () => selectTab("health"));
+  element("fix-index").addEventListener("click", fixDeadIndexLines);
   element("tab-cleanup").addEventListener("click", () => selectTab("cleanup"));
   element("tab-projects").addEventListener("click", () => selectTab("projects"));
   element("tab-tools").addEventListener("click", () => selectTab("tools"));
