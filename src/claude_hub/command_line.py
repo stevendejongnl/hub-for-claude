@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -20,6 +21,23 @@ PAGE_TITLE = b"<title>Claude Hub</title>"
 IDLE_MINUTES_WHEN_OPENED = 30
 IDLE_CHECK_SECONDS = 30
 STARTUP_WAIT_SECONDS = 10
+CHROMIUM_COMMANDS = (
+    "chromium",
+    "chromium-browser",
+    "google-chrome",
+    "google-chrome-stable",
+    "chrome",
+    "brave",
+    "brave-browser",
+    "microsoft-edge",
+    "microsoft-edge-stable",
+)
+CHROMIUM_MAC_APPS = (
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+)
 
 
 def default_root():
@@ -50,6 +68,7 @@ def build_parser():
     serve.add_argument("--idle-minutes", type=float, default=0, help="stop after this idle time, 0 means never")
     opener = commands.add_parser("open", help="start the web interface in the background if needed, then open it")
     opener.add_argument("--port", type=int, default=DEFAULT_PORT)
+    opener.add_argument("--tab", action="store_true", help="use a browser tab instead of an app window")
     return parser
 
 
@@ -102,7 +121,34 @@ def wait_until_up(port):
     return False
 
 
-def run_open(root, port, accounts):
+def find_chromium():
+    for name in CHROMIUM_COMMANDS:
+        found = shutil.which(name)
+        if found:
+            return found
+    for path in CHROMIUM_MAC_APPS:
+        if os.access(path, os.X_OK):
+            return path
+    return None
+
+
+def window_profile_dir():
+    data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    return data_home / "claude-hub" / "window-profile"
+
+
+def open_app_window(url):
+    """Open url in its own chromeless window. Return False when no Chromium-based browser exists."""
+    browser = find_chromium()
+    if browser is None:
+        return False
+    command = [browser, f"--app={url}", f"--user-data-dir={window_profile_dir()}", "--class=claude-hub"]
+    command += ["--no-first-run", "--no-default-browser-check", "--window-size=1280,860"]
+    subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return True
+
+
+def run_open(root, port, accounts, as_tab=False):
     state = page_state(port)
     if state == "foreign":
         print(f"Port {port} is used by another program. Use: claude-hub open --port <free port>")
@@ -112,7 +158,9 @@ def run_open(root, port, accounts):
     if not wait_until_up(port):
         print(f"The server did not start. See {default_log()}")
         return 1
-    webbrowser.open(f"http://{HOST}:{port}/")
+    url = f"http://{HOST}:{port}/"
+    if as_tab or not open_app_window(url):
+        webbrowser.open(url)
     return 0
 
 
@@ -180,5 +228,5 @@ def main(argv=None):
     if arguments.command == "health":
         return run_health(layout)
     if arguments.command == "open":
-        return run_open(arguments.root, arguments.port, layout.explicit_accounts)
+        return run_open(arguments.root, arguments.port, layout.explicit_accounts, arguments.tab)
     return run_serve(layout, arguments.port, not arguments.no_open, arguments.idle_minutes)

@@ -51,7 +51,7 @@ claude-hub serve
 
 This opens `http://127.0.0.1:8791/`. Use `--port 9000` for another port and `--no-open` to skip opening the browser.
 
-`claude-hub open` does the same without a terminal. It starts the server in the background if it is not running, opens the browser, and the server stops after 30 minutes without requests. If another program uses the port, it says so and does not touch it.
+`claude-hub open` does the same without a terminal. It starts the server in the background if it is not running and opens Claude Hub in its own app window (no tabs or address bar), and the server stops after 30 minutes without requests. If another program uses the port, it says so and does not touch it.
 
 ### Try it with demo data
 
@@ -204,6 +204,10 @@ claude-hub health    # print problems, exit 1 when there is an error
 ```
 
 Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). Environment: `CLAUDE_HUB_ROOT`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`.
+
+## App window
+
+`claude-hub open` shows the page in a standalone window when a Chromium-based browser is installed (Chromium, Chrome, Brave or Edge, on Linux or macOS). The window uses its own browser profile in `~/.local/share/claude-hub/window-profile`, so it does not touch your normal browser. Without such a browser it opens a normal tab. Use `claude-hub open --tab` to force a tab. Firefox and Safari have no app-window mode.
 
 ## Launcher entry (optional)
 

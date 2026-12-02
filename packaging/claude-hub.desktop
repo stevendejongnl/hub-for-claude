@@ -4,6 +4,7 @@ Name=Claude Hub
 Comment=Browse and edit Claude Code memory notes
 Exec=claude-hub open
 Icon=text-x-generic
+StartupWMClass=claude-hub
 Terminal=false
 Categories=Utility;
 StartupNotify=false
