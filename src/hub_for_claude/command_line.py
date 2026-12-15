@@ -1,4 +1,4 @@
-"""Command line entry point: sync, serve, health and mcp."""
+"""Command line entry point: sync, serve, open, health and mcp."""
 
 import argparse
 import subprocess
@@ -66,12 +66,12 @@ def build_parser():
     syncer.add_argument("--remote", action="store_true", help="also pull and push the memory bank")
     commands.add_parser("health", help="print problems found in the notes")
     serve = commands.add_parser("serve", help="start the local web interface")
-    serve.add_argument("--port", type=int, default=DEFAULT_PORT)
+    serve.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"the port (default: {DEFAULT_PORT})")
     serve.add_argument("--no-open", action="store_true", help="do not open the browser")
     serve.add_argument("--idle-minutes", type=float, default=0, help="stop after this idle time, 0 means never")
     commands.add_parser("mcp", help="run the read-only MCP server over stdio")
     opener = commands.add_parser("open", help="start the web interface in the background if needed, then open it")
-    opener.add_argument("--port", type=int, default=DEFAULT_PORT)
+    opener.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"the port (default: {DEFAULT_PORT})")
     opener.add_argument("--tab", action="store_true", help="use a browser tab instead of an app window")
     return parser
 

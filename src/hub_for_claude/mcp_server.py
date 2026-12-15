@@ -264,7 +264,11 @@ def register_setup_tools(tool, reader):
 
     @tool
     def check_health() -> dict[str, Any]:
-        """List problems in the memory notes: broken links, notes missing from the index, near-duplicates."""
+        """List problems in the memory notes.
+
+        The checks: broken links, notes missing from the index, index lines without a file, near-duplicates,
+        and shared notes that match work terms.
+        """
         return {"issues": health.run_health_checks(reader.layout)}
 
 

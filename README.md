@@ -7,6 +7,8 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 - See what each account has set up: skills, plugins, MCP servers, connectors, marketplaces, hooks, commands and agents (secrets hidden), and remove what you do not need.
 - Find stale notes and clean them up. Nothing is deleted for good.
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
+- Turn one or more notes into a skill.
+- Watch the multi-agent workflow runs of every running Claude Code session live.
 - Let Claude Code and other tools read all of this through a read-only MCP server.
 - If you use more than one Claude Code account (for example work and personal): share chosen notes between accounts. Sharing is opt-in for each note.
 
@@ -168,7 +170,8 @@ MCP server there. Without a rule, an account shows if it keeps notes, sessions o
 
 Claude Code loads the memory of a folder only when you work in that folder. For notes that apply
 everywhere, put them in `~/.claude/shared/memory-bank/generic/` with `scope: shared`. `hub-for-claude sync`
-writes an index in that folder. Import the index in the instruction file of each account:
+writes an index in that folder. With one account, plain `sync` has nothing to share and stops early: use
+`hub-for-claude sync --remote` or the Sync now button instead. Import the index in the instruction file of each account:
 
 ```markdown
 @~/.claude/shared/memory-bank/generic/MEMORY.md
@@ -206,7 +209,7 @@ Make sure `hub-for-claude` is on the `PATH` that Claude Code sees. Use the absol
 
 ## The views
 
-The six views sit in the top bar. Each has its own address (`#projects`, `#tools`, `#cleanup`, `#health`, `#workflows`), so reload and the browser back button work.
+The six views sit in the top bar. Each has its own address (`#projects`, `#tools`, `#cleanup`, `#health`, `#workflows`; Notes has no address, and an open note has `#<account>/<slug>/<file>`), so reload and the browser back button work.
 
 The page refreshes itself. Every few seconds it checks the notes, settings, skills, commands and agents on disk, and it redraws only what changed. It keeps your scroll position, and it does not replace a note that you are editing.
 
@@ -258,7 +261,7 @@ MCP secrets are never shown. Env and header values are not sent to the browser, 
 
 ![Cleanup view](docs/cleanup.jpg)
 
-Lists notes that may be stale, each with its reason: the project folder no longer exists, a project or reference note is older than a chosen number of days (30 to 365), or the note cites a path that is gone. Tick notes and trash them, or tick two and merge them: the older note is appended to the newer one under a "Merged from" heading and then trashed. Both actions need a second click to confirm.
+Lists notes that may be stale, each with its reason: the project folder no longer exists, a project or reference note is older than a chosen number of days (30 to 365, 90 by default), or the note cites a path that is gone. Filter the list by reason, and use Select all shown or Select none. Tick notes and trash them, or tick two and merge them: the older note is appended to the newer one under a "Merged from" heading and then trashed. Both actions need a second click to confirm.
 
 Trashed notes move to `~/.local/share/hub-for-claude/trash/` (or `$XDG_DATA_HOME/hub-for-claude/trash/`). They are never deleted for good.
 
@@ -280,12 +283,13 @@ The work terms check helps you avoid sharing work details by accident. It has no
 
 Live view of the workflow runs (the multi-agent runs that `ultracode` starts) of every Claude Code session that is running now, across all accounts and projects. It polls every 2 seconds while the tab is open.
 
-- Session cards: one per running session, with its account, project and a live activity line. Filter by account, hide idle sessions and select one or more. With more than one run selected, a switcher picks the run in focus.
-- Graph: switch between Columns (a column per phase, an agent as a small terminal card with its last three tool calls) and Orbit (a ring per phase, an agent as a dot; hover to see its card).
+- Session cards: one per running session, with its account, project and a live activity line. Filter by account, hide idle sessions and select one or more. Watch scrolls to the runs of the selected sessions, and Clear removes the selection. With more than one run selected, a switcher picks the run in focus.
+- Graph: switch between Columns (a column per phase, an agent as a small terminal card with its last three tool calls) and Orbit (a ring per phase, an agent as a dot; hover to see its card). Orbit has a side panel with the progress of each phase and the latest activity.
 - Timeline: one bar per agent over time, with a line for now. For a finished run the bar also shows how long the agent waited in the queue. Newest first puts the last phase and the last agent on top.
+- The view keeps your choices after a reload: the selected sessions, the run in focus, Columns or Orbit, Follow and Newest first.
 - Click an agent or a bar to open a drawer with its prompt, tool calls, result and the run log.
-- Follow (next to Columns and Orbit) keeps the drawer open on the agent with the newest activity. The graph scrolls to that agent and the timeline marks its row. When no agent runs, it stays on the agent that changed last. Close the drawer or click another agent to stop following. The choice is kept after a reload.
-- When the account of a session hits its usage limit, the agents that wait for it turn amber, and the run header shows the limit message with the reset time. The agent's clock stops at the limit. When the run goes on, Claude Code starts the step again as a new agent. That new attempt takes the place of the stopped one, and the agent panel shows the attempt number.
+- Follow (next to Columns and Orbit) keeps the drawer open on the agent with the newest activity. The graph scrolls to that agent and the timeline marks its row. When no agent runs, it stays on the agent that changed last. Close the drawer or click another agent to stop following.
+- When the account of a session hits its usage limit, the agents that wait for it turn amber, and the run header shows the limit message of Claude Code, which names the reset time. The agent's clock stops at the limit. When the run goes on, Claude Code starts the step again as a new agent. That new attempt takes the place of the stopped one, and the agent panel shows the attempt number.
 
 The view reads files that Claude Code writes for its own use, read-only: `sessions/<pid>.json` for running sessions, and per session `workflows/` and `subagents/workflows/`. A run that is still going has no summary file yet, so the view builds it from the run journal and the agent transcripts, and the queue time is not known until the run ends. These files are not a documented format. When one has a shape the view does not know, a warning bar says so instead of showing wrong numbers.
 
@@ -339,7 +343,7 @@ The dialog also has a ready-made prompt ("let Claude write it") with a Copy butt
 Two things to know:
 
 - A skill is a copy. Editing a note later does not update the skill.
-- If your accounts use one shared `skills` folder (for example a symlink), a skill made in one account shows up in all of them. The dialog warns about this, and also when the text matches your work terms (see Health below). Check before you make a skill from work notes in that case.
+- If your accounts use one shared `skills` folder (for example a symlink), a skill made in one account shows up in all of them. The dialog warns about this, and also when the text matches your work terms (see Health above). Check before you make a skill from work notes in that case.
 
 ### Launcher
 
@@ -372,7 +376,13 @@ hub-for-claude health    # print problems, exit 1 when there is an error
 hub-for-claude mcp       # read-only MCP server over stdio
 ```
 
-Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). Environment: `HUB_FOR_CLAUDE_ROOT`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`.
+Options per command:
+
+- `serve`: `--port N` (default 8791), `--no-open` (do not open the browser), `--idle-minutes N` (stop after N idle minutes, 0 means never, the default).
+- `open`: `--port N` (default 8791), `--tab` (a browser tab instead of an app window).
+- `sync`: `--remote` (also pull and push the memory bank; this also works with one account).
+
+Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). Environment: `HUB_FOR_CLAUDE_ROOT`, `HUB_FOR_CLAUDE_NO_UPDATE_CHECK`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`.
 
 ## MCP server
 
@@ -389,10 +399,10 @@ Other clients use the command `hub-for-claude` with the argument `mcp`. Options 
 | `list_projects` | Projects with notes, instruction files or MCP servers, and their git repository |
 | `list_notes` | Notes without their text; filter by project, account, type or scope, or search |
 | `get_note` | One note |
-| `export_project_notes` | All notes of one project with their text |
+| `export_project_notes` | All notes of one project with their text, in pages (`offset`, `limit`, `next_offset`) |
 | `get_project` | Instruction files and MCP servers of one project |
 | `read_file` | An instruction file, skill, command or agent that the hub lists |
-| `list_tools` | Installed skills, plugins, MCP servers, hooks, commands or agents (secrets hidden) |
+| `list_tools` | Installed skills, plugins, MCP servers, connectors, marketplaces, hooks, commands or agents (secrets hidden) |
 | `get_usage` | How often and when tools were used |
 | `check_health` | Problems in the notes |
 
@@ -404,7 +414,7 @@ Ask your MCP client something like: "Export the memory notes of this project and
 
 - `repository` is the git origin as `host/path`, without credentials. It is the same on every machine, unlike folder paths and slugs, so use it to match projects.
 - `sha256` per note lets the other tool skip notes it already has.
-- Notes of type `user` (about you) are left out unless you ask for them.
+- Notes of type `user` (about you) are left out unless you ask for them (`include_user_notes`). `left_out` counts them.
 - `work_term_hits` flags notes that match your work terms (see Health).
 
 The hub only hands out the notes. Writing them to a shared repository is up to the other tool. Read the notes before you publish them: nothing removes secrets or personal data from note text.
@@ -470,7 +480,7 @@ The `Feedback` button in the top bar opens a new GitHub issue in the browser: an
 
 - **"No accounts found"**: Hub for Claude could not find a `projects` folder. Check `--root` or pass `--account NAME=DIR`.
 - **Port in use**: pick another with `--port`.
-- **Nothing happens on `sync`**: with one account there is nothing to share.
+- **Nothing happens on `sync`**: with one account there is nothing to share. `sync --remote` and Sync now still pull and push the memory bank and write the index of generic notes.
 - **A save fails with "changed on disk"**: reload the note and apply your edit again.
 - **The GUI stops after you close the window**: `hub-for-claude open` stops its server after 30 idle minutes. An open page keeps the server running. Run `hub-for-claude serve` to keep it running without a page.
 

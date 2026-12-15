@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Hub for Claude
-Comment=Browse and edit Claude Code memory notes
+Comment=Browse and edit Claude Code notes, instruction files, tools and workflow runs
 Exec=hub-for-claude open
 Icon=text-x-generic
 StartupWMClass=hub-for-claude
