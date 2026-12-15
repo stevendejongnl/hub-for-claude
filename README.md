@@ -282,8 +282,10 @@ Live view of the workflow runs (the multi-agent runs that `ultracode` starts) of
 
 - Session cards: one per running session, with its account, project and a live activity line. Filter by account, hide idle sessions and select one or more. With more than one run selected, a switcher picks the run in focus.
 - Graph: switch between Columns (a column per phase, an agent as a small terminal card with its last three tool calls) and Orbit (a ring per phase, an agent as a dot; hover to see its card).
-- Timeline: one bar per agent over time, with a line for now. For a finished run the bar also shows how long the agent waited in the queue.
+- Timeline: one bar per agent over time, with a line for now. For a finished run the bar also shows how long the agent waited in the queue. Newest first puts the last phase and the last agent on top.
 - Click an agent or a bar to open a drawer with its prompt, tool calls, result and the run log.
+- Follow (next to Columns and Orbit) keeps the drawer open on the agent with the newest activity. The graph scrolls to that agent and the timeline marks its row. When no agent runs, it stays on the agent that changed last. Close the drawer or click another agent to stop following. The choice is kept after a reload.
+- When the account of a session hits its usage limit, the agents that wait for it turn amber, and the run header shows the limit message with the reset time. The agent's clock stops at the limit. When the run goes on, Claude Code starts the step again as a new agent. That new attempt takes the place of the stopped one, and the agent panel shows the attempt number.
 
 The view reads files that Claude Code writes for its own use, read-only: `sessions/<pid>.json` for running sessions, and per session `workflows/` and `subagents/workflows/`. A run that is still going has no summary file yet, so the view builds it from the run journal and the agent transcripts, and the queue time is not known until the run ends. These files are not a documented format. When one has a shape the view does not know, a warning bar says so instead of showing wrong numbers.
 

@@ -27,3 +27,21 @@ def test_reports_unknown_line_types_and_started_lines_without_an_agent():
         "journal.jsonl: unknown line type 'paused'",
         "journal.jsonl: a started line without agentId",
     ]
+
+
+def test_a_retry_with_the_same_key_takes_the_place_of_the_earlier_attempt():
+    journal = [
+        {"type": "started", "key": "k1", "agentId": "a", "label": "first", "phase": "P"},
+        {"type": "started", "key": "k2", "agentId": "b", "label": "second", "phase": "P"},
+        {"type": "started", "key": "k1", "agentId": "c", "label": "first", "phase": "P"},
+        {"type": "result", "agentId": "c", "result": {"ok": True}},
+    ]
+    agents = journal_agents(journal, Problems())
+    assert list(agents) == ["c", "b"]
+    assert agents["c"]["attempt"] == 2 and agents["c"]["finished"]
+    assert agents["b"]["attempt"] == 1
+
+
+def test_started_lines_without_a_key_never_replace_each_other():
+    journal = [{"type": "started", "agentId": "a"}, {"type": "started", "agentId": "b"}]
+    assert list(journal_agents(journal, Problems())) == ["a", "b"]

@@ -1,5 +1,7 @@
 """Agent transcripts (`agent-<id>.jsonl`): start and last time, context tokens, tool calls and the last tools.
 
+A usage limit shows as an error reply; it holds until the agent replies again.
+
 A transcript grows while its agent works. The reader remembers how far each file was read, so a poll
 only parses the lines that were added since.
 """
@@ -16,7 +18,7 @@ TOKEN_KEYS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_t
 
 
 def empty_stats():
-    return {"firstAt": None, "lastAt": None, "tokens": 0, "toolCalls": 0, "tools": [], "prompt": ""}
+    return {"firstAt": None, "lastAt": None, "tokens": 0, "toolCalls": 0, "tools": [], "prompt": "", "limit": None}
 
 
 def tool_summary(arguments):
@@ -54,6 +56,21 @@ def add_tool_uses(stats, content, moment):
             stats["tools"] = (stats["tools"] + [tool])[-RECENT_TOOLS:]
 
 
+def is_limit_error(entry):
+    """Claude Code writes a usage limit as an assistant message with isApiErrorMessage and error rate_limit."""
+    return entry.get("isApiErrorMessage") is True and entry.get("error") == "rate_limit"
+
+
+def add_assistant(stats, entry, message, moment):
+    if is_limit_error(entry):
+        stats["limit"] = {"text": shorten(message_text(message.get("content")), SUMMARY_CHARACTERS), "at": moment}
+        return
+    stats["limit"] = None
+    if isinstance(message.get("usage"), dict):
+        stats["tokens"] = context_tokens(message["usage"])
+    add_tool_uses(stats, message.get("content"), moment)
+
+
 def add_entry(stats, entry):
     moment = milliseconds(entry["timestamp"]) if entry.get("timestamp") else None
     if moment:
@@ -63,9 +80,7 @@ def add_entry(stats, entry):
     if entry.get("type") == "user" and not stats["prompt"]:
         stats["prompt"] = preview_of(message_text(message.get("content")))
     if entry.get("type") == "assistant":
-        if isinstance(message.get("usage"), dict):
-            stats["tokens"] = context_tokens(message["usage"])
-        add_tool_uses(stats, message.get("content"), moment)
+        add_assistant(stats, entry, message, moment)
 
 
 def read_from(path, offset, stats):

@@ -1,3 +1,5 @@
+import json
+
 from hub_for_claude.workflows.conftest import LIVE_RUN, RUNNING_AGENT
 from hub_for_claude.workflows.live_runs import live_run, phase_list
 from hub_for_claude.workflows.problems import Problems
@@ -36,3 +38,18 @@ def test_reports_a_run_without_a_script(session_tree):
 def test_phase_list_keeps_meta_order_and_drops_duplicates():
     phases = phase_list([{"title": "A", "detail": "x"}], ["B", "A", "B", ""])
     assert phases == [{"title": "A", "detail": "x"}, {"title": "B", "detail": ""}]
+
+
+def test_a_running_agent_at_its_usage_limit_carries_the_limit(session_tree):
+    transcript = session_tree / "subagents" / "workflows" / LIVE_RUN / f"agent-{RUNNING_AGENT}.jsonl"
+    entry = {
+        "type": "assistant",
+        "timestamp": "2026-12-15T14:04:41.133Z",
+        "isApiErrorMessage": True,
+        "error": "rate_limit",
+    }
+    entry["message"] = {"role": "assistant", "content": [{"type": "text", "text": "You've hit your limit"}]}
+    transcript.write_text(transcript.read_text() + json.dumps(entry) + "\n")
+    agents = live_run(session_tree, LIVE_RUN, TranscriptReader(), Problems())["agents"]
+    assert agents[1]["limit"] == {"text": "You've hit your limit", "at": 1797343481133}
+    assert agents[0]["limit"] is None

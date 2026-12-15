@@ -45,6 +45,8 @@ def live_agent(agent_id, entry, stats, meta, phases, index):
         "tools": stats["tools"],
         "promptPreview": stats["prompt"],
         "resultPreview": preview_of(entry["result"]),
+        "limit": stats["limit"] if state == "running" else None,
+        "attempt": entry["attempt"],
     }
 
 

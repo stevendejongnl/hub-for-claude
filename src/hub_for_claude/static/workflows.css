@@ -47,7 +47,7 @@
 .workflows.drawer-open .wf-page { padding-right: 424px; }
 .workflows .wf-panel { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
 .workflows .block { display: grid; gap: 10px; min-width: 0; }
-.workflows .block-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; }
+.workflows .block-head { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: auto; align-items: center; gap: 16px; }
 .workflows .block-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 
 /* ---------- state colors ---------- */
@@ -57,6 +57,7 @@
 .workflows [data-state="running"] { --state-color: var(--accent); }
 .workflows [data-state="done"] { --state-color: var(--state-done); }
 .workflows [data-state="failed"] { --state-color: var(--danger); }
+.workflows [data-state="limited"] { --state-color: var(--warning); }
 .workflows .state-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--state-color, var(--border-strong)); transition: background 0.3s; }
 .workflows [data-state="running"] > .state-dot { animation: wf-dot-pulse 1.6s ease-out infinite; }
 .workflows .legend { display: grid; grid-auto-flow: column; gap: 14px; font-size: 12px; color: var(--muted); }
@@ -137,6 +138,8 @@
 .workflows .run-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--state-done); }
 .workflows .run-status[data-live="true"] { color: var(--accent); }
 .workflows .run-status[data-live="true"]::before { background: var(--accent); animation: wf-dot-pulse 1.6s ease-out infinite; }
+.workflows .run-status[data-live="limit"] { color: var(--warning); }
+.workflows .run-status[data-live="limit"]::before { background: var(--warning); }
 .workflows .run-stats { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: repeat(4, auto); gap: 24px; }
 .workflows .run-stats dt { font-size: 11px; color: var(--muted); }
 .workflows .run-stats dd { font: 600 14px var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -173,6 +176,7 @@
 .workflows .term.state-pending { opacity: 0.78; border-style: dashed; }
 .workflows .term.state-running { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 .workflows .term.state-failed { border-color: var(--danger); }
+.workflows .term.state-limited { border-color: var(--warning); }
 .workflows .term.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); opacity: 1; }
 .workflows .term-head { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 3px 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .workflows .term-head .glyph { width: 12px; height: 12px; }
@@ -194,6 +198,7 @@
 .workflows .term.state-running .term-status { color: var(--accent); }
 .workflows .term.state-done .term-status { color: var(--info); }
 .workflows .term.state-failed .term-status { color: var(--danger); }
+.workflows .term.state-limited .term-status { color: var(--warning); }
 .workflows .caret { display: inline-block; width: 0.55em; height: 1.05em; margin-left: 4px; background: var(--accent); vertical-align: text-bottom; animation: wf-blink 1s steps(1) infinite; }
 .workflows .term.is-updated .term-head { animation: wf-head-flash 0.8s ease-out; }
 .workflows .term.is-started { animation: wf-node-enter 0.4s ease-out; }
@@ -242,6 +247,7 @@
 .workflows .orbit-node[data-state="running"] .orbit-halo { animation: wf-halo 1.8s ease-out infinite; }
 .workflows .orbit-node[data-state="done"] .orbit-core { fill: var(--state-done); stroke: var(--state-done); }
 .workflows .orbit-node[data-state="failed"] .orbit-core { fill: var(--danger); stroke: var(--danger); }
+.workflows .orbit-node[data-state="limited"] .orbit-core { fill: var(--warning); stroke: var(--warning); }
 .workflows .orbit-node:hover .orbit-core, .workflows .orbit-node:focus-visible .orbit-core { stroke: var(--text); stroke-width: 2; }
 .workflows .orbit-node.selected .orbit-ring-select { opacity: 1; }
 .workflows .orbit-node.appear .orbit-core { animation: wf-orbit-appear 0.5s ease-out; }
@@ -395,6 +401,6 @@
   .workflows .run-head { grid-template-columns: 1fr; }
   .workflows .run-stats { grid-column: 1; grid-row: auto; }
   .workflows .orbit { grid-template-columns: 1fr; }
-  .workflows .block-head { grid-template-columns: 1fr; }
+  .workflows .block-head { grid-template-columns: 1fr; grid-auto-flow: row; }
   .workflows .legend { display: none; }
 }

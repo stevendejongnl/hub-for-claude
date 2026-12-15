@@ -49,3 +49,33 @@ def test_context_tokens_add_input_cache_and_output():
         '{"input_tokens": 2, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 8, "output_tokens": 5}'
     )
     assert context_tokens(usage) == 115
+
+
+LIMIT_TEXT = "You've hit your 5-hour limit - resets 5:10pm (Europe/Amsterdam)"
+
+
+def limit_line(moment):
+    content = [{"type": "text", "text": LIMIT_TEXT}]
+    entry = {"type": "assistant", "timestamp": moment, "isApiErrorMessage": True, "error": "rate_limit"}
+    entry["message"] = {"role": "assistant", "content": content, "usage": {"input_tokens": 0, "output_tokens": 0}}
+    return json.dumps(entry) + "\n"
+
+
+def test_a_usage_limit_error_is_kept_and_the_tokens_stay(tmp_path):
+    path = tmp_path / "agent.jsonl"
+    path.write_text(sample(f"agent-{DONE_AGENT}.jsonl").read_text() + limit_line("2026-12-15T14:04:41.133Z"))
+    stats = TranscriptReader().read(path)
+    assert stats["limit"]["text"] == LIMIT_TEXT
+    assert stats["limit"]["at"] == 1797343481133
+    assert stats["tokens"] > 0
+
+
+def test_a_reply_after_the_limit_clears_it(tmp_path):
+    path = tmp_path / "agent.jsonl"
+    lines = sample(f"agent-{DONE_AGENT}.jsonl").read_text().splitlines(keepends=True)
+    replies = [line for line in lines if json.loads(line)["type"] == "assistant"]
+    path.write_text("".join(lines) + limit_line("2026-12-15T14:04:41.133Z"))
+    reader = TranscriptReader()
+    assert reader.read(path)["limit"] is not None
+    path.write_text(path.read_text() + replies[-1])
+    assert reader.read(path)["limit"] is None

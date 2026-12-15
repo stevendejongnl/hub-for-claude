@@ -26,12 +26,13 @@ const ORBIT_INNER_RADIUS = 95;
 const HUB_RADIUS = 30;
 const POPOVER_WIDTH = 260;
 const POPOVER_HEIGHT = 118;
+const EDGE_TOLERANCE_PX = 1;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
 const TERMINAL_TRANSITIONS = ["is-updated", "is-started", "is-finished"];
-const AGENT_STATE_NAMES = { pending: "Waiting", queued: "Queued", running: "Running", done: "Done", failed: "Failed" };
-const TERMINAL_STATUS_TEXT = { pending: "waiting", queued: "queued", running: "running", done: "exit 0", failed: "exit 1" };
-const RESULT_PLACEHOLDERS = { pending: "Not started yet.", queued: "Waiting for a free slot.", running: "Still working.", done: "", failed: "" };
+const AGENT_STATE_NAMES = { pending: "Waiting", queued: "Queued", running: "Running", limited: "Usage limit", done: "Done", failed: "Failed" };
+const TERMINAL_STATUS_TEXT = { pending: "waiting", queued: "queued", running: "running", limited: "limit", done: "exit 0", failed: "exit 1" };
+const RESULT_PLACEHOLDERS = { pending: "Not started yet.", queued: "Waiting for a free slot.", running: "Still working.", limited: "Stopped at the usage limit.", done: "", failed: "" };
 const SPAN_OPTIONS = [60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800];
 const AXIS_STEPS = [10, 15, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
 
@@ -49,6 +50,9 @@ const workflows = {
   hideIdle: false,
   focusRunId: null,
   view: "columns",
+  follow: false,
+  newestFirst: false,
+  followedKey: null,
   agentId: null,
   hoverAgentId: null,
   builtKey: "",
@@ -213,6 +217,8 @@ function restoreWorkflowChoices() {
   }
   if (typeof saved.focusRunId === "string") workflows.focusRunId = saved.focusRunId;
   if (saved.view === "orbit") workflows.view = "orbit";
+  workflows.follow = saved.follow === true;
+  workflows.newestFirst = saved.newestFirst === true;
 }
 
 function saveWorkflowChoices() {
@@ -221,6 +227,8 @@ function saveWorkflowChoices() {
     selected: [...workflows.selected],
     focusRunId: workflows.focusRunId,
     view: workflows.view,
+    follow: workflows.follow,
+    newestFirst: workflows.newestFirst,
   };
   try {
     localStorage.setItem(WORKFLOW_STORAGE_KEY, JSON.stringify(choices));
@@ -306,7 +314,16 @@ function edgeSources(run, agent) {
   return agentsInPhase(run, agent.phaseIndex - 1);
 }
 
+function isLimited(agent) {
+  return agent.state === "running" && Boolean(agent.limit);
+}
+
+function limitedAgent(run) {
+  return run.agents.find(isLimited) || null;
+}
+
 function displayState(agent) {
+  if (isLimited(agent)) return "limited";
   if (agent.state === "pending" && agent.queuedAt !== null && agent.queuedAt !== undefined) return "queued";
   return agent.state;
 }
@@ -334,6 +351,7 @@ function runNowMs(run) {
 
 function agentEndMs(agent, now) {
   if (agent.endedAt) return agent.endedAt;
+  if (isLimited(agent) && agent.limit.at) return agent.limit.at;
   return agent.state === "running" ? now : agent.startedAt;
 }
 
@@ -357,6 +375,7 @@ function activePhaseTitles(run) {
 
 function phaseTextForRun(run) {
   if (!isLiveRun(run)) return run.status || "finished";
+  if (limitedAgent(run)) return "paused at the usage limit";
   const titles = activePhaseTitles(run).filter(Boolean);
   return titles.length ? titles.join(" + ") : "starting";
 }
@@ -937,6 +956,7 @@ function renderFocusedRun(changes) {
   updateFeed(run, rebuilt);
   updatePopover(run);
   updateOpenDrawer(run);
+  applyFollow(run);
   markSelection();
 }
 
@@ -974,6 +994,8 @@ function buildRunHeader() {
 }
 
 function runStatusText(run) {
+  const limited = limitedAgent(run);
+  if (isLiveRun(run) && limited) return `Paused: ${limited.limit.text || "usage limit reached"}`;
   if (isLiveRun(run)) return "Running";
   return `${capitalize(run.status || "finished")} ${formatAgo(Date.now() - runNowMs(run))}`;
 }
@@ -989,7 +1011,7 @@ function updateRunHeader(header, run) {
   setField(header, "account", capitalize(account)).className = `chip ${accountClass(account)}`;
   setField(header, "name", run.workflowName);
   const status = setField(header, "status", runStatusText(run));
-  status.dataset.live = String(isLiveRun(run));
+  status.dataset.live = isLiveRun(run) && limitedAgent(run) ? "limit" : String(isLiveRun(run));
   setField(header, "summary", runSummaryText(run, session));
   setField(header, "agents", `${countFinished(run.agents)} / ${run.agents.length}`);
   setField(header, "tokens", formatTokens(run.totalTokens));
@@ -1090,6 +1112,7 @@ function updateTerminalNode(node, agent, run) {
 function terminalPlaceholder(run, agent) {
   const shown = displayState(agent);
   if (shown === "running") return "starting";
+  if (shown === "limited") return "usage limit";
   if (shown === "queued") return "waits for a free slot";
   if (shown !== "pending") return "no tool calls";
   const dependency = findDependency(run, agent);
@@ -1770,6 +1793,31 @@ function buildGanttFrame(rowCount) {
   return [grid, nowLayer];
 }
 
+function ganttPhaseOrder(run) {
+  const order = run.phases.map((phase, position) => position + 1);
+  return workflows.newestFirst ? order.reverse() : order;
+}
+
+function ganttAgentOrder(run, phaseIndex) {
+  const agents = agentsInPhase(run, phaseIndex);
+  return workflows.newestFirst ? agents.reverse() : agents;
+}
+
+function syncNewestFirstButton() {
+  element("wf-newest-first").setAttribute("aria-pressed", String(workflows.newestFirst));
+}
+
+function setNewestFirst(isOn) {
+  workflows.newestFirst = isOn;
+  syncNewestFirstButton();
+  saveWorkflowChoices();
+  const run = currentRun();
+  if (!run) return;
+  buildGantt(run);
+  updateGantt(run, []);
+  markSelection();
+}
+
 function buildGantt(run) {
   ganttView.bars = new Map();
   ganttView.phaseBands = new Map();
@@ -1780,10 +1828,10 @@ function buildGantt(run) {
   ganttView.axis.style.gridArea = "1 / 2";
   gantt.append(corner, ganttView.axis);
   let rowCount = 1;
-  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) {
+  for (const phaseIndex of ganttPhaseOrder(run)) {
     rowCount += 1;
     appendGanttPhaseRow(gantt, run, phaseIndex, rowCount);
-    for (const agent of agentsInPhase(run, phaseIndex)) {
+    for (const agent of ganttAgentOrder(run, phaseIndex)) {
       rowCount += 1;
       appendGanttRow(gantt, agent, rowCount);
     }
@@ -1941,7 +1989,7 @@ function updateDetailBody(detail, run, key) {
   const now = runNowMs(run);
   detail.dataset.state = shown;
   setField(detail, "label", agent.label);
-  setField(detail, "where", `Phase ${agent.phaseIndex}: ${agent.phaseTitle || run.phases[agent.phaseIndex - 1].title}. Model ${formatModel(agent.model)}.`);
+  setField(detail, "where", `Phase ${agent.phaseIndex}: ${agent.phaseTitle || run.phases[agent.phaseIndex - 1].title}. Model ${formatModel(agent.model)}.${agent.attempt > 1 ? ` Attempt ${agent.attempt}.` : ""}`);
   setField(detail, "account", capitalize(account)).className = `chip ${accountClass(account)}`;
   setField(detail, "state", AGENT_STATE_NAMES[shown]);
   setField(detail, "tokens", formatTokens(agent.tokens));
@@ -1978,6 +2026,7 @@ function updateTimebar(detail, run, agent, now) {
 
 function timeCaption(run, agent, queued, running) {
   const queueText = queued >= 1000 ? ` after ${formatMilliseconds(queued)} in the queue` : "";
+  if (isLimited(agent)) return `Stopped at the usage limit after ${formatMilliseconds(running)}. ${agent.limit.text}`;
   if (agent.state === "running") return `Running for ${formatMilliseconds(running)}${queueText}.`;
   if (agent.state === "done") return `Finished in ${formatMilliseconds(running)}${queueText}.`;
   if (agent.state === "failed") return `Failed after ${formatMilliseconds(running)}.`;
@@ -2078,6 +2127,85 @@ function markSelection() {
   }
 }
 
+/* ---------- follow the newest activity ---------- */
+
+function agentActivityMs(agent) {
+  return Math.max(lastToolAt(agent), agent.startedAt || 0, agent.endedAt || 0);
+}
+
+function newestAgent(agents) {
+  let newest = null;
+  for (const agent of agents) {
+    if (agentActivityMs(agent) === 0) continue;
+    if (!newest || agentActivityMs(agent) > agentActivityMs(newest)) newest = agent;
+  }
+  return newest;
+}
+
+// The running agent with the newest tool call; when none runs, the agent that changed last.
+function followTarget(run) {
+  const running = run.agents.filter((agent) => agent.state === "running");
+  const agent = newestAgent(running) || newestAgent(run.agents);
+  return agent ? agentKey(agent) : null;
+}
+
+function isFullyVisibleIn(node, container) {
+  const box = node.getBoundingClientRect();
+  const frame = container.getBoundingClientRect();
+  return box.top >= frame.top - EDGE_TOLERANCE_PX && box.bottom <= frame.bottom + EDGE_TOLERANCE_PX;
+}
+
+function centerHorizontally(node, scroller) {
+  const box = node.getBoundingClientRect();
+  const frame = scroller.getBoundingClientRect();
+  const offset = box.left + box.width / 2 - (frame.left + frame.width / 2);
+  scroller.scrollBy({ left: offset, behavior: REDUCED_MOTION.matches ? "auto" : "smooth" });
+}
+
+function followedGraphNode(key) {
+  if (workflows.view === "orbit") return { node: orbitView.nodes.get(key), scroller: element("wf-orbit-wrap").querySelector(".orbit-scroll") };
+  return { node: runGraph.nodes.get(key), scroller: element("wf-dag-wrap") };
+}
+
+function followedGanttRow(key) {
+  return element("wf-gantt-root").querySelector(`.gantt-label[data-agent="${CSS.escape(key)}"]`);
+}
+
+// The graph scrolls sideways to the agent. The page itself scrolls only when the agent is
+// fully visible in neither the graph nor the timeline, so following does not fight the reader.
+function scrollToFollowed(key) {
+  const graph = followedGraphNode(key);
+  if (graph.node && graph.scroller) centerHorizontally(graph.node, graph.scroller);
+  const page = element("workflows-view");
+  const row = followedGanttRow(key);
+  const seen = [graph.node, row].some((node) => node && isFullyVisibleIn(node, page));
+  const target = graph.node || row;
+  if (!seen && target) target.scrollIntoView({ behavior: REDUCED_MOTION.matches ? "auto" : "smooth", block: "nearest" });
+}
+
+function applyFollow(run) {
+  if (!workflows.follow) return;
+  const key = followTarget(run);
+  if (key === null) return;
+  const isNewTarget = key !== workflows.agentId;
+  if (isNewTarget) openAgent(key);
+  if (isNewTarget || key !== workflows.followedKey) scrollToFollowed(key);
+  workflows.followedKey = key;
+}
+
+function syncFollowButton() {
+  element("wf-follow").setAttribute("aria-pressed", String(workflows.follow));
+}
+
+function setFollow(isOn) {
+  workflows.follow = isOn;
+  workflows.followedKey = null;
+  syncFollowButton();
+  saveWorkflowChoices();
+  const run = currentRun();
+  if (isOn && run) applyFollow(run);
+}
+
 /* ---------- view switch and input ---------- */
 
 function setWorkflowView(view) {
@@ -2096,12 +2224,25 @@ function chooseWorkflowView(view) {
   saveWorkflowChoices();
 }
 
+// Choosing an agent or closing the drawer by hand ends following: the reader took over.
+function openAgentByHand(key) {
+  if (workflows.follow && key !== workflows.agentId) setFollow(false);
+  openAgent(key);
+}
+
+function closeAgentDrawerByHand() {
+  if (workflows.follow) setFollow(false);
+  closeAgentDrawer();
+}
+
 function handleWorkflowClick(event) {
   const target = event.target.closest("[data-action]");
   if (!target) return;
   const action = target.dataset.action;
-  if (action === "open-agent") openAgent(target.dataset.agent);
-  else if (action === "close-detail") closeAgentDrawer();
+  if (action === "open-agent") openAgentByHand(target.dataset.agent);
+  else if (action === "close-detail") closeAgentDrawerByHand();
+  else if (action === "toggle-follow") setFollow(!workflows.follow);
+  else if (action === "toggle-newest-first") setNewestFirst(!workflows.newestFirst);
   else if (action === "pick-run") focusRun(target.dataset.run);
   else if (action === "set-view") chooseWorkflowView(target.dataset.view);
 }
@@ -2111,7 +2252,7 @@ function handleWorkflowKeys(event) {
   if (!isWorkflowsShown()) return;
   if (event.key === "Escape" && workflows.agentId !== null) {
     event.stopPropagation();
-    closeAgentDrawer();
+    closeAgentDrawerByHand();
     return;
   }
   if (event.key !== "Enter" && event.key !== " ") return;
@@ -2119,7 +2260,7 @@ function handleWorkflowKeys(event) {
   if (!target) return;
   event.preventDefault();
   event.stopPropagation();
-  openAgent(target.dataset.agent);
+  openAgentByHand(target.dataset.agent);
 }
 
 function onWorkflowSearch() {
@@ -2151,12 +2292,14 @@ function wireWorkflowEvents() {
 
 function startWorkflows() {
   restoreWorkflowChoices();
-  element("wf-graph-legend").append(buildLegend(["pending", "queued", "running", "done", "failed"]));
+  element("wf-graph-legend").append(buildLegend(["pending", "queued", "running", "limited", "done", "failed"]));
   element("wf-gantt-legend").append(buildLegend(["queued", "running", "done", "failed"]));
   workflowParts.detail = buildDetailBody();
   element("wf-drawer-body").append(workflowParts.detail);
   wireWorkflowEvents();
   setWorkflowView(workflows.view);
+  syncFollowButton();
+  syncNewestFirstButton();
   syncWorkflowPolling();
 }
 

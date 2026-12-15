@@ -342,6 +342,7 @@
                   <button type="button" data-action="set-view" data-view="columns" aria-selected="true">Columns</button>
                   <button type="button" data-action="set-view" data-view="orbit" aria-selected="false">Orbit</button>
                 </nav>
+                <button id="wf-follow" type="button" class="ghost" data-action="toggle-follow" aria-pressed="false" title="Follow the agent with the newest activity and keep its details open">Follow</button>
               </div>
               <div class="graph-box">
                 <div id="wf-dag-wrap" class="dag-scroll"><div id="wf-dag-root" class="dag-canvas"></div></div>
@@ -365,7 +366,7 @@
               <div class="block-head">
                 <h3 class="block-title">Timeline</h3>
                 <div id="wf-gantt-legend"></div>
-                <span></span>
+                <button id="wf-newest-first" type="button" class="ghost" data-action="toggle-newest-first" aria-pressed="false" title="Show the last phase and the last agent on top">Newest first</button>
               </div>
               <div id="wf-gantt-root"></div>
             </div>

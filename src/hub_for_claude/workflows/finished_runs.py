@@ -42,6 +42,8 @@ def finished_agent(item, tools, problems, run_id):
         "tools": tools,
         "promptPreview": item.get("promptPreview", ""),
         "resultPreview": item.get("resultPreview", ""),
+        "limit": None,
+        "attempt": item.get("attempt") or 1,
     }
 
 
