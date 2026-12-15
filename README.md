@@ -206,7 +206,7 @@ Make sure `hub-for-claude` is on the `PATH` that Claude Code sees. Use the absol
 
 ## The views
 
-The five views sit in the top bar. Each has its own address (`#projects`, `#tools`, `#cleanup`, `#health`), so reload and the browser back button work.
+The six views sit in the top bar. Each has its own address (`#projects`, `#tools`, `#cleanup`, `#health`, `#workflows`), so reload and the browser back button work.
 
 The page refreshes itself. Every few seconds it checks the notes, settings, skills, commands and agents on disk, and it redraws only what changed. It keeps your scroll position, and it does not replace a note that you are editing.
 
@@ -274,6 +274,19 @@ Dangling links, notes missing from the index, index lines without a file, near-d
 
 The work terms check helps you avoid sharing work details by accident. It has no terms by default. Put your own regular expressions, one per line, in `~/.config/hub-for-claude/work-terms.txt` (or `$XDG_CONFIG_HOME/hub-for-claude/work-terms.txt`), for example `\bacme\b` and `\bPROJ-\d+\b`. A hit is a warning only.
 
+### Workflows
+
+![Workflows view](docs/workflows.jpg)
+
+Live view of the workflow runs (the multi-agent runs that `ultracode` starts) of every Claude Code session that is running now, across all accounts and projects. It polls every 2 seconds while the tab is open.
+
+- Session cards: one per running session, with its account, project and a live activity line. Filter by account, hide idle sessions and select one or more. With more than one run selected, a switcher picks the run in focus.
+- Graph: switch between Columns (a column per phase, an agent as a small terminal card with its last three tool calls) and Orbit (a ring per phase, an agent as a dot; hover to see its card).
+- Timeline: one bar per agent over time, with a line for now. For a finished run the bar also shows how long the agent waited in the queue.
+- Click an agent or a bar to open a drawer with its prompt, tool calls, result and the run log.
+
+The view reads files that Claude Code writes for its own use, read-only: `sessions/<pid>.json` for running sessions, and per session `workflows/` and `subagents/workflows/`. A run that is still going has no summary file yet, so the view builds it from the run journal and the agent transcripts, and the queue time is not known until the run ends. These files are not a documented format. When one has a shape the view does not know, a warning bar says so instead of showing wrong numbers.
+
 ### Edit notes and files
 
 Two ways to edit, for notes and for instruction files:
@@ -336,7 +349,7 @@ Two things to know:
 
 | Key | Action |
 |---|---|
-| `1` to `5` | Switch view |
+| `1` to `6` | Switch view |
 | `Ctrl+K` | Launcher |
 | `/` | Search |
 | `j` / `k` | Move through the list |
@@ -417,6 +430,7 @@ On macOS, make a Shortcuts or Automator action that runs `hub-for-claude open`, 
 - The MCP server gives the connected client the full text of your notes and instruction files, from every account the hub finds. Connect only clients you trust with that.
 - The server binds to `127.0.0.1` only. It refuses requests with another `Host` header, refuses writes that lack the `X-Requested-With` header, and sends a Content Security Policy that blocks inline scripts.
 - Raw HTML in a note is not rendered.
+- The Workflows view only reads session and transcript files. It shows the start of each agent prompt and result, so a run can show text from your code or tickets on screen.
 - Only files and entries that the server listed itself can be read, edited or removed.
 - The only network traffic is the update check (see Updates): a request to the GitHub API for the newest release, with no data about you. Set `HUB_FOR_CLAUDE_NO_UPDATE_CHECK=1` to turn it off. Fonts and scripts are served from the package.
 - Claude reads your notes and instruction files as instructions. Treat write access to them as sensitive.

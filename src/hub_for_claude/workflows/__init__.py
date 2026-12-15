@@ -1,0 +1,13 @@
+"""Workflow runs of the Claude Code sessions that are running now, for the live Workflows view.
+
+Read-only. Claude Code does not document these files, so each file type has its own small module,
+and every shape that is not as expected is reported as a problem instead of being skipped quietly:
+
+- sessions.py: `<account>/sessions/<pid>.json`, one per running session.
+- scripts.py: `<session>/workflows/scripts/<name>-wf_<id>.js`, written at launch; its `meta` names the phases.
+- journal.py: `<session>/subagents/workflows/wf_<id>/journal.jsonl`, a started and a result line per agent.
+- transcripts.py: `agent-<id>.jsonl` next to the journal, read from where the previous read stopped.
+- live_runs.py: a run that is still going, built from the files above.
+- finished_runs.py: `<session>/workflows/wf_<id>.json`, written when the run ends.
+- snapshot.py: puts it together for the API.
+"""

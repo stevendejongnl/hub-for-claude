@@ -1,0 +1,26 @@
+{
+ "pid": 4242,
+ "sessionId": "0beebfbb-0000-4000-8000-000000000001",
+ "cwd": "/home/alex/projects/shop",
+ "startedAt": 1797235830270,
+ "procStart": "118437",
+ "version": "2.1.346",
+ "peerProtocol": 1,
+ "peerFeatures": [
+  "notify_idle",
+  "reply_across_default_dirs",
+  "artifact_yield"
+ ],
+ "kind": "interactive",
+ "entrypoint": "cli",
+ "pidDomain": "linux:example",
+ "asksForConvertedSkills": true,
+ "tmux": "main:@0.%0",
+ "messagingSocketPath": "/run/user/1000/cc-socks/4242.sock",
+ "name": "Shop audit",
+ "nameSource": "auto",
+ "nameSince": 1797235862472,
+ "status": "idle",
+ "updatedAt": 1797340022511,
+ "statusUpdatedAt": 1797340022511
+}

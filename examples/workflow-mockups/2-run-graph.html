@@ -1,0 +1,1322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Workflows mockup - Part 2: Run graph</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+* { box-sizing: border-box; }
+html { font: 15px/1.5 var(--font-body); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--font-mono); }
+
+button, select { font: inherit; color: inherit; }
+button {
+  padding: 6px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+button:hover { border-color: var(--accent); }
+button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+button.ghost:hover { background: var(--accent-soft); color: var(--accent); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+
+.chip {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip.work { background: var(--work-soft); color: var(--work); }
+.chip.personal { background: var(--personal-soft); color: var(--personal); }
+.chip.running { background: var(--accent-soft); color: var(--accent); }
+.chip.completed { background: var(--border); color: var(--text); }
+
+/* ---------- gallery frame ---------- */
+
+.gallery-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.gallery-header h1 { font-size: 17px; letter-spacing: -0.01em; }
+.gallery-header p { font-size: 13px; }
+.gallery-controls { display: grid; grid-auto-flow: column; align-items: center; gap: 8px; }
+.gallery-controls label { font-size: 13px; color: var(--muted); }
+
+.legend { display: grid; grid-auto-flow: column; gap: 14px; margin-right: 8px; font-size: 12px; color: var(--muted); }
+.legend span { display: grid; grid-auto-flow: column; align-items: center; gap: 6px; }
+
+.gallery { display: grid; gap: 28px; max-width: 1240px; margin: 0 auto; padding: 24px; }
+
+.variant {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.variant-head h2 { font-size: 15px; }
+.variant-head p { font-size: 13px; }
+
+/* ---------- run header (shared by all variants) ---------- */
+
+.run-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.run-title { display: grid; gap: 3px; min-width: 0; }
+.run-name-row { display: grid; grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; }
+.run-name { font: 600 15px/1.3 var(--font-mono); }
+.run-summary { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-where { font-size: 12px; color: var(--muted); }
+.run-stats { display: grid; grid-template-columns: repeat(4, minmax(84px, auto)); gap: 4px 22px; }
+.stat { display: grid; }
+.stat-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.stat-value { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat-value.bump { animation: bump 0.35s ease-out; }
+.chip.flash { animation: chip-flash 1.2s ease-out; }
+
+/* ---------- state icon (shared) ---------- */
+
+.state-icon {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  flex: none;
+  transition: background 0.3s, border-color 0.3s;
+}
+[data-state="running"] .state-icon { border-color: var(--accent-soft); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+[data-state="done"] .state-icon { background: var(--personal); border-color: var(--personal); }
+[data-state="done"] .state-icon::after {
+  content: "";
+  position: absolute;
+  left: 2.6px;
+  top: 0.6px;
+  width: 3px;
+  height: 6px;
+  border: solid var(--surface);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+[data-state="failed"] .state-icon { background: var(--danger); border-color: var(--danger); }
+[data-state="failed"] .state-icon::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 3.75px;
+  width: 5px;
+  height: 1.5px;
+  background: var(--surface);
+}
+
+/* ---------- edges and flow dots (shared) ---------- */
+
+.edge-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
+.edge { fill: none; stroke: var(--border-strong); stroke-width: 1.5; transition: stroke 0.4s, opacity 0.4s; }
+.edge.pending { stroke: var(--muted); stroke-dasharray: 2 5; opacity: 0.45; }
+.edge.active { stroke: var(--accent); stroke-dasharray: 6 6; animation: edge-flow 0.9s linear infinite; }
+.edge.done { stroke: var(--border-strong); }
+.edge.failed { stroke: var(--danger); stroke-dasharray: 4 4; }
+
+.flow-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  pointer-events: none;
+  offset-rotate: 0deg;
+  animation: travel 0.95s ease-in-out forwards;
+}
+
+/* ---------- Variant A: phase columns ---------- */
+
+.dag-scroll { overflow-x: auto; padding-bottom: 4px; }
+.dag-canvas { position: relative; }
+.dag-grid { position: relative; z-index: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(196px, 1fr); column-gap: 64px; }
+.dag-column { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; }
+.dag-stack, .dag-node, .node-top { min-width: 0; }
+.dag-stack { display: grid; align-content: center; gap: 8px; }
+
+.phase-head { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 0 2px; }
+.phase-title { font-size: 13px; font-weight: 700; }
+.phase-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.phase-detail { grid-column: 1 / -1; font-size: 12px; color: var(--muted); min-height: 18px; }
+.phase-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.phase-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.5s ease; }
+.phase-bar.complete span { background: var(--personal); }
+
+.dag-node {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px 7px 9px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+  transition: opacity 0.4s, border-color 0.4s, background 0.4s;
+}
+.node-top { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 7px; }
+.node-label { font: 600 12.5px/1.4 var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node-meta { display: grid; grid-auto-flow: column; justify-content: start; gap: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.node-tool {
+  padding: 0 4px;
+  margin: 0 -4px;
+  border-radius: 4px;
+  font: 11.5px/1.5 var(--font-mono);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 17px;
+}
+.node-tool b { color: var(--text); font-weight: 600; }
+
+.dag-node[data-state="pending"] { opacity: 0.7; border-style: dashed; border-left-style: dashed; background: transparent; }
+.dag-node[data-state="running"] { border-color: var(--accent); border-left-color: var(--accent); }
+.dag-node[data-state="running"]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  animation: glow 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.dag-node[data-state="done"] { border-left-color: var(--personal); }
+.dag-node[data-state="failed"] { border-color: var(--danger); background: var(--danger-soft); }
+
+.appear { animation: appear 0.45s ease-out; }
+.settle { animation: settle 0.9s ease-out; }
+.shake { animation: shake 0.4s ease-in-out; }
+.tool-flash { animation: tool-flash 0.8s ease-out; }
+
+/* ---------- Variant B: swimlanes ---------- */
+
+.lanes-scroll { overflow-x: auto; padding-bottom: 4px; }
+.lanes-canvas { position: relative; display: grid; row-gap: 4px; min-width: max-content; }
+.lane-band { grid-column: 1 / -1; border-radius: 8px; transition: box-shadow 0.5s; }
+.lane-band.odd { background: var(--surface-raised); }
+.lane-band.busy { box-shadow: inset 3px 0 0 var(--accent); }
+.lane-corner, .lane-phase { position: relative; z-index: 1; padding: 0 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lane-phase { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 6px; }
+.lane-phase .phase-count { font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+.lane-header { position: relative; z-index: 1; display: grid; align-content: center; gap: 0; padding: 0 12px; min-width: 0; }
+.lane-name-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 7px; }
+.lane-name { font: 600 12.5px/1.4 var(--font-mono); }
+.lane-progress { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lane-activity { padding: 0 4px; margin: 0 -4px; border-radius: 4px; font: 11px/1.5 var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
+
+.lane-cell { position: relative; z-index: 1; display: grid; align-items: center; justify-items: center; }
+.merge-cell { display: grid; align-content: center; justify-items: center; gap: 8px; position: relative; z-index: 1; }
+
+.lane-step {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font: 12px/1.4 var(--font-mono);
+  white-space: nowrap;
+  transition: opacity 0.4s, border-color 0.4s, background 0.4s;
+}
+.lane-step .step-meta { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lane-step.merge { padding: 6px 12px 6px 8px; border-radius: 10px; border-width: 1px 1px 1px 3px; }
+.lane-step[data-state="pending"] { opacity: 0.65; border-style: dashed; }
+.lane-step[data-state="running"] { border-color: var(--accent); }
+.lane-step[data-state="running"]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  animation: glow 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.lane-step[data-state="done"] { border-color: var(--border-strong); }
+.lane-step.merge[data-state="done"] { border-left-color: var(--personal); }
+.lane-step[data-state="failed"] { border-color: var(--danger); background: var(--danger-soft); }
+.tick .state-icon { animation: tick 0.4s ease-out; }
+
+/* ---------- Variant C: orbit ---------- */
+
+.orbit { display: grid; grid-template-columns: minmax(0, 640px) minmax(240px, 1fr); gap: 20px; align-items: start; }
+.orbit-scroll { overflow-x: auto; }
+.orbit-canvas { position: relative; width: 640px; height: 460px; }
+.orbit-svg { position: absolute; inset: 0; overflow: visible; }
+.ring { fill: none; stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 1 5; stroke-linecap: round; }
+.ring-label { font: 700 10.5px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
+.item-label { font: 11.5px var(--font-mono); fill: var(--muted); transition: fill 0.4s; }
+.item-label.busy { fill: var(--accent); }
+.hub-track { fill: none; stroke: var(--border); stroke-width: 4; }
+.hub-arc { fill: none; stroke: var(--personal); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+.hub-text { font: 600 15px var(--font-body); fill: var(--text); }
+.hub-sub { font: 10.5px var(--font-body); fill: var(--muted); }
+.center-label { font: 11.5px var(--font-mono); fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+
+.orbit-node { transform-box: fill-box; transform-origin: center; cursor: default; }
+.orbit-core { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; transition: fill 0.4s, stroke 0.4s; transform-box: fill-box; transform-origin: center; }
+.orbit-halo { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.orbit-node[data-state="pending"] .orbit-core { stroke: var(--muted); stroke-dasharray: 2 3; }
+.orbit-node[data-state="running"] .orbit-core { fill: var(--accent); stroke: var(--accent); }
+.orbit-node[data-state="running"] .orbit-halo { animation: halo 1.8s ease-out infinite; }
+.orbit-node[data-state="done"] .orbit-core { fill: var(--personal); stroke: var(--personal); }
+.orbit-node[data-state="failed"] .orbit-core { fill: var(--danger); stroke: var(--danger); }
+.orbit-node.appear { animation: orbit-appear 0.5s ease-out; }
+.orbit-node.tick .orbit-core { animation: tick 0.4s ease-out; }
+
+.orbit-side { display: grid; gap: 16px; }
+.side-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.orbit-phases { display: grid; gap: 10px; }
+.orbit-phase { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; font-size: 13px; }
+.orbit-phase .phase-bar { height: 4px; }
+.orbit-percent { margin-bottom: 8px; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+.feed { display: grid; gap: 2px; min-height: 280px; align-content: start; }
+.feed li {
+  display: grid;
+  grid-template-columns: 38px 8px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.feed li.feed-in { animation: feed-in 0.4s ease-out; }
+.feed-time { font: 11px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.feed-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+.feed li.start .feed-dot { background: var(--accent); }
+.feed li.done .feed-dot { background: var(--personal); }
+.feed li.failed .feed-dot { background: var(--danger); }
+.feed li.failed { background: var(--danger-soft); }
+.feed-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.feed-text b { font: 600 11.5px var(--font-mono); color: var(--text); margin-right: 6px; }
+.feed li.feed-empty { grid-template-columns: 1fr; font-size: 12px; color: var(--muted); }
+
+/* ---------- keyframes ---------- */
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes glow { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+@keyframes appear { from { opacity: 0.2; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes orbit-appear { from { opacity: 0.2; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes settle { from { background: var(--personal-soft); } }
+@keyframes shake { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes tool-flash { from { background: var(--accent-soft); color: var(--accent); } }
+@keyframes tick { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes halo { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+@keyframes edge-flow { to { stroke-dashoffset: -12; } }
+@keyframes travel { 0% { offset-distance: 0%; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+@keyframes bump { 0% { transform: translateY(0); } 40% { transform: translateY(-2px); color: var(--accent); } 100% { transform: translateY(0); } }
+@keyframes chip-flash { from { box-shadow: 0 0 0 4px var(--personal-soft); } }
+@keyframes feed-in { from { opacity: 0; transform: translateY(-6px); background: var(--accent-soft); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .flow-dot { display: none; }
+}
+
+@media (max-width: 1000px) {
+  .gallery-header { grid-template-columns: 1fr; }
+  .legend { display: none; }
+  .run-header { grid-template-columns: 1fr; }
+  .orbit { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="gallery-header">
+  <div>
+    <h1>Part 2: Run graph</h1>
+    <p class="muted">The main graph of one workflow run: phases, agents, how work flows between them, and live state.</p>
+  </div>
+  <div class="gallery-controls">
+    <div class="legend" aria-label="Legend">
+      <span data-state="pending"><i class="state-icon"></i>Waiting</span>
+      <span data-state="running"><i class="state-icon"></i>Running</span>
+      <span data-state="done"><i class="state-icon"></i>Done</span>
+      <span data-state="failed"><i class="state-icon"></i>Failed</span>
+    </div>
+    <label for="run-select">Run</label>
+    <select id="run-select"></select>
+    <button id="pause-button" type="button" class="ghost">Pause</button>
+    <button id="theme-button" type="button" class="ghost">Dark theme</button>
+  </div>
+</header>
+
+<main class="gallery">
+  <section class="variant" aria-labelledby="variant-a-title">
+    <div class="variant-head">
+      <h2 id="variant-a-title">Variant A: Phase columns</h2>
+      <p class="muted">Left to right graph with one column per phase. Curved edges show what each agent waits for.</p>
+    </div>
+    <div class="run-slot"></div>
+    <div class="dag-scroll"><div id="dag-root" class="dag-canvas"></div></div>
+  </section>
+
+  <section class="variant" aria-labelledby="variant-b-title">
+    <div class="variant-head">
+      <h2 id="variant-b-title">Variant B: Swimlanes</h2>
+      <p class="muted">One lane per pipeline item, so you see how far each item is. Steps that join all items span every lane.</p>
+    </div>
+    <div class="run-slot"></div>
+    <div class="lanes-scroll"><div id="lanes-root" class="lanes-canvas"></div></div>
+  </section>
+
+  <section class="variant" aria-labelledby="variant-c-title">
+    <div class="variant-head">
+      <h2 id="variant-c-title">Variant C: Orbit</h2>
+      <p class="muted">Work moves from the outer ring to the core. A live activity feed sits next to the graph.</p>
+    </div>
+    <div class="run-slot"></div>
+    <div class="orbit">
+      <div class="orbit-scroll"><div id="orbit-root" class="orbit-canvas"></div></div>
+      <aside class="orbit-side">
+        <div class="orbit-phases-wrap">
+          <p class="side-title">Progress</p>
+          <p id="orbit-percent" class="orbit-percent">0%</p>
+          <div id="orbit-phases" class="orbit-phases"></div>
+        </div>
+        <div>
+          <p class="side-title">Live activity</p>
+          <ul id="orbit-feed" class="feed"></ul>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script src="sample-data.js"></script>
+<script>
+"use strict";
+
+const TICK_MS = 700;
+const SIMULATED_MS_PER_TICK = 1000;
+const RESET_DELAY_MS = 4000;
+const FEED_LIMIT = 9;
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const ORBIT_WIDTH = 640;
+const ORBIT_HEIGHT = 460;
+const ORBIT_OUTER_RADIUS = 175;
+const ORBIT_INNER_RADIUS = 95;
+const HUB_RADIUS = 30;
+
+const appState = { runId: "wf_b1", paused: false, elapsedMs: {}, resetPending: {} };
+const dagView = { root: null, svg: null, nodes: {}, heads: {}, edges: [] };
+const laneView = { root: null, svg: null, nodes: {}, heads: {}, lanes: [], edges: [] };
+const orbitView = { root: null, svg: null, nodes: {}, labels: {}, edges: [], arc: null, arcLength: 0, hubText: null, phases: {} };
+
+/* ---------- small helpers ---------- */
+
+function createElement(tagName, className, text) {
+  const element = document.createElement(tagName);
+  if (className) { element.className = className; }
+  if (text !== undefined) { element.textContent = text; }
+  return element;
+}
+
+function createSvgElement(tagName, attributes) {
+  const element = document.createElementNS(SVG_NAMESPACE, tagName);
+  for (const name of Object.keys(attributes || {})) { element.setAttribute(name, attributes[name]); }
+  return element;
+}
+
+function itemName(agent) { return agent.label.split(":")[1] || agent.label; }
+function stepName(agent) { return agent.label.split(":")[0]; }
+function isFinished(agent) { return agent.state === "done" || agent.state === "failed"; }
+
+function phaseAgents(run, phaseIndex) {
+  const result = [];
+  for (const agent of run.agents) { if (agent.phaseIndex === phaseIndex) { result.push(agent); } }
+  return result;
+}
+
+function agentByIndex(run, index) {
+  for (const agent of run.agents) { if (agent.index === index) { return agent; } }
+  return null;
+}
+
+function countFinished(agents) {
+  let count = 0;
+  for (const agent of agents) { if (isFinished(agent)) { count++; } }
+  return count;
+}
+
+function findRunningAgent(agents) {
+  for (const agent of agents) { if (agent.state === "running") { return agent; } }
+  return null;
+}
+
+// pipeline(): the same item in the previous phase, or the whole previous phase when nothing matches.
+function findSourceAgents(run, agent) {
+  if (agent.phaseIndex === 1) { return []; }
+  const previous = phaseAgents(run, agent.phaseIndex - 1);
+  for (const candidate of previous) {
+    if (agent.dependsOn.length && itemName(candidate) === agent.dependsOn[0]) { return [candidate]; }
+  }
+  return previous;
+}
+
+function formatTokens(tokens) {
+  if (tokens >= 1000000) { return (tokens / 1000000).toFixed(2) + "M"; }
+  if (tokens >= 1000) { return (tokens / 1000).toFixed(1) + "k"; }
+  return String(tokens);
+}
+
+function formatDuration(milliseconds) {
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes === 0) { return seconds + "s"; }
+  return minutes + "m " + String(seconds).padStart(2, "0") + "s";
+}
+
+function formatClock(milliseconds) {
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  return Math.floor(totalSeconds / 60) + ":" + String(totalSeconds % 60).padStart(2, "0");
+}
+
+function shortModel(model) {
+  const parts = model.replace("claude-", "").split("-");
+  return parts[0] + " " + parts.slice(1).join(".");
+}
+
+function findSession(runId) {
+  for (const session of SAMPLE_SESSIONS) { if (session.runIds.indexOf(runId) !== -1) { return session; } }
+  return null;
+}
+
+function selectedRun() { return SAMPLE_RUNS[appState.runId]; }
+
+function relativeBox(element, container) {
+  const box = element.getBoundingClientRect();
+  const origin = container.getBoundingClientRect();
+  const left = box.left - origin.left;
+  const top = box.top - origin.top;
+  return { left: left, top: top, right: left + box.width, bottom: top + box.height, centerX: left + box.width / 2, centerY: top + box.height / 2 };
+}
+
+function horizontalCurve(startX, startY, endX, endY) {
+  const middleX = (startX + endX) / 2;
+  return "M " + startX + " " + startY + " C " + middleX + " " + startY + ", " + middleX + " " + endY + ", " + endX + " " + endY;
+}
+
+function restartAnimation(element, className) {
+  element.classList.remove(className);
+  void element.getBoundingClientRect();
+  element.classList.add(className);
+}
+
+function removeFlowDot(event) { event.target.remove(); }
+
+function spawnFlowDot(layer, pathData) {
+  const dot = createElement("div", "flow-dot");
+  dot.style.offsetPath = "path(\"" + pathData + "\")";
+  dot.addEventListener("animationend", removeFlowDot);
+  layer.appendChild(dot);
+}
+
+function edgeClassFor(state) {
+  if (state === "running") { return "edge active"; }
+  return "edge " + state;
+}
+
+function applyEdgeStates(run, edges) {
+  for (const edge of edges) {
+    const target = agentByIndex(run, edge.targetIndex);
+    edge.path.setAttribute("class", edgeClassFor(target.state));
+  }
+}
+
+function addEdge(edges, svg, sourceIndex, targetIndex, pathData) {
+  const path = createSvgElement("path", { d: pathData, class: "edge pending" });
+  svg.appendChild(path);
+  edges.push({ sourceIndex: sourceIndex, targetIndex: targetIndex, path: path, pathData: pathData });
+}
+
+function spawnDotsForAgent(edges, layer, agentIndex) {
+  for (const edge of edges) {
+    if (edge.targetIndex === agentIndex) { spawnFlowDot(layer, edge.pathData); }
+  }
+}
+
+function setStateAttribute(element, state) {
+  if (element.getAttribute("data-state") !== state) { element.setAttribute("data-state", state); }
+}
+
+function setText(element, text) {
+  if (element.textContent !== text) { element.textContent = text; }
+}
+
+/* ---------- run header (shared) ---------- */
+
+function buildStat(label, field) {
+  const stat = createElement("div", "stat");
+  stat.appendChild(createElement("span", "stat-label", label));
+  const value = createElement("span", "stat-value", "0");
+  value.dataset.field = field;
+  stat.appendChild(value);
+  return stat;
+}
+
+function buildRunHeader() {
+  const header = createElement("div", "run-header");
+  const title = createElement("div", "run-title");
+  const nameRow = createElement("div", "run-name-row");
+  const name = createElement("span", "run-name");
+  name.dataset.field = "name";
+  const status = createElement("span", "chip");
+  status.dataset.field = "status";
+  const account = createElement("span", "chip");
+  account.dataset.field = "account";
+  nameRow.append(name, status, account);
+  const summary = createElement("p", "run-summary");
+  summary.dataset.field = "summary";
+  const where = createElement("p", "run-where mono");
+  where.dataset.field = "where";
+  title.append(nameRow, summary, where);
+  const stats = createElement("div", "run-stats");
+  stats.append(buildStat("Tokens", "tokens"), buildStat("Tool calls", "tools"), buildStat("Agents", "agents"), buildStat("Elapsed", "elapsed"));
+  header.append(title, stats);
+  return header;
+}
+
+function mountRunHeaders() {
+  for (const slot of document.querySelectorAll(".run-slot")) { slot.replaceChildren(buildRunHeader()); }
+}
+
+function updateFields(field, text) {
+  for (const element of document.querySelectorAll("[data-field=\"" + field + "\"]")) { setText(element, text); }
+}
+
+function updateToolFields(text) {
+  for (const element of document.querySelectorAll("[data-field=\"tools\"]")) {
+    if (element.textContent !== text) {
+      element.textContent = text;
+      restartAnimation(element, "bump");
+    }
+  }
+}
+
+function updateRunHeaders(run) {
+  const session = findSession(run.runId);
+  updateFields("name", run.workflowName);
+  updateFields("summary", run.summary);
+  updateFields("where", session ? session.project + "  /  " + session.name : "");
+  updateFields("tokens", formatTokens(run.totalTokens));
+  updateToolFields(String(run.totalToolCalls));
+  updateFields("agents", countFinished(run.agents) + " / " + run.agents.length);
+  updateFields("elapsed", formatDuration(appState.elapsedMs[run.runId] || 0));
+  for (const element of document.querySelectorAll("[data-field=\"status\"]")) {
+    setText(element, run.status === "running" ? "Running" : "Done");
+    element.classList.toggle("running", run.status === "running");
+    element.classList.toggle("completed", run.status !== "running");
+  }
+  for (const element of document.querySelectorAll("[data-field=\"account\"]")) {
+    const account = session ? session.account : "";
+    setText(element, account);
+    element.className = "chip " + account;
+  }
+}
+
+function flashRunStatus() {
+  for (const element of document.querySelectorAll("[data-field=\"status\"]")) { restartAnimation(element, "flash"); }
+}
+
+/* ---------- Variant A: phase columns ---------- */
+
+function buildPhaseHead(phase, phaseIndex) {
+  const head = createElement("div", "phase-head");
+  head.appendChild(createElement("span", "phase-title", phaseIndex + ". " + phase.title));
+  const count = createElement("span", "phase-count", "0 / 0");
+  head.appendChild(count);
+  head.appendChild(createElement("span", "phase-detail", phase.detail || ""));
+  const bar = createElement("div", "phase-bar");
+  const fill = createElement("span");
+  bar.appendChild(fill);
+  head.appendChild(bar);
+  return { element: head, count: count, bar: bar, fill: fill };
+}
+
+function buildDagNode(agent) {
+  const node = createElement("div", "dag-node");
+  node.setAttribute("data-state", agent.state);
+  node.title = agent.promptPreview;
+  const top = createElement("div", "node-top");
+  top.appendChild(createElement("span", "state-icon"));
+  top.appendChild(createElement("span", "node-label", agent.label));
+  const meta = createElement("div", "node-meta");
+  const tokens = createElement("span", "", "0 tok");
+  const tools = createElement("span", "", "0 tools");
+  const duration = createElement("span", "", shortModel(agent.model));
+  meta.append(tokens, tools, duration);
+  const lastTool = createElement("div", "node-tool", "waiting");
+  node.append(top, meta, lastTool);
+  return { element: node, tokens: tokens, tools: tools, duration: duration, lastTool: lastTool };
+}
+
+function buildDag(run) {
+  dagView.root = document.getElementById("dag-root");
+  dagView.nodes = {};
+  dagView.heads = {};
+  dagView.svg = createSvgElement("svg", { class: "edge-layer", "aria-hidden": "true" });
+  const grid = createElement("div", "dag-grid");
+  dagView.root.style.minWidth = (run.phases.length * 196 + (run.phases.length - 1) * 64) + "px";
+  run.phases.forEach(appendDagColumn.bind(null, run, grid));
+  dagView.root.replaceChildren(dagView.svg, grid);
+  layoutDagEdges();
+}
+
+function appendDagColumn(run, grid, phase, position) {
+  const phaseIndex = position + 1;
+  const column = createElement("div", "dag-column");
+  const head = buildPhaseHead(phase, phaseIndex);
+  dagView.heads[phaseIndex] = head;
+  const stack = createElement("div", "dag-stack");
+  for (const agent of phaseAgents(run, phaseIndex)) {
+    const node = buildDagNode(agent);
+    dagView.nodes[agent.index] = node;
+    stack.appendChild(node.element);
+  }
+  column.append(head.element, stack);
+  grid.appendChild(column);
+}
+
+function layoutDagEdges() {
+  const run = selectedRun();
+  if (!dagView.root || !dagView.svg) { return; }
+  dagView.svg.replaceChildren();
+  dagView.edges = [];
+  for (const agent of run.agents) {
+    for (const source of findSourceAgents(run, agent)) {
+      const from = relativeBox(dagView.nodes[source.index].element, dagView.root);
+      const to = relativeBox(dagView.nodes[agent.index].element, dagView.root);
+      addEdge(dagView.edges, dagView.svg, source.index, agent.index, horizontalCurve(from.right, from.centerY, to.left, to.centerY));
+    }
+  }
+  applyEdgeStates(run, dagView.edges);
+}
+
+function describeLastTool(agent) {
+  if (agent.state === "pending") { return "waiting"; }
+  if (agent.state === "failed") { return agent.resultPreview; }
+  if (agent.state === "done") { return "finished in " + formatDuration(agent.durationMs); }
+  if (!agent.lastToolName) { return "starting"; }
+  return agent.lastToolName + "  " + agent.lastToolSummary;
+}
+
+function updateDagNode(agent, node) {
+  setStateAttribute(node.element, agent.state);
+  setText(node.tokens, formatTokens(agent.tokens) + " tok");
+  setText(node.tools, agent.toolCalls + " tools");
+  setText(node.duration, agent.durationMs ? formatDuration(agent.durationMs) : shortModel(agent.model));
+  setText(node.lastTool, describeLastTool(agent));
+}
+
+function updatePhaseHead(head, agents) {
+  const finished = countFinished(agents);
+  setText(head.count, finished + " / " + agents.length);
+  head.fill.style.width = (agents.length ? (finished / agents.length) * 100 : 0) + "%";
+  head.bar.classList.toggle("complete", finished === agents.length);
+}
+
+function updateDag(run) {
+  for (const agent of run.agents) { updateDagNode(agent, dagView.nodes[agent.index]); }
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex++) {
+    updatePhaseHead(dagView.heads[phaseIndex], phaseAgents(run, phaseIndex));
+  }
+  applyEdgeStates(run, dagView.edges);
+}
+
+function handleDagEvent(run, event) {
+  const node = dagView.nodes[event.agentIndex];
+  if (!node) { return; }
+  if (event.type === "start") {
+    restartAnimation(node.element, "appear");
+    spawnDotsForAgent(dagView.edges, dagView.root, event.agentIndex);
+  }
+  if (event.type === "tool") { restartAnimation(node.lastTool, "tool-flash"); }
+  if (event.type === "done") { restartAnimation(node.element, "settle"); }
+  if (event.type === "failed") { restartAnimation(node.element, "shake"); }
+}
+
+/* ---------- Variant B: swimlanes ---------- */
+
+function laneItems(run) {
+  const items = [];
+  for (const agent of phaseAgents(run, 1)) { items.push(itemName(agent)); }
+  return items;
+}
+
+function buildLaneStep(agent, isMerge) {
+  const step = createElement("div", isMerge ? "lane-step merge" : "lane-step");
+  step.setAttribute("data-state", agent.state);
+  step.title = agent.label + "  " + shortModel(agent.model);
+  step.appendChild(createElement("span", "state-icon"));
+  step.appendChild(createElement("span", "", isMerge ? agent.label : stepName(agent)));
+  const meta = createElement("span", "step-meta", "");
+  step.appendChild(meta);
+  return { element: step, meta: meta };
+}
+
+function buildLaneHeader(item) {
+  const header = createElement("div", "lane-header");
+  const nameRow = createElement("div", "lane-name-row");
+  const icon = createElement("span", "state-icon");
+  const progress = createElement("span", "lane-progress", "");
+  nameRow.append(icon, createElement("span", "lane-name", item), progress);
+  const activity = createElement("div", "lane-activity", "waiting");
+  header.append(nameRow, activity);
+  return { element: header, progress: progress, activity: activity };
+}
+
+function buildLanes(run) {
+  const items = laneItems(run);
+  const root = document.getElementById("lanes-root");
+  laneView.root = root;
+  laneView.nodes = {};
+  laneView.heads = {};
+  laneView.lanes = [];
+  laneView.svg = createSvgElement("svg", { class: "edge-layer", "aria-hidden": "true" });
+  root.style.gridTemplateColumns = "220px repeat(" + run.phases.length + ", minmax(150px, 1fr))";
+  root.style.gridTemplateRows = "auto repeat(" + items.length + ", 50px)";
+  const children = [laneView.svg, placeInGrid(createElement("div", "lane-corner", "Item"), 1, 1)];
+  run.phases.forEach(appendLanePhaseHead.bind(null, run, children));
+  items.forEach(appendLaneRow.bind(null, run, children));
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex++) { appendMergeCell(run, phaseIndex, items, children); }
+  root.replaceChildren.apply(root, children);
+  layoutLaneEdges();
+}
+
+function placeInGrid(element, row, column) {
+  element.style.gridRow = String(row);
+  element.style.gridColumn = String(column);
+  return element;
+}
+
+function appendLanePhaseHead(run, children, phase, position) {
+  const head = createElement("div", "lane-phase");
+  head.appendChild(createElement("span", "", phase.title));
+  const count = createElement("span", "phase-count", "");
+  head.appendChild(count);
+  laneView.heads[position + 1] = { count: count };
+  children.push(placeInGrid(head, 1, position + 2));
+}
+
+function appendLaneRow(run, children, item, position) {
+  const row = position + 2;
+  const band = placeInGrid(createElement("div", position % 2 === 0 ? "lane-band odd" : "lane-band"), row, "1 / -1");
+  const header = buildLaneHeader(item);
+  const lane = { item: item, band: band, header: header, agentIndexes: [] };
+  children.push(band, placeInGrid(header.element, row, 1));
+  for (const agent of run.agents) {
+    if (itemName(agent) !== item) { continue; }
+    const step = buildLaneStep(agent, false);
+    laneView.nodes[agent.index] = step;
+    lane.agentIndexes.push(agent.index);
+    const cell = placeInGrid(createElement("div", "lane-cell"), row, agent.phaseIndex + 1);
+    cell.appendChild(step.element);
+    children.push(cell);
+  }
+  laneView.lanes.push(lane);
+}
+
+function appendMergeCell(run, phaseIndex, items, children) {
+  const cell = createElement("div", "merge-cell");
+  for (const agent of phaseAgents(run, phaseIndex)) {
+    if (items.indexOf(itemName(agent)) !== -1) { continue; }
+    const step = buildLaneStep(agent, true);
+    laneView.nodes[agent.index] = step;
+    cell.appendChild(step.element);
+  }
+  if (!cell.children.length) { return; }
+  cell.style.gridRow = "2 / span " + items.length;
+  cell.style.gridColumn = String(phaseIndex + 1);
+  children.push(cell);
+}
+
+function layoutLaneEdges() {
+  const run = selectedRun();
+  if (!laneView.root || !laneView.svg) { return; }
+  laneView.svg.replaceChildren();
+  laneView.edges = [];
+  for (const agent of run.agents) {
+    for (const source of findSourceAgents(run, agent)) {
+      const from = relativeBox(laneView.nodes[source.index].element, laneView.root);
+      const to = relativeBox(laneView.nodes[agent.index].element, laneView.root);
+      addEdge(laneView.edges, laneView.svg, source.index, agent.index, horizontalCurve(from.right, from.centerY, to.left, to.centerY));
+    }
+  }
+  applyEdgeStates(run, laneView.edges);
+}
+
+function laneActivityText(agents) {
+  const running = findRunningAgent(agents);
+  if (running) {
+    if (!running.lastToolName) { return stepName(running) + ": starting"; }
+    return stepName(running) + ": " + running.lastToolName + " " + running.lastToolSummary;
+  }
+  const finished = countFinished(agents);
+  if (finished === agents.length) { return "all steps finished"; }
+  if (finished === 0) { return "waiting"; }
+  return "waiting for " + stepName(agents[finished]);
+}
+
+function laneState(agents) {
+  for (const agent of agents) { if (agent.state === "failed") { return "failed"; } }
+  if (findRunningAgent(agents)) { return "running"; }
+  if (countFinished(agents) === agents.length) { return "done"; }
+  return "pending";
+}
+
+function updateLane(run, lane) {
+  const agents = [];
+  for (const index of lane.agentIndexes) { agents.push(agentByIndex(run, index)); }
+  setStateAttribute(lane.header.element, laneState(agents));
+  setText(lane.header.progress, countFinished(agents) + " of " + agents.length);
+  setText(lane.header.activity, laneActivityText(agents));
+  lane.band.classList.toggle("busy", findRunningAgent(agents) !== null);
+}
+
+function updateLanes(run) {
+  for (const agent of run.agents) {
+    const step = laneView.nodes[agent.index];
+    setStateAttribute(step.element, agent.state);
+    setText(step.meta, agent.state === "pending" ? "" : String(agent.toolCalls));
+  }
+  for (const lane of laneView.lanes) { updateLane(run, lane); }
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex++) {
+    const agents = phaseAgents(run, phaseIndex);
+    setText(laneView.heads[phaseIndex].count, countFinished(agents) + "/" + agents.length);
+  }
+  applyEdgeStates(run, laneView.edges);
+}
+
+function findLaneOfAgent(agentIndex) {
+  for (const lane of laneView.lanes) { if (lane.agentIndexes.indexOf(agentIndex) !== -1) { return lane; } }
+  return null;
+}
+
+function handleLaneEvent(run, event) {
+  const step = laneView.nodes[event.agentIndex];
+  if (!step) { return; }
+  const lane = findLaneOfAgent(event.agentIndex);
+  if (event.type === "start") {
+    restartAnimation(step.element, "appear");
+    spawnDotsForAgent(laneView.edges, laneView.root, event.agentIndex);
+  }
+  if (event.type === "tool") {
+    restartAnimation(step.element, "tick");
+    if (lane) { restartAnimation(lane.header.activity, "tool-flash"); }
+  }
+  if (event.type === "done") { restartAnimation(step.element, "settle"); }
+  if (event.type === "failed") { restartAnimation(step.element, "shake"); }
+}
+
+/* ---------- Variant C: orbit ---------- */
+
+function polarPoint(angleDegrees, radius) {
+  const radians = angleDegrees * Math.PI / 180;
+  return { x: ORBIT_WIDTH / 2 + Math.cos(radians) * radius, y: ORBIT_HEIGHT / 2 + Math.sin(radians) * radius };
+}
+
+function hasCenterPhase(run) {
+  return phaseAgents(run, run.phases.length).length === 1 && run.phases.length > 1;
+}
+
+function ringRadius(run, phaseIndex) {
+  const ringCount = hasCenterPhase(run) ? run.phases.length - 1 : run.phases.length;
+  if (phaseIndex > ringCount) { return 0; }
+  if (ringCount === 1) { return ORBIT_OUTER_RADIUS; }
+  return ORBIT_OUTER_RADIUS - (phaseIndex - 1) * (ORBIT_OUTER_RADIUS - ORBIT_INNER_RADIUS) / (ringCount - 1);
+}
+
+function evenAngle(position, count) {
+  return -90 + 180 / count + position * 360 / count;
+}
+
+function computeOrbitLayout(run) {
+  const items = laneItems(run);
+  const positions = {};
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex++) {
+    const agents = phaseAgents(run, phaseIndex);
+    const radius = ringRadius(run, phaseIndex);
+    agents.forEach(placeOrbitAgent.bind(null, positions, items, agents.length, radius));
+  }
+  return positions;
+}
+
+function placeOrbitAgent(positions, items, count, radius, agent, position) {
+  const itemPosition = items.indexOf(itemName(agent));
+  let angle = itemPosition !== -1 ? evenAngle(itemPosition, items.length) : evenAngle(position, count) + 90 / count;
+  if (itemPosition === -1 && count === 1) { angle = 90; }
+  const point = polarPoint(angle, radius);
+  positions[agent.index] = { x: point.x, y: point.y, angle: angle, radius: radius };
+}
+
+function orbitEdgePath(source, target) {
+  if (Math.abs(source.angle - target.angle) < 0.01 || target.radius === 0) {
+    return "M " + source.x + " " + source.y + " L " + target.x + " " + target.y;
+  }
+  const control = polarPoint(source.angle, target.radius);
+  return "M " + source.x + " " + source.y + " Q " + control.x + " " + control.y + " " + target.x + " " + target.y;
+}
+
+function appendOrbitRings(run, svg) {
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex++) {
+    const radius = ringRadius(run, phaseIndex);
+    if (radius === 0) { continue; }
+    svg.appendChild(createSvgElement("circle", { class: "ring", cx: ORBIT_WIDTH / 2, cy: ORBIT_HEIGHT / 2, r: radius }));
+  }
+}
+
+function appendOrbitRingLabels(run, svg) {
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex++) {
+    const radius = ringRadius(run, phaseIndex);
+    if (radius === 0) { continue; }
+    const label = createSvgElement("text", { class: "ring-label", x: ORBIT_WIDTH / 2, y: ORBIT_HEIGHT / 2 - radius + 4, "text-anchor": "middle" });
+    label.textContent = run.phases[phaseIndex - 1].title;
+    svg.appendChild(label);
+  }
+}
+
+function appendItemLabels(run, svg) {
+  const items = laneItems(run);
+  items.forEach(appendItemLabel.bind(null, svg, items.length));
+}
+
+function appendItemLabel(svg, count, item, position) {
+  const angle = evenAngle(position, count);
+  const point = polarPoint(angle, ORBIT_OUTER_RADIUS + 16);
+  const cosine = Math.cos(angle * Math.PI / 180);
+  const anchor = cosine > 0.3 ? "start" : (cosine < -0.3 ? "end" : "middle");
+  const label = createSvgElement("text", { class: "item-label", x: point.x, y: point.y, "text-anchor": anchor, "dominant-baseline": "middle" });
+  label.textContent = item;
+  orbitView.labels[item] = label;
+  svg.appendChild(label);
+}
+
+function appendOrbitHub(run, svg) {
+  const center = polarPoint(0, 0);
+  orbitView.arcLength = 2 * Math.PI * HUB_RADIUS;
+  svg.appendChild(createSvgElement("circle", { class: "hub-track", cx: center.x, cy: center.y, r: HUB_RADIUS }));
+  orbitView.arc = createSvgElement("circle", {
+    class: "hub-arc", cx: center.x, cy: center.y, r: HUB_RADIUS,
+    "stroke-dasharray": orbitView.arcLength, "stroke-dashoffset": orbitView.arcLength,
+    transform: "rotate(-90 " + center.x + " " + center.y + ")",
+  });
+  svg.appendChild(orbitView.arc);
+  orbitView.hubText = null;
+  if (hasCenterPhase(run)) { return; }
+  orbitView.hubText = createSvgElement("text", { class: "hub-text", x: center.x, y: center.y + 5, "text-anchor": "middle" });
+  svg.appendChild(orbitView.hubText);
+}
+
+function buildOrbitNode(agent, position, isCenter) {
+  const group = createSvgElement("g", { class: "orbit-node", "data-state": agent.state });
+  const coreRadius = isCenter ? 12 : 7;
+  const title = createSvgElement("title", {});
+  title.textContent = agent.label;
+  group.appendChild(title);
+  group.appendChild(createSvgElement("circle", { class: "orbit-halo", cx: position.x, cy: position.y, r: coreRadius }));
+  group.appendChild(createSvgElement("circle", { class: "orbit-core", cx: position.x, cy: position.y, r: coreRadius }));
+  return group;
+}
+
+function orbitLabelPlacement(position, isCenter) {
+  if (isCenter) { return { x: position.x, y: position.y + HUB_RADIUS + 18, anchor: "middle" }; }
+  const point = polarPoint(position.angle, position.radius + 14);
+  const cosine = Math.cos(position.angle * Math.PI / 180);
+  const anchor = cosine > 0.3 ? "start" : (cosine < -0.3 ? "end" : "middle");
+  return { x: point.x, y: point.y + 4, anchor: anchor };
+}
+
+function appendOrbitNodeLabel(svg, agent, position, isCenter) {
+  const placement = orbitLabelPlacement(position, isCenter);
+  const label = createSvgElement("text", { class: "center-label", x: placement.x, y: placement.y, "text-anchor": placement.anchor });
+  label.textContent = agent.label;
+  svg.appendChild(label);
+}
+
+function buildOrbitPhaseRow(phase, phaseIndex) {
+  const row = createElement("div", "orbit-phase");
+  row.appendChild(createElement("span", "", phaseIndex + ". " + phase.title));
+  const count = createElement("span", "phase-count", "");
+  row.appendChild(count);
+  const bar = createElement("div", "phase-bar");
+  const fill = createElement("span");
+  bar.appendChild(fill);
+  row.appendChild(bar);
+  return { element: row, count: count, bar: bar, fill: fill };
+}
+
+function buildOrbit(run) {
+  const root = document.getElementById("orbit-root");
+  const positions = computeOrbitLayout(run);
+  const centerPhase = hasCenterPhase(run) ? run.phases.length : 0;
+  orbitView.root = root;
+  orbitView.nodes = {};
+  orbitView.labels = {};
+  orbitView.edges = [];
+  orbitView.svg = createSvgElement("svg", { class: "orbit-svg", width: ORBIT_WIDTH, height: ORBIT_HEIGHT, "aria-label": "Run graph as rings" });
+  appendOrbitRings(run, orbitView.svg);
+  appendOrbitHub(run, orbitView.svg);
+  for (const agent of run.agents) {
+    for (const source of findSourceAgents(run, agent)) {
+      addEdge(orbitView.edges, orbitView.svg, source.index, agent.index, orbitEdgePath(positions[source.index], positions[agent.index]));
+    }
+  }
+  appendOrbitRingLabels(run, orbitView.svg);
+  appendItemLabels(run, orbitView.svg);
+  for (const agent of run.agents) {
+    const isCenter = agent.phaseIndex === centerPhase;
+    const node = buildOrbitNode(agent, positions[agent.index], isCenter);
+    orbitView.nodes[agent.index] = node;
+    orbitView.svg.appendChild(node);
+    if (isCenter || laneItems(run).indexOf(itemName(agent)) === -1) { appendOrbitNodeLabel(orbitView.svg, agent, positions[agent.index], isCenter); }
+  }
+  root.replaceChildren(orbitView.svg);
+  buildOrbitPhases(run);
+  clearFeed();
+}
+
+function buildOrbitPhases(run) {
+  const container = document.getElementById("orbit-phases");
+  orbitView.phases = {};
+  container.replaceChildren();
+  run.phases.forEach(appendOrbitPhaseRow.bind(null, container));
+}
+
+function appendOrbitPhaseRow(container, phase, position) {
+  const row = buildOrbitPhaseRow(phase, position + 1);
+  orbitView.phases[position + 1] = row;
+  container.appendChild(row.element);
+}
+
+function updateOrbitItemLabels(run) {
+  for (const item of Object.keys(orbitView.labels)) {
+    let busy = false;
+    for (const agent of run.agents) { if (itemName(agent) === item && agent.state === "running") { busy = true; } }
+    orbitView.labels[item].classList.toggle("busy", busy);
+  }
+}
+
+function updateOrbit(run) {
+  for (const agent of run.agents) { setStateAttribute(orbitView.nodes[agent.index], agent.state); }
+  applyEdgeStates(run, orbitView.edges);
+  updateOrbitItemLabels(run);
+  const share = countFinished(run.agents) / run.agents.length;
+  orbitView.arc.setAttribute("stroke-dashoffset", String(orbitView.arcLength * (1 - share)));
+  const percent = Math.round(share * 100) + "%";
+  setText(document.getElementById("orbit-percent"), percent);
+  if (orbitView.hubText) { setText(orbitView.hubText, percent); }
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex++) {
+    updatePhaseHead(orbitView.phases[phaseIndex], phaseAgents(run, phaseIndex));
+  }
+}
+
+function clearFeed() {
+  const feed = document.getElementById("orbit-feed");
+  feed.replaceChildren(createElement("li", "feed-empty", "No activity yet."));
+}
+
+function feedText(agent, type) {
+  if (type === "start") { return "started"; }
+  if (type === "done") { return "finished, " + formatTokens(agent.tokens) + " tokens"; }
+  if (type === "failed") { return agent.resultPreview; }
+  return agent.lastToolName + "  " + agent.lastToolSummary;
+}
+
+function addFeedItem(run, agent, type) {
+  const feed = document.getElementById("orbit-feed");
+  const empty = feed.querySelector(".feed-empty");
+  if (empty) { empty.remove(); }
+  const item = createElement("li", "feed-in " + type);
+  item.appendChild(createElement("span", "feed-time", formatClock(appState.elapsedMs[run.runId] || 0)));
+  item.appendChild(createElement("span", "feed-dot"));
+  const text = createElement("span", "feed-text");
+  text.appendChild(createElement("b", "", agent.label));
+  text.appendChild(document.createTextNode(feedText(agent, type)));
+  item.appendChild(text);
+  feed.prepend(item);
+  while (feed.children.length > FEED_LIMIT) { feed.lastElementChild.remove(); }
+}
+
+function handleOrbitEvent(run, event) {
+  const node = orbitView.nodes[event.agentIndex];
+  const agent = agentByIndex(run, event.agentIndex);
+  if (!node || !agent) { return; }
+  if (event.type === "start") {
+    restartAnimation(node, "appear");
+    spawnDotsForAgent(orbitView.edges, orbitView.root, event.agentIndex);
+  }
+  if (event.type === "tool") { restartAnimation(node, "tick"); }
+  addFeedItem(run, agent, event.type);
+}
+
+/* ---------- loop, controls, theme ---------- */
+
+function buildAllVariants() {
+  const run = selectedRun();
+  buildDag(run);
+  buildLanes(run);
+  buildOrbit(run);
+  updateAllVariants(run);
+}
+
+function updateAllVariants(run) {
+  updateRunHeaders(run);
+  updateDag(run);
+  updateLanes(run);
+  updateOrbit(run);
+}
+
+function routeEvent(run, event) {
+  if (event.type === "phase") {
+    flashRunStatus();
+    return;
+  }
+  handleDagEvent(run, event);
+  handleLaneEvent(run, event);
+  handleOrbitEvent(run, event);
+}
+
+function advanceElapsedTimes() {
+  for (const runId of Object.keys(SAMPLE_RUNS)) {
+    if (SAMPLE_RUNS[runId].status === "running") {
+      appState.elapsedMs[runId] = (appState.elapsedMs[runId] || 0) + SIMULATED_MS_PER_TICK;
+    }
+  }
+}
+
+function resetRunAndRefresh(runId) {
+  resetRun(SAMPLE_RUNS[runId]);
+  appState.elapsedMs[runId] = 0;
+  appState.resetPending[runId] = false;
+  if (runId === appState.runId) {
+    clearFeed();
+    updateAllVariants(selectedRun());
+  }
+}
+
+function scheduleResets() {
+  for (const runId of Object.keys(SAMPLE_RUNS)) {
+    if (SAMPLE_RUNS[runId].status === "completed" && !appState.resetPending[runId]) {
+      appState.resetPending[runId] = true;
+      setTimeout(resetRunAndRefresh, RESET_DELAY_MS, runId);
+    }
+  }
+}
+
+function runTick() {
+  if (appState.paused) { return; }
+  const events = simulateTick(SAMPLE_RUNS);
+  advanceElapsedTimes();
+  scheduleResets();
+  const run = selectedRun();
+  updateAllVariants(run);
+  for (const event of events) {
+    if (event.runId === run.runId) { routeEvent(run, event); }
+  }
+}
+
+function relayoutEdges() {
+  layoutDagEdges();
+  layoutLaneEdges();
+}
+
+function fillRunSelect() {
+  const select = document.getElementById("run-select");
+  for (const runId of Object.keys(SAMPLE_RUNS)) {
+    const session = findSession(runId);
+    const option = createElement("option", "", SAMPLE_RUNS[runId].workflowName + (session ? " (" + session.account + ")" : ""));
+    option.value = runId;
+    select.appendChild(option);
+  }
+  select.value = appState.runId;
+  select.addEventListener("change", changeRun);
+}
+
+function changeRun(event) {
+  appState.runId = event.target.value;
+  buildAllVariants();
+}
+
+function togglePause(event) {
+  appState.paused = !appState.paused;
+  event.target.textContent = appState.paused ? "Play" : "Pause";
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  document.getElementById("theme-button").textContent = theme === "dark" ? "Light theme" : "Dark theme";
+}
+
+function toggleTheme() {
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+}
+
+function readUrlOptions() {
+  const params = new URLSearchParams(window.location.search);
+  applyTheme(params.get("theme") === "dark" ? "dark" : "light");
+  const runId = params.get("run");
+  if (runId && SAMPLE_RUNS[runId]) { appState.runId = runId; }
+}
+
+function startMockup() {
+  readUrlOptions();
+  fillRunSelect();
+  mountRunHeaders();
+  buildAllVariants();
+  document.getElementById("pause-button").addEventListener("click", togglePause);
+  document.getElementById("theme-button").addEventListener("click", toggleTheme);
+  const observer = new ResizeObserver(relayoutEdges);
+  observer.observe(document.getElementById("dag-root"));
+  observer.observe(document.getElementById("lanes-root"));
+  setInterval(runTick, TICK_MS);
+}
+
+startMockup();
+</script>
+</body>
+</html>

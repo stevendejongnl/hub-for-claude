@@ -582,8 +582,9 @@ const SEARCH_HINTS = {
   tools: "Search plugins, MCP servers and skills",
   cleanup: "Search notes by name, description or file",
   health: "Search notes by name, description or file",
+  workflows: "Search sessions by name, project or workflow",
 };
-const VIEWS = ["notes", "projects", "tools", "cleanup", "health", "file"];
+const VIEWS = ["notes", "projects", "tools", "cleanup", "health", "workflows", "file"];
 
 function showView(name) {
   for (const view of VIEWS) {
@@ -1292,7 +1293,7 @@ function handleKeys(event) {
     event.preventDefault();
     element("search").focus();
   }
-  const tabNumber = VIEWS.indexOf(["notes", "projects", "tools", "cleanup", "health"][Number(event.key) - 1]);
+  const tabNumber = VIEWS.indexOf(["notes", "projects", "tools", "cleanup", "health", "workflows"][Number(event.key) - 1]);
   if (tabNumber >= 0) selectTab(VIEWS[tabNumber]);
   if (event.key === "j") moveSelection(1);
   if (event.key === "k") moveSelection(-1);
@@ -1354,6 +1355,7 @@ function wireButtons() {
   element("tab-cleanup").addEventListener("click", () => selectTab("cleanup"));
   element("tab-projects").addEventListener("click", () => selectTab("projects"));
   element("tab-tools").addEventListener("click", () => selectTab("tools"));
+  element("tab-workflows").addEventListener("click", () => selectTab("workflows"));
   element("file-back").addEventListener("click", () => selectTab(state.fileReturn));
   element("file-edit").addEventListener("click", startFileEditing);
   element("file-cancel").addEventListener("click", stopFileEditing);

@@ -1,0 +1,59 @@
+/* Copied from src/hub_for_claude/static/style.css so the mockups match the hub. */
+:root {
+  color-scheme: light;
+  --background: #f6f6f3;
+  --surface: #ffffff;
+  --surface-raised: #fbfbf9;
+  --text: #1d1d1b;
+  --muted: #6c6c66;
+  --border: #e3e3dc;
+  --border-strong: #cfcfc6;
+  --accent: #3f5fc4;
+  --accent-soft: #e8edfb;
+  --accent-text: #ffffff;
+  --danger: #b23a30;
+  --danger-soft: #fbeceb;
+  --warning: #9a6419;
+  --warning-soft: #fbf1df;
+  --info: #4d6a7a;
+  --info-soft: #e9f0f4;
+  --work: #a8641f;
+  --work-soft: #f8ecdd;
+  --personal: #23805a;
+  --personal-soft: #e0f3ea;
+  --shared: #6a45b5;
+  --shared-soft: #eee8fa;
+  --shadow: 0 1px 2px rgba(20, 20, 15, 0.06), 0 4px 14px rgba(20, 20, 15, 0.05);
+  --radius: 10px;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #151514;
+  --surface: #1e1e1c;
+  --surface-raised: #242421;
+  --text: #ecece6;
+  --muted: #9b9b93;
+  --border: #32322e;
+  --border-strong: #46463f;
+  --accent: #8aa4f0;
+  --accent-soft: #232b45;
+  --accent-text: #0f1424;
+  --danger: #ee8a80;
+  --danger-soft: #3a2220;
+  --warning: #e0b066;
+  --warning-soft: #372c19;
+  --info: #93b3c4;
+  --info-soft: #1f2c33;
+  --work: #e2a766;
+  --work-soft: #38291a;
+  --personal: #6fcfa2;
+  --personal-soft: #1a3328;
+  --shared: #b9a1ee;
+  --shared-soft: #2a2340;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+body { margin: 0; background: var(--background); color: var(--text); font-family: var(--font-body); }

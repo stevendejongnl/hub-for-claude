@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Part 3: Agent node - Workflow mockups</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+* { box-sizing: border-box; }
+h1, h2, h3, p, ol, dl, dd { margin: 0; padding: 0; }
+ol { list-style: none; }
+
+body {
+  font: 15px/1.5 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  padding: 6px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible, .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+button.ghost:hover { background: var(--accent-soft); color: var(--accent); }
+button.small-button { padding: 3px 10px; font-size: 13px; }
+
+.chip {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip.work { background: var(--work-soft); color: var(--work); }
+.chip.personal { background: var(--personal-soft); color: var(--personal); }
+.chip.model { font-family: var(--font-mono); font-weight: 500; font-size: 11.5px; }
+
+/* ---------- gallery frame ---------- */
+
+.gallery-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.gallery-head h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.gallery-head p { color: var(--muted); font-size: 13.5px; }
+
+.gallery {
+  display: grid;
+  gap: 28px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.variant {
+  display: grid;
+  gap: 18px;
+  padding: 20px 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.variant-intro { display: grid; gap: 2px; }
+.variant h2 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.variant-intro p { color: var(--muted); font-size: 14px; }
+
+.block { display: grid; gap: 10px; }
+.block-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.block-head h3 { font-size: 13px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.live-summary { color: var(--muted); font-size: 13px; }
+.live-summary .chip { margin-right: 6px; }
+
+.demo-grid, .live-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--cell-min), 1fr));
+  gap: 16px 14px;
+  align-items: start;
+}
+.variant-a { --cell-min: 205px; }
+.variant-b { --cell-min: 230px; }
+.variant-c { --cell-min: 300px; }
+.variant-a .live-grid { gap: 10px; }
+
+.demo-cell { display: grid; gap: 6px; align-content: start; }
+.demo-cell.tall { min-height: 220px; }
+.demo-caption { font-size: 12px; color: var(--muted); }
+
+.stage {
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+/* ---------- shared status mark (check / cross morph) ---------- */
+
+.mark-svg { display: block; overflow: visible; }
+.mark-svg .track { fill: transparent; stroke: var(--border-strong); transition: fill 0.3s, stroke 0.3s; }
+.mark-svg .arc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-dasharray: var(--ring-length);
+  stroke-dashoffset: var(--ring-length);
+  transform: rotate(-90deg);
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: stroke-dashoffset 0.5s ease, stroke 0.3s;
+}
+.mark-svg .check, .mark-svg .cross {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: var(--mark-length);
+  stroke-dashoffset: var(--mark-length);
+}
+.mark-svg .count {
+  fill: var(--text);
+  font: 600 12px var(--font-mono);
+  transition: opacity 0.25s;
+}
+
+.state-pending .mark-svg .track { stroke-dasharray: 2 3.2; }
+.state-running .glyph .arc { stroke-dashoffset: calc(var(--ring-length) * 0.68); animation: spin 1s linear infinite; }
+.state-done .mark-svg .track { fill: var(--info-soft); stroke: var(--info); }
+.state-done .mark-svg .arc { stroke-dashoffset: 0; stroke: var(--info); }
+.state-done .mark-svg .check { stroke-dashoffset: 0; stroke: var(--info); }
+.state-failed .mark-svg .track { fill: var(--danger-soft); stroke: var(--danger); }
+.state-failed .mark-svg .arc { stroke-dashoffset: 0; stroke: var(--danger); }
+.state-failed .mark-svg .cross { stroke-dashoffset: 0; stroke: var(--danger); }
+.state-done .mark-svg .count, .state-failed .mark-svg .count, .state-pending .mark-svg .count { opacity: 0; }
+
+.is-finished .mark-svg { animation: mark-pop 0.5s 0.2s ease-out; }
+.is-finished .mark-svg .arc { animation: close-ring 0.35s ease-out both; }
+.is-finished .mark-svg .check, .is-finished .mark-svg .cross { animation: draw-mark 0.4s 0.3s ease-out both; }
+
+/* ---------- shared tool ticker ---------- */
+
+.ticker { position: relative; height: 20px; overflow: hidden; font: 12px/20px var(--font-mono); }
+.ticker-line {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.tool-name {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  line-height: 18px;
+}
+.tool-summary { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.tone-muted .tool-name { background: var(--border); color: var(--muted); }
+.tone-done .tool-name { background: var(--info-soft); color: var(--info); }
+.tone-danger .tool-name { background: var(--danger-soft); color: var(--danger); }
+.tone-danger .tool-summary { color: var(--danger); }
+.ticker-line.is-entering { animation: ticker-in 0.32s ease-out both; }
+.ticker-line.is-leaving { animation: ticker-out 0.32s ease-in both; }
+
+/* ---------- Variant A: compact pill ---------- */
+
+.pill { position: relative; display: grid; outline: none; }
+.pill:hover, .pill:focus-visible, .pill.is-open { z-index: 6; }
+.pill-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font: 12.5px var(--font-mono);
+  transition: border-color 0.25s, background 0.25s;
+}
+.pill-row .glyph { width: 16px; height: 16px; }
+.pill-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill-tokens { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.pill.state-pending .pill-row { border-style: dashed; background: var(--surface-raised); color: var(--muted); }
+.pill.state-running .pill-row { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.pill.state-done .pill-label { color: var(--muted); }
+.pill.state-failed .pill-row { border-color: var(--danger); background: var(--danger-soft); }
+.pill.state-failed .pill-label { color: var(--danger); }
+.pill.is-updated .pill-row { animation: pill-flash 0.9s ease-out; }
+.pill.is-started .pill-row { animation: node-enter 0.4s ease-out; }
+.pill.is-finished.state-failed .pill-row { animation: nudge 0.4s ease-out; }
+
+.pill-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  display: grid;
+  gap: 9px;
+  width: 260px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  transform-origin: top left;
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.15s;
+}
+.pill:hover .pill-pop, .pill:focus-visible .pill-pop, .pill.is-open .pill-pop { opacity: 1; transform: none; pointer-events: auto; }
+.pop-title { font: 600 12.5px var(--font-mono); }
+.pop-stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; }
+.pop-stats dt { color: var(--muted); }
+.pop-stats dd { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- Variant B: ring card ---------- */
+
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: border-color 0.3s, background 0.3s;
+}
+.card.state-pending { border-style: dashed; background: var(--surface-raised); box-shadow: none; }
+.card.state-failed { border-color: var(--danger); }
+.card-head { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; }
+.card-head .ring { width: 44px; height: 44px; }
+.card-title { display: grid; gap: 3px; min-width: 0; }
+.card-label { overflow: hidden; font: 600 13.5px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.card-meta { display: grid; grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.state-word { font-weight: 600; }
+.card.state-running .state-word { color: var(--accent); }
+.card.state-done .state-word { color: var(--info); }
+.card.state-failed .state-word { color: var(--danger); }
+.card-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.card-stats dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.card-stats dd { font: 14px var(--font-mono); font-variant-numeric: tabular-nums; }
+.card.state-pending .card-stats dd { color: var(--muted); }
+.card.is-updated { animation: card-flash 1s ease-out; }
+.card.is-started { animation: node-enter 0.4s ease-out; }
+.card.is-finished.state-done { animation: card-done 1.2s ease-out; }
+.card.is-finished.state-failed { animation: card-failed 1.2s ease-out, nudge 0.4s ease-out; }
+
+/* ---------- Variant C: terminal card ---------- */
+
+.term {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  font: 12px/1.6 var(--font-mono);
+  transition: border-color 0.3s;
+}
+.term.state-failed { border-color: var(--danger); }
+.term-head {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.term-head .glyph { width: 14px; height: 14px; }
+.term-label { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.term-model, .term-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.term-body { height: calc(3 * 1.6em + 12px); padding: 6px 10px; overflow: hidden; display: grid; align-content: end; }
+.term-lines { display: grid; }
+.term-line {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 7px;
+  white-space: nowrap;
+  opacity: 0.62;
+  transition: opacity 0.4s;
+}
+.term-line:last-child { opacity: 1; }
+.term-line .prompt { color: var(--muted); }
+.term-line .term-tool { color: var(--accent); font-weight: 600; }
+.term-line .term-summary { overflow: hidden; text-overflow: ellipsis; }
+.term-line.is-placeholder { grid-template-columns: auto minmax(0, 1fr); opacity: 1; color: var(--muted); }
+.term-line.is-new { animation: line-in 0.5s ease-out; }
+.term-lines.is-scrolling { animation: term-scroll 0.3s ease-out; }
+.term-foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 6px 10px;
+  border-top: 1px dashed var(--border);
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.term-status { overflow: hidden; font-weight: 600; text-align: right; text-overflow: ellipsis; }
+.term.state-running .term-status { color: var(--accent); }
+.term.state-done .term-status { color: var(--info); }
+.term.state-failed .term-status { color: var(--danger); }
+.caret {
+  display: inline-block;
+  width: 0.55em;
+  height: 1.05em;
+  margin-left: 4px;
+  background: var(--accent);
+  vertical-align: text-bottom;
+  animation: blink 1s steps(1) infinite;
+}
+.term.is-updated .term-head { animation: head-flash 0.8s ease-out; }
+.term.is-started { animation: node-enter 0.4s ease-out; }
+.term.is-finished.state-done .term-foot { animation: foot-done 1.2s ease-out; }
+.term.is-finished.state-failed { animation: nudge 0.4s ease-out; }
+.term.is-finished.state-failed .term-foot { animation: foot-failed 1.2s ease-out; }
+
+/* ---------- keyframes ---------- */
+
+@keyframes spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@keyframes close-ring { from { stroke-dashoffset: calc(var(--ring-length) * 0.6); } to { stroke-dashoffset: 0; } }
+@keyframes draw-mark { from { stroke-dashoffset: var(--mark-length); } to { stroke-dashoffset: 0; } }
+@keyframes mark-pop { 0% { transform: scale(1); } 45% { transform: scale(1.14); } 100% { transform: scale(1); } }
+@keyframes ticker-in { from { transform: translateY(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ticker-out { from { transform: none; opacity: 1; } to { transform: translateY(-100%); opacity: 0; } }
+@keyframes node-enter { from { opacity: 0.35; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-2px); } 60% { transform: translateX(2px); } }
+@keyframes pill-flash { from { background: var(--accent-soft); border-color: var(--accent); } }
+@keyframes card-flash { from { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); } }
+@keyframes card-done { from { border-color: var(--info); box-shadow: 0 0 0 3px var(--info-soft), var(--shadow); } }
+@keyframes card-failed { from { box-shadow: 0 0 0 3px var(--danger-soft), var(--shadow); } }
+@keyframes head-flash { from { background: var(--accent-soft); } }
+@keyframes foot-done { from { background: var(--info-soft); } }
+@keyframes foot-failed { from { background: var(--danger-soft); } }
+@keyframes line-in { from { opacity: 0; background: var(--accent-soft); } to { opacity: 1; } }
+@keyframes term-scroll { from { transform: translateY(1.6em); } to { transform: none; } }
+@keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<header class="gallery-head">
+  <div>
+    <h1>Part 3: Agent node</h1>
+    <p>One agent inside a workflow run: its state, its live numbers, and how it reacts when something changes.</p>
+  </div>
+  <button id="theme-button" type="button" class="ghost">Theme: light</button>
+</header>
+
+<main class="gallery">
+
+  <section class="variant variant-a" data-variant="a">
+    <div class="variant-intro">
+      <h2>Variant A: Compact pill</h2>
+      <p>One line per agent for dense graphs. Hover or focus a pill to see model, numbers and the last tool.</p>
+    </div>
+    <div class="block">
+      <div class="block-head">
+        <h3>States</h3>
+        <span></span>
+        <button type="button" class="small-button replay-button">Replay animations</button>
+      </div>
+      <div class="stage"><div class="demo-grid" id="demo-a"></div></div>
+    </div>
+    <div class="block">
+      <div class="block-head">
+        <h3>Live</h3>
+        <span class="live-summary"></span>
+      </div>
+      <div class="stage"><div class="live-grid" id="live-a"></div></div>
+    </div>
+  </section>
+
+  <section class="variant variant-b" data-variant="b">
+    <div class="variant-intro">
+      <h2>Variant B: Ring card</h2>
+      <p>Medium card with a progress ring around the tool count, three numbers, and a tool ticker that slides in on each call.</p>
+    </div>
+    <div class="block">
+      <div class="block-head">
+        <h3>States</h3>
+        <span></span>
+        <button type="button" class="small-button replay-button">Replay animations</button>
+      </div>
+      <div class="stage"><div class="demo-grid" id="demo-b"></div></div>
+    </div>
+    <div class="block">
+      <div class="block-head">
+        <h3>Live</h3>
+        <span class="live-summary"></span>
+      </div>
+      <div class="stage"><div class="live-grid" id="live-b"></div></div>
+    </div>
+  </section>
+
+  <section class="variant variant-c" data-variant="c">
+    <div class="variant-intro">
+      <h2>Variant C: Terminal card</h2>
+      <p>Monospace mini terminal that scrolls the last 3 tool calls and ends with an exit line.</p>
+    </div>
+    <div class="block">
+      <div class="block-head">
+        <h3>States</h3>
+        <span></span>
+        <button type="button" class="small-button replay-button">Replay animations</button>
+      </div>
+      <div class="stage"><div class="demo-grid" id="demo-c"></div></div>
+    </div>
+    <div class="block">
+      <div class="block-head">
+        <h3>Live</h3>
+        <span class="live-summary"></span>
+      </div>
+      <div class="stage"><div class="live-grid" id="live-c"></div></div>
+    </div>
+  </section>
+
+</main>
+
+<script src="sample-data.js"></script>
+<script>
+const LIVE_RUN_ID = "wf_a1";
+const TICK_MS = 700;
+const RESET_DELAY_MS = 3500;
+const COUNTER_MS = 600;
+const DEMO_STEP_MS = 2600;
+const HISTORY_SIZE = 3;
+const GLYPH_RING_LENGTH = 56.55;
+const CARD_RING_LENGTH = 113.1;
+const VARIANT_KEYS = ["a", "b", "c"];
+const TRANSITION_CLASSES = ["is-updated", "is-started", "is-finished"];
+
+const GLYPH_MARKUP =
+  '<svg class="mark-svg glyph" viewBox="0 0 24 24" style="--ring-length: 56.55" aria-hidden="true">' +
+  '<circle class="track" cx="12" cy="12" r="9" stroke-width="2"/>' +
+  '<circle class="arc" cx="12" cy="12" r="9" stroke-width="2.5"/>' +
+  '<path class="check" d="M8 12.3 L10.8 15 L16 9.3" stroke-width="2.4" style="--mark-length: 12"/>' +
+  '<path class="cross" d="M9.2 9.2 L14.8 14.8 M14.8 9.2 L9.2 14.8" stroke-width="2.4" style="--mark-length: 16"/>' +
+  "</svg>";
+
+const RING_MARKUP =
+  '<svg class="mark-svg ring" viewBox="0 0 44 44" style="--ring-length: 113.1" aria-hidden="true">' +
+  '<circle class="track" cx="22" cy="22" r="18" stroke-width="3"/>' +
+  '<circle class="arc" cx="22" cy="22" r="18" stroke-width="3"/>' +
+  '<text class="count" x="22" y="22" text-anchor="middle" dominant-baseline="central">0</text>' +
+  '<path class="check" d="M15 22.5 L19.8 27 L29 17.5" stroke-width="3" style="--mark-length: 21"/>' +
+  '<path class="cross" d="M17 17 L27 27 M27 17 L17 27" stroke-width="3" style="--mark-length: 29"/>' +
+  "</svg>";
+
+const DEMO_CELLS = {
+  a: [["pending", "Pending"], ["running", "Running"], ["done", "Done"], ["failed", "Failed"], ["updated", "Just updated (loops)"], ["open", "Hover view"]],
+  b: [["pending", "Pending"], ["running", "Running"], ["done", "Done"], ["failed", "Failed"], ["updated", "Just updated (loops)"]],
+  c: [["pending", "Pending"], ["running", "Running"], ["done", "Done"], ["failed", "Failed"], ["updated", "Just updated (loops)"]],
+};
+
+const RENDERERS = {
+  a: { create: createPillNode, update: updatePillNode },
+  b: { create: createCardNode, update: updateCardNode },
+  c: { create: createTerminalNode, update: updateTerminalNode },
+};
+
+const toolHistory = new Map();
+const counterStates = new Map();
+const pendingResets = new Set();
+const demoAgents = {};
+const demoNodes = { a: new Map(), b: new Map(), c: new Map() };
+const liveNodes = { a: new Map(), b: new Map(), c: new Map() };
+let counterFrameRequested = false;
+
+/* ---------- theme ---------- */
+
+function readThemeFromUrl() {
+  const theme = new URLSearchParams(window.location.search).get("theme");
+  return theme === "dark" ? "dark" : "light";
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  document.getElementById("theme-button").textContent = "Theme: " + theme;
+}
+
+function toggleTheme() {
+  const current = document.documentElement.dataset.theme;
+  applyTheme(current === "dark" ? "light" : "dark");
+}
+
+/* ---------- formatting ---------- */
+
+function shortModel(model) {
+  const match = /claude-([a-z]+)-(\d+)-(\d+)/.exec(model || "");
+  return match ? match[1] + " " + match[2] + "." + match[3] : model;
+}
+
+function formatTokens(value) {
+  if (value < 1000) { return String(value); }
+  if (value < 100000) { return (value / 1000).toFixed(1) + "k"; }
+  return Math.round(value / 1000) + "k";
+}
+
+function formatElapsed(milliseconds) {
+  const seconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(seconds / 60);
+  return minutes + "m " + String(seconds % 60).padStart(2, "0") + "s";
+}
+
+function formatClock(milliseconds) {
+  const seconds = Math.floor(milliseconds / 1000);
+  return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+function stateWord(state) {
+  const words = { pending: "Waiting", running: "Running", done: "Done", failed: "Failed" };
+  return words[state];
+}
+
+function pendingText(agent) {
+  if (agent.phaseIndex > 1 && agent.dependsOn.length) {
+    return "waits for " + agent.dependsOn[0];
+  }
+  return "waits for a free slot";
+}
+
+/* ---------- DOM helpers ---------- */
+
+function createElement(tagName, className, text) {
+  const element = document.createElement(tagName);
+  if (className) { element.className = className; }
+  if (text !== undefined) { element.textContent = text; }
+  return element;
+}
+
+function createFromMarkup(markup) {
+  const holder = document.createElement("span");
+  holder.innerHTML = markup;
+  return holder.firstChild;
+}
+
+function removeElement(element) {
+  element.remove();
+}
+
+function restartAnimationClass(element, className) {
+  for (const transitionClass of TRANSITION_CLASSES) { element.classList.remove(transitionClass); }
+  void element.offsetWidth;
+  element.classList.add(className);
+}
+
+function setStateClass(node, state) {
+  node.classList.remove("state-pending", "state-running", "state-done", "state-failed");
+  node.classList.add("state-" + state);
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/* ---------- counting numbers ---------- */
+
+function writeCounter(element, value) {
+  element.dataset.value = String(value);
+  element.textContent = formatTokens(value);
+}
+
+function setCounterTarget(element, value) {
+  const current = Number(element.dataset.value || 0);
+  const running = counterStates.get(element);
+  if (running && running.to === value) { return; }
+  if (value <= current || prefersReducedMotion()) {
+    counterStates.delete(element);
+    writeCounter(element, value);
+    return;
+  }
+  counterStates.set(element, { from: current, to: value, start: performance.now() });
+  requestCounterFrame();
+}
+
+function requestCounterFrame() {
+  if (counterFrameRequested) { return; }
+  counterFrameRequested = true;
+  requestAnimationFrame(stepCounters);
+}
+
+function easeOut(progress) {
+  return 1 - Math.pow(1 - progress, 3);
+}
+
+function stepCounters() {
+  const time = performance.now();
+  counterFrameRequested = false;
+  for (const [element, counter] of counterStates) {
+    const progress = Math.min(1, Math.max(0, (time - counter.start) / COUNTER_MS));
+    writeCounter(element, Math.round(counter.from + (counter.to - counter.from) * easeOut(progress)));
+    if (progress >= 1) { counterStates.delete(element); }
+  }
+  if (counterStates.size) { requestCounterFrame(); }
+}
+
+/* ---------- tool history and ticker ---------- */
+
+function agentKey(agent) {
+  return agent.key || LIVE_RUN_ID + ":" + agent.index;
+}
+
+function recordTool(agent) {
+  const key = agentKey(agent);
+  const history = toolHistory.get(key) || [];
+  history.push({ name: agent.lastToolName, summary: agent.lastToolSummary });
+  toolHistory.set(key, history.slice(-HISTORY_SIZE));
+}
+
+function historyFor(agent) {
+  return toolHistory.get(agentKey(agent)) || [];
+}
+
+function tickerContent(agent) {
+  if (agent.state === "pending") { return { name: "Queued", summary: pendingText(agent), tone: "muted" }; }
+  if (agent.state === "failed") { return { name: "Error", summary: agent.resultPreview || "agent failed", tone: "danger" }; }
+  if (agent.state === "done") { return { name: "Result", summary: "findings returned", tone: "done" }; }
+  if (!agent.toolCalls) { return { name: "Start", summary: "reading the prompt", tone: "muted" }; }
+  return { name: agent.lastToolName, summary: agent.lastToolSummary, tone: "tool" };
+}
+
+function createTickerLine(content) {
+  const line = createElement("div", "ticker-line tone-" + content.tone);
+  const summary = createElement("span", "tool-summary", content.summary);
+  summary.title = content.summary;
+  line.append(createElement("span", "tool-name", content.name), summary);
+  return line;
+}
+
+function updateTicker(ticker, agent) {
+  const content = tickerContent(agent);
+  const key = [content.name, content.summary, content.tone, agent.toolCalls].join("|");
+  if (ticker.dataset.key === key) { return; }
+  const animate = ticker.childElementCount > 0;
+  ticker.dataset.key = key;
+  const line = createTickerLine(content);
+  for (const oldLine of Array.from(ticker.children)) {
+    if (!animate) { removeElement(oldLine); continue; }
+    oldLine.classList.add("is-leaving");
+    setTimeout(removeElement, 340, oldLine);
+  }
+  if (animate) { line.classList.add("is-entering"); }
+  ticker.append(line);
+}
+
+/* ---------- Variant A: compact pill ---------- */
+
+function createPillNode() {
+  const node = createElement("div", "pill");
+  node.tabIndex = 0;
+  const row = createElement("div", "pill-row");
+  row.append(createFromMarkup(GLYPH_MARKUP), createElement("span", "pill-label"), createElement("span", "pill-tokens", "0"));
+  const pop = createElement("div", "pill-pop");
+  const stats = createElement("dl", "pop-stats");
+  stats.append(
+    createElement("dt", "", "Model"), createElement("dd", "pop-model"),
+    createElement("dt", "", "Tokens"), createElement("dd", "pop-tokens", "0"),
+    createElement("dt", "", "Tool calls"), createElement("dd", "pop-tools"),
+    createElement("dt", "", "Elapsed"), createElement("dd", "pop-elapsed"),
+  );
+  pop.append(createElement("div", "pop-title"), stats, createElement("div", "ticker"));
+  node.append(row, pop);
+  return node;
+}
+
+function updatePillNode(node, agent) {
+  node.querySelector(".pill-label").textContent = agent.label;
+  node.querySelector(".pop-title").textContent = agent.label + "  /  " + stateWord(agent.state);
+  node.querySelector(".pop-model").textContent = shortModel(agent.model);
+  node.querySelector(".pop-tools").textContent = String(agent.toolCalls);
+  node.querySelector(".pop-elapsed").textContent = formatElapsed(agent.durationMs);
+  setCounterTarget(node.querySelector(".pill-tokens"), agent.tokens);
+  setCounterTarget(node.querySelector(".pop-tokens"), agent.tokens);
+  updateTicker(node.querySelector(".ticker"), agent);
+  node.setAttribute("aria-label", agent.label + ", " + stateWord(agent.state));
+}
+
+/* ---------- Variant B: ring card ---------- */
+
+function createStat(label, valueClass) {
+  const wrapper = createElement("div");
+  wrapper.append(createElement("dt", "", label), createElement("dd", valueClass, "0"));
+  return wrapper;
+}
+
+function createCardNode() {
+  const node = createElement("article", "card");
+  const head = createElement("div", "card-head");
+  const title = createElement("div", "card-title");
+  const meta = createElement("div", "card-meta");
+  meta.append(createElement("span", "chip model"), createElement("span", "state-word"));
+  title.append(createElement("div", "card-label"), meta);
+  head.append(createFromMarkup(RING_MARKUP), title);
+  const stats = createElement("dl", "card-stats");
+  stats.append(createStat("Tokens", "card-tokens"), createStat("Tools", "card-tools"), createStat("Time", "card-time"));
+  node.append(head, stats, createElement("div", "ticker"));
+  return node;
+}
+
+function ringProgress(agent) {
+  const expectedCalls = 9 + (agent.index % 5);
+  return Math.max(0.04, Math.min(0.94, agent.toolCalls / expectedCalls));
+}
+
+function updateCardNode(node, agent) {
+  node.querySelector(".card-label").textContent = agent.label;
+  node.querySelector(".chip.model").textContent = shortModel(agent.model);
+  node.querySelector(".state-word").textContent = stateWord(agent.state);
+  node.querySelector(".ring .count").textContent = String(agent.toolCalls);
+  const arc = node.querySelector(".ring .arc");
+  arc.style.strokeDashoffset = agent.state === "running" ? String(CARD_RING_LENGTH * (1 - ringProgress(agent))) : "";
+  setCounterTarget(node.querySelector(".card-tokens"), agent.tokens);
+  node.querySelector(".card-tools").textContent = String(agent.toolCalls);
+  node.querySelector(".card-time").textContent = formatElapsed(agent.durationMs);
+  updateTicker(node.querySelector(".ticker"), agent);
+}
+
+/* ---------- Variant C: terminal card ---------- */
+
+function createTerminalNode() {
+  const node = createElement("article", "term");
+  const head = createElement("header", "term-head");
+  head.append(createFromMarkup(GLYPH_MARKUP), createElement("span", "term-label"), createElement("span", "term-model"), createElement("span", "term-time"));
+  const body = createElement("div", "term-body");
+  body.append(createElement("ol", "term-lines"));
+  const foot = createElement("footer", "term-foot");
+  const numbers = createElement("span", "term-numbers");
+  numbers.append(createElement("span", "term-tokens", "0"), createElement("span", "", " tok   "), createElement("span", "term-calls", "0"), createElement("span", "", " calls"));
+  foot.append(numbers, createElement("span", "term-status"));
+  node.append(head, body, foot);
+  return node;
+}
+
+function createTerminalLine(entry) {
+  const line = createElement("li", "term-line");
+  line.append(createElement("span", "prompt", ">"), createElement("span", "term-tool", entry.name), createElement("span", "term-summary", entry.summary));
+  return line;
+}
+
+function showTerminalPlaceholder(list, text) {
+  if (list.dataset.placeholder === text) { return; }
+  list.dataset.placeholder = text;
+  list.dataset.calls = "0";
+  const line = createElement("li", "term-line is-placeholder");
+  line.append(createElement("span", "prompt", ">"), createElement("span", "term-summary", text));
+  list.replaceChildren(line);
+}
+
+function rebuildTerminalLines(list, history) {
+  list.replaceChildren();
+  for (const entry of history) { list.append(createTerminalLine(entry)); }
+}
+
+function appendTerminalLine(list, entry) {
+  const line = createTerminalLine(entry);
+  line.classList.add("is-new");
+  list.append(line);
+  while (list.children.length > HISTORY_SIZE) { list.firstElementChild.remove(); }
+  list.classList.remove("is-scrolling");
+  void list.offsetWidth;
+  list.classList.add("is-scrolling");
+}
+
+function updateTerminalLines(list, agent) {
+  if (!agent.toolCalls) {
+    showTerminalPlaceholder(list, agent.state === "pending" ? pendingText(agent) : "starting");
+    return;
+  }
+  const shownCalls = Number(list.dataset.calls || 0);
+  if (shownCalls === agent.toolCalls) { return; }
+  const history = historyFor(agent);
+  const isNextCall = shownCalls > 0 && agent.toolCalls === shownCalls + 1 && history.length;
+  list.dataset.placeholder = "";
+  list.dataset.calls = String(agent.toolCalls);
+  if (isNextCall) { appendTerminalLine(list, history[history.length - 1]); } else { rebuildTerminalLines(list, history); }
+}
+
+function updateTerminalStatus(status, agent) {
+  const texts = { pending: "queued", running: "running", done: "exit 0", failed: "exit 1" };
+  if (status.dataset.state === agent.state) { return; }
+  status.dataset.state = agent.state;
+  status.textContent = texts[agent.state];
+  status.title = agent.state === "failed" ? agent.resultPreview || "failed" : texts[agent.state];
+  if (agent.state === "running") { status.append(createElement("span", "caret")); }
+}
+
+function updateTerminalNode(node, agent) {
+  node.querySelector(".term-label").textContent = agent.label;
+  node.querySelector(".term-model").textContent = shortModel(agent.model);
+  node.querySelector(".term-time").textContent = formatClock(agent.durationMs);
+  node.querySelector(".term-calls").textContent = String(agent.toolCalls);
+  setCounterTarget(node.querySelector(".term-tokens"), agent.tokens);
+  updateTerminalLines(node.querySelector(".term-lines"), agent);
+  updateTerminalStatus(node.querySelector(".term-status"), agent);
+}
+
+/* ---------- generic render ---------- */
+
+function renderNode(variantKey, node, agent) {
+  const previousState = node.dataset.state || "";
+  const previousCalls = Number(node.dataset.toolCalls || 0);
+  if (previousState !== agent.state) {
+    for (const transitionClass of TRANSITION_CLASSES) { node.classList.remove(transitionClass); }
+  }
+  setStateClass(node, agent.state);
+  RENDERERS[variantKey].update(node, agent);
+  if (previousState && previousState !== agent.state) { markStateChange(node, agent.state); }
+  if (previousState === agent.state && agent.state === "running" && agent.toolCalls > previousCalls) {
+    restartAnimationClass(node, "is-updated");
+  }
+  node.dataset.state = agent.state;
+  node.dataset.toolCalls = String(agent.toolCalls);
+}
+
+function markStateChange(node, state) {
+  if (state === "running") { restartAnimationClass(node, "is-started"); }
+  if (state === "done" || state === "failed") { restartAnimationClass(node, "is-finished"); }
+}
+
+/* ---------- demo agents ---------- */
+
+function createDemoAgent(key, fields, history) {
+  const agent = Object.assign({
+    key: "demo:" + key, index: 1, label: "audit:routes", phaseIndex: 1, phaseTitle: "Audit", model: "claude-sonnet-5-5",
+    state: "running", tokens: 0, toolCalls: 0, durationMs: 0, lastToolName: "", lastToolSummary: "",
+    resultPreview: "", dependsOn: [],
+  }, fields);
+  toolHistory.set(agent.key, history);
+  return agent;
+}
+
+function buildDemoAgents() {
+  const runningHistory = [{ name: "Read", summary: "app/db.py" }, { name: "Grep", summary: "PRAGMA foreign_keys" }, { name: "Grep", summary: "def open_connection" }];
+  demoAgents.pending = createDemoAgent("pending", { state: "pending", label: "verify:routes", phaseIndex: 2, dependsOn: ["routes"] }, []);
+  demoAgents.running = createDemoAgent("running", { index: 3, label: "audit:persistence", tokens: 18420, toolCalls: 7, durationMs: 72000, lastToolName: "Grep", lastToolSummary: "def open_connection" }, runningHistory);
+  demoAgents.done = createDemoAgent("done", { state: "done", index: 2, tokens: 64210, toolCalls: 12, durationMs: 184000, lastToolName: "StructuredOutput", lastToolSummary: "findings returned", model: "claude-opus-5-5" },
+    [{ name: "Bash", summary: "uv run pytest -q" }, { name: "Read", summary: "frontend/src/main.ts" }, { name: "StructuredOutput", summary: "findings returned" }]);
+  demoAgents.failed = createDemoAgent("failed", { state: "failed", index: 6, label: "audit:frontend-ui", tokens: 22980, toolCalls: 5, durationMs: 48000, lastToolName: "Bash", lastToolSummary: "uv run pytest -q", resultPreview: "API error after 3 retries" },
+    [{ name: "Glob", summary: "**/*_test.py" }, { name: "Read", summary: "app/cache.py" }, { name: "Bash", summary: "uv run pytest -q" }]);
+  demoAgents.updated = createDemoAgent("updated", { index: 4, label: "audit:integrations", tokens: 9100, toolCalls: 3, durationMs: 31000, lastToolName: "Read", lastToolSummary: "app/db.py" },
+    [{ name: "Glob", summary: "**/*_test.py" }, { name: "Grep", summary: "PRAGMA foreign_keys" }, { name: "Read", summary: "app/db.py" }]);
+  demoAgents.open = createDemoAgent("open", { index: 3, label: "audit:persistence", tokens: 18420, toolCalls: 7, durationMs: 72000, lastToolName: "Grep", lastToolSummary: "def open_connection" }, runningHistory.slice());
+}
+
+function buildDemoCells(variantKey) {
+  const grid = document.getElementById("demo-" + variantKey);
+  for (const [stateKey, caption] of DEMO_CELLS[variantKey]) {
+    const cell = createElement("div", "demo-cell" + (stateKey === "open" ? " tall" : ""));
+    const node = RENDERERS[variantKey].create();
+    if (stateKey === "open") { node.classList.add("is-open"); }
+    cell.append(createElement("span", "demo-caption", caption), node);
+    grid.append(cell);
+    demoNodes[variantKey].set(stateKey, node);
+    renderNode(variantKey, node, demoAgents[stateKey]);
+  }
+}
+
+function stepUpdatedDemo() {
+  const agent = demoAgents.updated;
+  const toolIndex = (agent.toolCalls + agent.index) % TOOL_NAMES.length;
+  agent.toolCalls += 1;
+  agent.tokens += 1300 + (agent.toolCalls * 211) % 900;
+  agent.durationMs += DEMO_STEP_MS;
+  agent.lastToolName = TOOL_NAMES[toolIndex];
+  agent.lastToolSummary = TOOL_SUMMARIES[toolIndex];
+  recordTool(agent);
+  if (agent.toolCalls > 40) { resetUpdatedDemo(agent); }
+  for (const variantKey of VARIANT_KEYS) { renderNode(variantKey, demoNodes[variantKey].get("updated"), agent); }
+}
+
+function resetUpdatedDemo(agent) {
+  agent.toolCalls = 4;
+  agent.tokens = 9100;
+  agent.durationMs = 31000;
+}
+
+function replayDemoNode(variantKey, stateKey) {
+  const node = demoNodes[variantKey].get(stateKey);
+  const classes = { running: "is-started", done: "is-finished", failed: "is-finished", updated: "is-updated" };
+  if (classes[stateKey]) { restartAnimationClass(node, classes[stateKey]); }
+}
+
+function replayVariant(variantKey) {
+  for (const [stateKey] of DEMO_CELLS[variantKey]) { replayDemoNode(variantKey, stateKey); }
+}
+
+function replayFromButton(event) {
+  replayVariant(event.currentTarget.closest(".variant").dataset.variant);
+}
+
+/* ---------- live run ---------- */
+
+function liveRun() {
+  return SAMPLE_RUNS[LIVE_RUN_ID];
+}
+
+function buildLiveNodes(variantKey) {
+  const grid = document.getElementById("live-" + variantKey);
+  for (const agent of liveRun().agents) {
+    agent.key = LIVE_RUN_ID + ":" + agent.index;
+    const node = RENDERERS[variantKey].create();
+    grid.append(node);
+    liveNodes[variantKey].set(agent.index, node);
+    renderNode(variantKey, node, agent);
+  }
+}
+
+function renderLiveNodes() {
+  for (const variantKey of VARIANT_KEYS) {
+    for (const agent of liveRun().agents) { renderNode(variantKey, liveNodes[variantKey].get(agent.index), agent); }
+  }
+}
+
+function findLiveAgent(agentIndex) {
+  return liveRun().agents.find(matchesIndex, agentIndex);
+}
+
+function matchesIndex(agent) {
+  return agent.index === Number(this);
+}
+
+function handleEvent(event) {
+  if (event.runId !== LIVE_RUN_ID || event.type !== "tool") { return; }
+  recordTool(findLiveAgent(event.agentIndex));
+}
+
+function scheduleResets() {
+  for (const run of Object.values(SAMPLE_RUNS)) {
+    if (run.status !== "completed" || pendingResets.has(run.runId)) { continue; }
+    pendingResets.add(run.runId);
+    setTimeout(resetLiveRun, RESET_DELAY_MS, run.runId);
+  }
+}
+
+function resetLiveRun(runId) {
+  const run = SAMPLE_RUNS[runId];
+  resetRun(run);
+  pendingResets.delete(runId);
+  for (const agent of run.agents) { toolHistory.delete(agentKey(agent)); }
+}
+
+function countByState(agents, state) {
+  return agents.filter(hasState, state).length;
+}
+
+function hasState(agent) {
+  return agent.state === String(this);
+}
+
+function updateLiveSummaries() {
+  const run = liveRun();
+  const session = SAMPLE_SESSIONS.find(ownsLiveRun);
+  const parts = [];
+  for (const state of ["running", "done", "failed", "pending"]) {
+    const count = countByState(run.agents, state);
+    if (count) { parts.push(count + " " + state); }
+  }
+  const status = run.status === "completed" ? "finished, restarts soon" : parts.join(", ");
+  for (const summary of document.querySelectorAll(".live-summary")) {
+    summary.replaceChildren(createElement("span", "chip " + session.account, session.account), session.project + " / " + run.workflowName + ": " + status);
+  }
+}
+
+function ownsLiveRun(session) {
+  return session.runIds.includes(LIVE_RUN_ID);
+}
+
+function tickLive() {
+  const events = simulateTick(SAMPLE_RUNS);
+  events.forEach(handleEvent);
+  scheduleResets();
+  renderLiveNodes();
+  updateLiveSummaries();
+}
+
+/* ---------- start ---------- */
+
+function init() {
+  applyTheme(readThemeFromUrl());
+  document.getElementById("theme-button").addEventListener("click", toggleTheme);
+  for (const button of document.querySelectorAll(".replay-button")) { button.addEventListener("click", replayFromButton); }
+  buildDemoAgents();
+  for (const variantKey of VARIANT_KEYS) {
+    buildDemoCells(variantKey);
+    buildLiveNodes(variantKey);
+    replayVariant(variantKey);
+  }
+  updateLiveSummaries();
+  setInterval(tickLive, TICK_MS);
+  setInterval(stepUpdatedDemo, DEMO_STEP_MS);
+}
+
+init();
+</script>
+</body>
+</html>

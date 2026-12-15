@@ -1,0 +1,2431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Workflows mockup - Combined page</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* One "done" color for bars, dots and arcs. It is muted, so it never looks like "running" (accent). */
+:root { --state-done: color-mix(in srgb, var(--info) 72%, var(--surface)); }
+:root[data-theme="dark"] { --state-done: color-mix(in srgb, var(--info) 48%, var(--surface)); }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { overflow-x: hidden; }
+body { font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, h5, p, ol, ul, dl, dd { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--font-mono); }
+.small { font-size: 12.5px; }
+
+button { font: inherit; color: inherit; padding: 6px 13px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); cursor: pointer; transition: background 0.12s, border-color 0.12s, color 0.12s; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, [role="button"]:focus-visible, .gantt-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+button.ghost:hover { background: var(--accent-soft); color: var(--accent); }
+button.ghost[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+
+.chip { display: inline-block; padding: 1px 9px; border-radius: 999px; background: var(--border); color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.chip.work { background: var(--work-soft); color: var(--work); }
+.chip.personal { background: var(--personal-soft); color: var(--personal); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.dot.work { background: var(--work); }
+.dot.personal { background: var(--personal); }
+
+/* ---------- hub top bar (from static/style.css) ---------- */
+
+.topbar { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 16px; height: 56px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.brand { display: grid; grid-auto-flow: column; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.brand-name { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; white-space: nowrap; }
+.version-label { font-size: 12px; color: var(--muted); }
+.topbar-actions { display: grid; grid-auto-flow: column; align-items: center; gap: 4px; }
+.topbar-actions button { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+
+.view-switch { display: grid; grid-auto-flow: column; gap: 2px; padding: 3px; border-radius: 10px; background: var(--border); }
+.view-switch button { border: 0; border-radius: 8px; padding: 4px 12px; background: transparent; color: var(--muted); font-weight: 600; }
+.view-switch button:hover { color: var(--text); }
+.view-switch button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.view-switch.small button { padding: 2px 10px; font-size: 12.5px; }
+
+/* ---------- page frame ---------- */
+
+.page { display: grid; gap: 18px; padding: 18px 24px 60px; transition: padding-right 0.28s ease; }
+body.drawer-open .page { padding-right: 424px; }
+.panel { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+.block { display: grid; gap: 10px; min-width: 0; }
+.block-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; }
+.block-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- state colors ---------- */
+
+[data-state] { --state-color: var(--border-strong); }
+[data-state="queued"] { --state-color: var(--warning); }
+[data-state="running"] { --state-color: var(--accent); }
+[data-state="done"] { --state-color: var(--state-done); }
+[data-state="failed"] { --state-color: var(--danger); }
+.state-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--state-color, var(--border-strong)); transition: background 0.3s; }
+[data-state="running"] > .state-dot { animation: dot-pulse 1.6s ease-out infinite; }
+.legend { display: grid; grid-auto-flow: column; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-grid; grid-template-columns: auto auto; gap: 6px; align-items: center; }
+.legend i { width: 18px; height: 8px; border-radius: 3px; background: var(--state-color); }
+.legend i[data-state="pending"] { background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.legend i[data-state="queued"], .seg-queued, .timebar-queued {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warning) 38%, transparent) 0 3px, transparent 3px 6px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 45%, transparent);
+}
+
+/* ---------- 1C: session cards ---------- */
+
+.c-toolbar { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.c-toolbar .block-title { padding-right: 6px; }
+.c-toolbar .view-switch button { padding: 3px 10px; font-size: 13px; }
+.c-selected-count { font-size: 13px; color: var(--muted); }
+.c-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 12px; padding: 14px; border-radius: 0 0 14px 14px; background: var(--background); }
+.c-card { position: relative; display: grid; gap: 8px; padding: 12px 12px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-align: left; transition: border-color 0.15s, box-shadow 0.15s, background 0.15s; }
+.c-card:hover { box-shadow: var(--shadow); }
+.c-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.c-card.finish { animation: finish-ring 0.9s ease-out; }
+.c-top { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.c-status { display: grid; grid-auto-flow: column; align-items: center; gap: 6px; justify-self: end; font-size: 12px; color: var(--muted); }
+.c-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-project { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -6px; }
+.c-spark-wrap { display: grid; }
+.c-spark { display: block; width: 100%; height: 44px; border-radius: 6px; background: var(--background); overflow: hidden; }
+.c-spark .area { stroke: none; opacity: 0.16; }
+.c-spark .line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.c-spark.work .area { fill: var(--work); }
+.c-spark.work .line { stroke: var(--work); }
+.c-spark.personal .area { fill: var(--personal); }
+.c-spark.personal .line { stroke: var(--personal); }
+.c-spark .spark-track.slide { animation: spark-slide var(--tick) linear forwards; }
+.c-spark-end { position: relative; height: 0; }
+.c-end-dot { position: absolute; right: 2px; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); transition: top 0.6s ease-out; }
+.c-end-dot.work { border-color: var(--work); }
+.c-end-dot.personal { border-color: var(--personal); }
+.c-end-dot.blip { animation: blip 0.45s ease-out; }
+.c-phase { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 18px; }
+.c-phase b { color: var(--text); font-weight: 600; }
+.c-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(max-content, 1.2fr); gap: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
+.c-stats-item { display: grid; }
+.c-stats-term { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.c-stats-value { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+.pulse { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); transition: background 0.3s; }
+.pulse.live { background: var(--accent); }
+.pulse.live::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: pulse-ring 1.8s ease-out infinite; }
+.number { display: inline-block; font-variant-numeric: tabular-nums; }
+.number.bump { animation: bump 0.6s ease-out; }
+.check { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--surface); transition: background 0.15s, border-color 0.15s; }
+.check svg { width: 10px; height: 10px; stroke: var(--accent-text); stroke-width: 2.4; fill: none; opacity: 0; transform: scale(0.6); transition: opacity 0.15s, transform 0.15s; }
+[aria-pressed="true"] .check { background: var(--accent); border-color: var(--accent); }
+[aria-pressed="true"] .check svg { opacity: 1; transform: scale(1); }
+
+/* ---------- run panel, run switcher and run header (4A) ---------- */
+
+.run-panel { display: grid; gap: 18px; padding: 14px 18px 20px; scroll-margin-top: 70px; }
+.run-body { display: grid; gap: 18px; min-width: 0; }
+.run-empty { padding: 36px 12px; text-align: center; color: var(--muted); border: 1px dashed var(--border-strong); border-radius: var(--radius); }
+
+.run-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px; padding: 4px; border-radius: 12px; background: var(--border); }
+.run-pick { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 6px 10px 8px; border: 0; border-radius: 9px; background: transparent; text-align: left; overflow: hidden; }
+.run-pick:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.run-pick[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); }
+.run-pick-text { display: grid; min-width: 0; }
+.run-pick-text strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-pick-text span { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-pick-status { font: 600 11.5px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.run-pick-status[data-live="true"] { color: var(--accent); }
+.run-pick-bar { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--border-strong) 60%, transparent); overflow: hidden; }
+.run-pick-fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.6s ease-out; }
+.run-pick-bar[data-live="false"] .run-pick-fill { background: var(--state-done); }
+
+.run-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; align-items: center; }
+.run-title { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.run-title h3 { font-size: 16px; }
+.run-sub { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-status { justify-self: start; display: inline-grid; grid-template-columns: auto auto; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.run-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--state-done); }
+.run-status[data-live="true"] { color: var(--accent); }
+.run-status[data-live="true"]::before { background: var(--accent); animation: dot-pulse 1.6s ease-out infinite; }
+.run-stats { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: repeat(4, auto); gap: 24px; }
+.run-stats dt { font-size: 11px; color: var(--muted); }
+.run-stats dd { font: 600 14px var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.graph-box { min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
+
+/* ---------- 2A: phase columns with edges ---------- */
+
+.dag-scroll { overflow-x: auto; padding-bottom: 2px; }
+.dag-canvas { position: relative; }
+.dag-grid { position: relative; z-index: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(190px, 1fr); column-gap: 40px; }
+.dag-column { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; }
+.dag-stack { display: grid; align-content: center; gap: 7px; min-width: 0; }
+.phase-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 0 2px; }
+.phase-title { font-size: 13px; font-weight: 700; }
+.phase-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.phase-detail { grid-column: 1 / -1; font-size: 12px; color: var(--muted); min-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phase-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.phase-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.5s ease; }
+.phase-bar.complete span { background: var(--state-done); }
+
+.edge-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
+.edge { fill: none; stroke: var(--border-strong); stroke-width: 1.5; transition: stroke 0.4s, opacity 0.4s; }
+.edge.pending { stroke: var(--muted); stroke-dasharray: 2 5; opacity: 0.45; }
+.edge.active { stroke: var(--accent); stroke-dasharray: 6 6; animation: edge-flow 0.9s linear infinite; }
+.edge.done { stroke: var(--border-strong); }
+.edge.failed { stroke: var(--danger); stroke-dasharray: 4 4; }
+.flow-dot { position: absolute; left: 0; top: 0; z-index: 3; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); pointer-events: none; offset-rotate: 0deg; animation: travel 0.95s ease-in-out forwards; }
+
+/* ---------- 3C: terminal card, compact ---------- */
+
+.term { position: relative; display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); font: 11.5px/1.5 var(--font-mono); cursor: pointer; transition: border-color 0.3s, box-shadow 0.3s, opacity 0.3s; }
+.term:hover { border-color: var(--border-strong); }
+.term.state-pending { opacity: 0.78; border-style: dashed; }
+.term.state-running { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.term.state-failed { border-color: var(--danger); }
+.term.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); opacity: 1; }
+.term-head { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 3px 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.term-head .glyph { width: 12px; height: 12px; }
+.term-label { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.term-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.term-body { height: calc(3 * 1.5em + 8px); padding: 4px 8px; overflow: hidden; display: grid; align-content: end; }
+.term-lines { display: grid; }
+.term-line { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 7px; white-space: nowrap; opacity: 0.62; transition: opacity 0.4s; }
+.term-line:last-child { opacity: 1; }
+.term-line .prompt { color: var(--muted); }
+.term-line .term-tool { color: var(--accent); font-weight: 600; }
+.term-line .term-summary { overflow: hidden; text-overflow: ellipsis; }
+.term-line.is-placeholder { grid-template-columns: auto minmax(0, 1fr); opacity: 1; color: var(--muted); }
+.term-line.is-new { animation: line-in 0.5s ease-out; }
+.term-lines.is-scrolling { animation: term-scroll 0.3s ease-out; }
+.term-foot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 2px 8px 3px; border-top: 1px dashed var(--border); white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.term-status { overflow: hidden; font-weight: 600; text-align: right; text-overflow: ellipsis; }
+.term-status[data-state="queued"] { color: var(--warning); }
+.term.state-running .term-status { color: var(--accent); }
+.term.state-done .term-status { color: var(--info); }
+.term.state-failed .term-status { color: var(--danger); }
+.caret { display: inline-block; width: 0.55em; height: 1.05em; margin-left: 4px; background: var(--accent); vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+.term.is-updated .term-head { animation: head-flash 0.8s ease-out; }
+.term.is-started { animation: node-enter 0.4s ease-out; }
+.term.is-finished.state-done .term-foot { animation: foot-done 1.2s ease-out; }
+.term.is-finished.state-failed { animation: nudge 0.4s ease-out; }
+.term.is-finished.state-failed .term-foot { animation: foot-failed 1.2s ease-out; }
+
+.mark-svg { display: block; overflow: visible; }
+.mark-svg .mark-track { fill: transparent; stroke: var(--border-strong); transition: fill 0.3s, stroke 0.3s; }
+.mark-svg .mark-arc { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-dasharray: var(--ring-length); stroke-dashoffset: var(--ring-length); transform: rotate(-90deg); transform-box: fill-box; transform-origin: center; transition: stroke-dashoffset 0.5s ease, stroke 0.3s; }
+.mark-svg .mark-check, .mark-svg .mark-cross { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: var(--mark-length); stroke-dashoffset: var(--mark-length); }
+.state-pending .mark-svg .mark-track { stroke-dasharray: 2 3.2; }
+.state-running .mark-svg .mark-arc { stroke-dashoffset: calc(var(--ring-length) * 0.68); animation: spin 1s linear infinite; }
+.state-done .mark-svg .mark-track { fill: var(--info-soft); stroke: var(--state-done); }
+.state-done .mark-svg .mark-arc { stroke-dashoffset: 0; stroke: var(--state-done); }
+.state-done .mark-svg .mark-check { stroke-dashoffset: 0; stroke: var(--info); }
+.state-failed .mark-svg .mark-track { fill: var(--danger-soft); stroke: var(--danger); }
+.state-failed .mark-svg .mark-arc { stroke-dashoffset: 0; stroke: var(--danger); }
+.state-failed .mark-svg .mark-cross { stroke-dashoffset: 0; stroke: var(--danger); }
+.is-finished .mark-svg { animation: mark-pop 0.5s 0.2s ease-out; }
+.is-finished .mark-svg .mark-arc { animation: close-ring 0.35s ease-out both; }
+.is-finished .mark-svg .mark-check, .is-finished .mark-svg .mark-cross { animation: draw-mark 0.4s 0.3s ease-out both; }
+
+/* ---------- 2C: orbit ---------- */
+
+.orbit { display: grid; grid-template-columns: minmax(0, 640px) minmax(220px, 1fr); gap: 20px; align-items: start; }
+.orbit-scroll { overflow-x: auto; }
+.orbit-canvas { position: relative; width: 640px; height: 460px; }
+.orbit-svg { position: absolute; inset: 0; overflow: visible; }
+.ring { fill: none; stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 1 5; stroke-linecap: round; }
+.ring-label { font: 700 10.5px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; fill: var(--muted); paint-order: stroke; stroke: var(--background); stroke-width: 5px; }
+.item-label { font: 11.5px var(--font-mono); fill: var(--muted); transition: fill 0.4s; }
+.item-label.busy { fill: var(--accent); }
+.hub-track { fill: none; stroke: var(--border); stroke-width: 4; }
+.hub-arc { fill: none; stroke: var(--state-done); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+.hub-text { font: 600 15px var(--font-body); fill: var(--text); }
+.center-label { font: 11.5px var(--font-mono); fill: var(--muted); paint-order: stroke; stroke: var(--background); stroke-width: 4px; }
+.orbit-node { cursor: pointer; outline: none; }
+.orbit-hit { fill: transparent; }
+.orbit-core { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; transition: fill 0.4s, stroke 0.4s; transform-box: fill-box; transform-origin: center; }
+.orbit-halo { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.orbit-ring-select { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+.orbit-node[data-state="pending"] .orbit-core { stroke: var(--muted); stroke-dasharray: 2 3; }
+.orbit-node[data-state="queued"] .orbit-core { stroke: var(--warning); stroke-dasharray: 2 3; }
+.orbit-node[data-state="running"] .orbit-core { fill: var(--accent); stroke: var(--accent); }
+.orbit-node[data-state="running"] .orbit-halo { animation: halo 1.8s ease-out infinite; }
+.orbit-node[data-state="done"] .orbit-core { fill: var(--state-done); stroke: var(--state-done); }
+.orbit-node[data-state="failed"] .orbit-core { fill: var(--danger); stroke: var(--danger); }
+.orbit-node:hover .orbit-core, .orbit-node:focus-visible .orbit-core { stroke: var(--text); stroke-width: 2; }
+.orbit-node.selected .orbit-ring-select { opacity: 1; }
+.orbit-node.appear .orbit-core { animation: orbit-appear 0.5s ease-out; }
+.orbit-node.tick .orbit-core { animation: tick 0.4s ease-out; }
+.orbit-pop { position: absolute; z-index: 5; width: 260px; cursor: default; pointer-events: none; box-shadow: var(--shadow); }
+
+.orbit-side { display: grid; gap: 16px; min-width: 0; }
+.orbit-phases { display: grid; gap: 10px; }
+.orbit-phase { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; font-size: 13px; }
+.orbit-phase .phase-bar { height: 4px; }
+.orbit-percent { margin-bottom: 8px; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.feed { display: grid; gap: 2px; min-height: 240px; align-content: start; }
+.feed li { display: grid; grid-template-columns: 38px 8px minmax(0, 1fr); align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+.feed li.feed-in { animation: feed-in 0.4s ease-out; }
+.feed-time { font: 11px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.feed-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+.feed li.start .feed-dot { background: var(--accent); }
+.feed li.done .feed-dot { background: var(--state-done); }
+.feed li.failed .feed-dot { background: var(--danger); }
+.feed li.failed { background: var(--danger-soft); }
+.feed-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.feed-text b { font: 600 11.5px var(--font-mono); color: var(--text); margin-right: 6px; }
+.feed li.feed-empty { grid-template-columns: 1fr; color: var(--muted); }
+
+/* ---------- 4A: Gantt ---------- */
+
+.gantt { display: grid; grid-template-columns: 236px minmax(0, 1fr); column-gap: 12px; }
+.gantt > * { min-width: 0; }
+.gantt-corner { align-self: end; padding: 0 8px 4px; }
+.axis { position: relative; height: 22px; border-bottom: 1px solid var(--border); }
+.axis span { position: absolute; bottom: 4px; transform: translateX(-50%); font: 11px var(--font-mono); color: var(--muted); white-space: nowrap; }
+.axis span.first { transform: none; }
+.axis span.last { transform: translateX(-100%); }
+.gantt-phase-label { grid-column: 1; display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 7px; align-items: center; padding: 12px 8px 4px; font-size: 12.5px; font-weight: 600; }
+.gantt-phase-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gantt-phase-label .muted { font-weight: 400; }
+.phase-num { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--border); color: var(--muted); font-size: 11px; font-weight: 700; }
+.gantt-phase-track { grid-column: 2; position: relative; padding-top: 12px; }
+.phase-band { position: absolute; top: calc(50% + 4px); height: 4px; border-radius: 2px; background: var(--border-strong); opacity: 0.6; transition: left 0.7s linear, width 0.7s linear; }
+.phase-band.is-hidden { visibility: hidden; }
+.gantt-label { grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: 12.5px var(--font-mono); text-align: left; }
+.gantt-label .node-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gantt-label .node-meta { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.gantt-label[data-state="pending"] .node-label { color: var(--muted); }
+.gantt-track { grid-column: 2; position: relative; z-index: 1; height: 28px; border-radius: 6px; cursor: pointer; }
+.gantt-label:hover, .gantt-track:hover { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.gantt-label.selected, .gantt-track.selected { background: var(--accent-soft); }
+.seg { position: absolute; top: 50%; height: 12px; border-radius: 4px; transform: translateY(-50%); transition: left 0.7s linear, width 0.7s linear, background-color 0.3s; }
+.seg.is-hidden { visibility: hidden; }
+.seg-run { min-width: 3px; background: var(--state-color); }
+.seg-run[data-state="running"]::after { content: ""; position: absolute; top: -3px; right: -3px; bottom: -3px; width: 6px; border-radius: 4px; background: var(--accent); opacity: 0.3; animation: edge-glow 1.4s ease-in-out infinite; }
+.seg.grow-in { animation: grow-in 0.45s ease-out; }
+.seg.seg-settle { animation: seg-settle 0.7s ease-out; }
+.mark { position: absolute; top: 4px; bottom: 4px; z-index: 1; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--surface); opacity: 0.55; transition: left 0.7s linear; }
+.mark.fresh { animation: mark-in 0.4s ease-out; }
+.gantt-grid, .gantt-now { grid-column: 2; position: relative; pointer-events: none; }
+.gantt-grid { z-index: 0; }
+.gantt-now { z-index: 2; }
+.gridline { position: absolute; top: 22px; bottom: 0; width: 1px; background: var(--border); }
+.now-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); transition: left 0.7s linear; }
+.now-line.ended { background: var(--border-strong); }
+.now-tag { position: absolute; top: 2px; left: 1px; transform: translateX(-50%); padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font: 600 10.5px/16px var(--font-mono); white-space: nowrap; }
+.now-line.ended .now-tag { background: var(--border-strong); color: var(--text); }
+
+/* ---------- 4A: side drawer ---------- */
+
+.drawer { position: fixed; top: 56px; right: 0; bottom: 0; z-index: 20; width: 400px; display: grid; grid-template-rows: auto minmax(0, 1fr); border-left: 1px solid var(--border); background: var(--surface-raised); transform: translateX(100%); visibility: hidden; transition: transform 0.28s ease, box-shadow 0.28s, visibility 0s 0.28s; }
+body.drawer-open .drawer { transform: none; visibility: visible; box-shadow: var(--shadow); transition: transform 0.28s ease, box-shadow 0.28s; }
+.panel-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--border); }
+.panel-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.panel-body { min-height: 0; overflow: auto; padding: 14px 16px 18px; }
+
+.detail { display: grid; gap: 14px; align-content: start; min-width: 0; grid-template-areas: "head" "stats" "time" "prompt" "tools" "result" "logs"; }
+.detail > * { min-width: 0; }
+.detail-head { grid-area: head; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.detail-head .state-dot { width: 11px; height: 11px; }
+.detail-label { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.detail-stats { grid-area: stats; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.detail-stats div { padding: 6px 7px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.detail-stats dt { overflow: hidden; font-size: 11px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.detail-stats dd { font: 600 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.detail-section { display: grid; gap: 6px; align-content: start; }
+.detail-section h5 { display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.detail-pre { margin: 0; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: 12px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
+.detail-pre.is-empty { color: var(--muted); }
+.detail-pre.filled { animation: fade-in 0.5s ease-out; }
+.timebar { grid-area: time; display: grid; gap: 6px; }
+.timebar-track { display: grid; height: 8px; overflow: hidden; border-radius: 4px; background: var(--border); transition: grid-template-columns 0.7s linear; }
+.timebar-run { background: var(--state-color); }
+.timebar-caption { font-size: 12.5px; color: var(--muted); }
+.tool-list, .log-list { display: grid; gap: 1px; max-height: 230px; overflow: auto; align-content: start; }
+.tool-item { display: grid; grid-template-columns: 6px 100px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+.tool-item::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
+.tool-item.current { background: var(--accent-soft); }
+.tool-item.current::before { background: var(--accent); animation: dot-pulse 1.4s ease-out infinite; }
+.tool-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.tool-arg, .tool-time { overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.tool-time { color: var(--muted); font-size: 11px; }
+.log-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 1px 8px; border-radius: 4px; color: var(--muted); font: 11.5px/1.6 var(--font-mono); }
+.log-item span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log-item.own { color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.empty { padding: 4px 8px; color: var(--muted); font-size: 12px; }
+.tool-item.enter, .log-item.enter { animation: enter-down 0.35s ease-out; }
+.area-prompt { grid-area: prompt; }
+.area-tools { grid-area: tools; }
+.area-result { grid-area: result; }
+.area-logs { grid-area: logs; }
+
+/* ---------- keyframes ---------- */
+
+@keyframes pulse-ring { 0% { transform: scale(0.5); opacity: 0.6; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes blip { 0% { transform: scale(1); } 40% { transform: scale(1.7); } 100% { transform: scale(1); } }
+@keyframes bump { 0% { transform: translateY(0); } 30% { transform: translateY(-3px); color: var(--accent); } 100% { transform: translateY(0); } }
+@keyframes finish-ring { 0% { box-shadow: 0 0 0 0 var(--state-done); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes spark-slide { from { transform: translateX(0); } to { transform: translateX(var(--spark-step)); } }
+@keyframes spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@keyframes close-ring { from { stroke-dashoffset: calc(var(--ring-length) * 0.6); } to { stroke-dashoffset: 0; } }
+@keyframes draw-mark { from { stroke-dashoffset: var(--mark-length); } to { stroke-dashoffset: 0; } }
+@keyframes mark-pop { 0% { transform: scale(1); } 45% { transform: scale(1.14); } 100% { transform: scale(1); } }
+@keyframes node-enter { from { opacity: 0.35; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-2px); } 60% { transform: translateX(2px); } }
+@keyframes head-flash { from { background: var(--accent-soft); } }
+@keyframes foot-done { from { background: var(--info-soft); } }
+@keyframes foot-failed { from { background: var(--danger-soft); } }
+@keyframes line-in { from { opacity: 0; background: var(--accent-soft); } to { opacity: 1; } }
+@keyframes term-scroll { from { transform: translateY(1.5em); } to { transform: none; } }
+@keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes edge-flow { to { stroke-dashoffset: -12; } }
+@keyframes travel { 0% { offset-distance: 0%; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+@keyframes orbit-appear { from { opacity: 0.2; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes tick { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes halo { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+@keyframes feed-in { from { opacity: 0; transform: translateY(-6px); background: var(--accent-soft); } }
+@keyframes dot-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 6px transparent; } }
+@keyframes edge-glow { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.45; } }
+@keyframes grow-in { from { transform: translateY(-50%) scaleY(0.2); opacity: 0.2; } to { transform: translateY(-50%) scaleY(1); opacity: 1; } }
+@keyframes seg-settle { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--state-color) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes mark-in { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 0.55; } }
+@keyframes enter-down { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .flow-dot { display: none; }
+}
+
+@media (max-width: 1000px) {
+  body.drawer-open .page { padding-right: 24px; }
+  .drawer { width: min(400px, 100%); }
+  .c-toolbar { grid-template-columns: 1fr 1fr; }
+  .run-head { grid-template-columns: 1fr; }
+  .run-stats { grid-column: 1; grid-row: auto; }
+  .orbit { grid-template-columns: 1fr; }
+  .block-head { grid-template-columns: 1fr; }
+  .legend { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#" aria-label="Hub for Claude home">
+    <span class="brand-name">Hub for Claude</span>
+    <span class="version-label">mockup</span>
+  </a>
+  <nav class="view-switch" role="tablist" aria-label="Views">
+    <button type="button" role="tab" aria-selected="false" tabindex="-1">Notes</button>
+    <button type="button" role="tab" aria-selected="false" tabindex="-1">Projects</button>
+    <button type="button" role="tab" aria-selected="false" tabindex="-1">Tools</button>
+    <button type="button" role="tab" aria-selected="true">Workflows</button>
+  </nav>
+  <span></span>
+  <div class="topbar-actions">
+    <button id="pause-button" type="button" class="ghost" data-action="toggle-pause" aria-pressed="false">Pause</button>
+    <button id="theme-button" type="button" class="ghost" data-action="toggle-theme">Dark</button>
+  </div>
+</header>
+
+<main class="page">
+
+  <section class="panel" aria-labelledby="sessions-title">
+    <div class="c-toolbar">
+      <h2 id="sessions-title" class="block-title">Sessions</h2>
+      <nav id="c-filter" class="view-switch" aria-label="Account">
+        <button type="button" data-account="all" aria-selected="true">All</button>
+        <button type="button" data-account="work" aria-selected="false">Work</button>
+        <button type="button" data-account="personal" aria-selected="false">Personal</button>
+      </nav>
+      <button id="c-hide-idle" type="button" class="ghost" aria-pressed="false">Hide idle</button>
+      <span></span>
+      <span id="c-selected-count" class="c-selected-count"></span>
+      <button id="c-clear" type="button" class="ghost">Clear</button>
+      <button id="c-watch" type="button" class="primary">Watch</button>
+    </div>
+    <div id="c-grid" class="c-grid"></div>
+  </section>
+
+  <section id="run-panel" class="panel run-panel" aria-label="Workflow run">
+    <nav id="run-switcher" class="run-picker" aria-label="Runs" hidden></nav>
+    <p id="run-empty" class="run-empty" hidden></p>
+    <div id="run-body" class="run-body">
+      <div id="run-header-slot"></div>
+      <div class="block">
+        <div class="block-head">
+          <h3 class="block-title">Graph</h3>
+          <div id="graph-legend"></div>
+          <nav id="view-switch" class="view-switch small" aria-label="Graph view">
+            <button type="button" data-action="set-view" data-view="columns" aria-selected="true">Columns</button>
+            <button type="button" data-action="set-view" data-view="orbit" aria-selected="false">Orbit</button>
+          </nav>
+        </div>
+        <div class="graph-box">
+          <div id="dag-wrap" class="dag-scroll"><div id="dag-root" class="dag-canvas"></div></div>
+          <div id="orbit-wrap" class="orbit" hidden>
+            <div class="orbit-scroll"><div id="orbit-root" class="orbit-canvas"></div></div>
+            <aside class="orbit-side">
+              <div>
+                <p class="block-title">Progress</p>
+                <p id="orbit-percent" class="orbit-percent">0%</p>
+                <div id="orbit-phases" class="orbit-phases"></div>
+              </div>
+              <div>
+                <p class="block-title">Live activity</p>
+                <ul id="orbit-feed" class="feed"></ul>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+      <div class="block">
+        <div class="block-head">
+          <h3 class="block-title">Timeline</h3>
+          <div id="gantt-legend"></div>
+          <span></span>
+        </div>
+        <div id="gantt-root"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<aside id="drawer" class="drawer" aria-label="Agent details" aria-hidden="true" inert>
+  <div class="panel-bar">
+    <span class="panel-title">Agent</span>
+    <button type="button" class="ghost" data-action="close-detail">Close</button>
+  </div>
+  <div id="drawer-body" class="panel-body"></div>
+</aside>
+
+<script src="sample-data.js"></script>
+<script>
+"use strict";
+
+const TICK_MS = 700;
+const WARM_UP_TICKS = 16;
+const RESET_DELAY_TICKS = 6;
+const HISTORY_SIZE = 3;
+const COUNTER_MS = 600;
+const FEED_LIMIT = 9;
+const MAX_LOG_LINES = 50;
+const ACTIVITY_LENGTH = 34;
+const ACTIVITY_MAX = 8;
+const SPARK_WIDTH = 120;
+const SPARK_HEIGHT = 40;
+const SPARK_STEP = SPARK_WIDTH / (ACTIVITY_LENGTH - 2);
+const DAG_COLUMN_MIN = 190;
+const DAG_COLUMN_GAP = 40;
+const ORBIT_WIDTH = 640;
+const ORBIT_HEIGHT = 460;
+const ORBIT_OUTER_RADIUS = 175;
+const ORBIT_INNER_RADIUS = 95;
+const HUB_RADIUS = 30;
+const POPOVER_WIDTH = 260;
+const POPOVER_HEIGHT = 118;
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
+const TRANSITION_CLASSES = ["is-updated", "is-started", "is-finished"];
+const CHECK_SVG = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5.2 L4 7.5 L8.5 2.5"/></svg>';
+const GLYPH_MARKUP =
+  '<svg class="mark-svg glyph" viewBox="0 0 24 24" style="--ring-length: 56.55" aria-hidden="true">' +
+  '<circle class="mark-track" cx="12" cy="12" r="9" stroke-width="2"/>' +
+  '<circle class="mark-arc" cx="12" cy="12" r="9" stroke-width="2.5"/>' +
+  '<path class="mark-check" d="M8 12.3 L10.8 15 L16 9.3" stroke-width="2.4" style="--mark-length: 12"/>' +
+  '<path class="mark-cross" d="M9.2 9.2 L14.8 14.8 M14.8 9.2 L9.2 14.8" stroke-width="2.4" style="--mark-length: 16"/>' +
+  "</svg>";
+
+// Extra idle sessions, only in this mockup, to show how the picker scales.
+const EXTRA_IDLE_SESSIONS = [
+  { account: "work", sessionId: "s-work-3", name: "Invoice layout tweaks", project: "billing", cwd: "~/workspace/acme/billing", status: "idle", startedAt: -180 * 60, runIds: [] },
+  { account: "personal", sessionId: "s-pers-3", name: "Klipper macros", project: "printer-config", cwd: "/mnt/data/personal/printer-config", status: "idle", startedAt: -25 * 60, runIds: [] },
+];
+const ALL_SESSIONS = SAMPLE_SESSIONS.concat(EXTRA_IDLE_SESSIONS);
+const PAGE_START_MS = Date.now();
+
+const clock = { tick: 0 };
+const tracker = {};
+const counterStates = new Map();
+const cardRefs = new Map();
+const state = {
+  paused: false,
+  selected: new Set(["s-pers-1", "s-work-2"]),
+  accountFilter: "all",
+  hideIdle: false,
+  focusRunId: "wf_b1",
+  view: "columns",
+  agentIndex: null,
+  hoverIndex: null,
+  builtKey: "",
+  switcherKey: null,
+  activity: {},
+  counterFrameRequested: false,
+};
+const dagView = { runId: null, root: null, svg: null, nodes: {}, heads: {}, edges: [] };
+const orbitView = { root: null, svg: null, nodes: {}, labels: {}, edges: [], positions: {}, arc: null, arcLength: 0, hubText: null, phases: {}, popover: null };
+const ganttView = { axis: null, gridlines: null, nowLine: null, bars: {}, marks: [], phaseBands: {} };
+const pageParts = { header: null, detail: null };
+
+/* ---------- formatting ---------- */
+
+function escapeHtml(text) {
+  return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function formatTokens(value) {
+  if (value < 1000) return String(value);
+  if (value < 100000) return (value / 1000).toFixed(1) + "k";
+  if (value < 1000000) return Math.round(value / 1000) + "k";
+  return (value / 1000000).toFixed(2) + "M";
+}
+
+function formatClock(seconds) {
+  const safe = Math.max(0, Math.round(seconds));
+  return Math.floor(safe / 60) + ":" + String(safe % 60).padStart(2, "0");
+}
+
+function formatModel(model) {
+  return model.replace("claude-", "");
+}
+
+function formatAge(session) {
+  const seconds = Math.round((Date.now() - PAGE_START_MS) / 1000) - session.startedAt;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return minutes + "m";
+  return Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
+}
+
+function stateText(state) {
+  const names = { pending: "Waiting", queued: "Queued", running: "Running", done: "Done", failed: "Failed" };
+  return names[state];
+}
+
+function accountLabel(account) {
+  return account === "work" ? "Work" : "Personal";
+}
+
+function pluralize(count, word) {
+  return count + " " + word + (count === 1 ? "" : "s");
+}
+
+/* ---------- DOM helpers ---------- */
+
+function createElement(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined && text !== null) element.textContent = text;
+  return element;
+}
+
+function createField(tag, className, fieldName) {
+  const element = createElement(tag, className);
+  element.dataset.field = fieldName;
+  return element;
+}
+
+function createStat(label, fieldName) {
+  const wrapper = createElement("div");
+  wrapper.append(createElement("dt", null, label), createField("dd", null, fieldName));
+  return wrapper;
+}
+
+function createSvgElement(tag, attributes) {
+  const element = document.createElementNS(SVG_NAMESPACE, tag);
+  for (const name of Object.keys(attributes || {})) element.setAttribute(name, attributes[name]);
+  return element;
+}
+
+function elementFromHtml(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html.trim();
+  return template.content.firstElementChild;
+}
+
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function setField(root, fieldName, text) {
+  const element = root.querySelector('[data-field="' + fieldName + '"]');
+  if (element && element.textContent !== text) element.textContent = text;
+  return element;
+}
+
+function setNumber(element, value) {
+  const text = String(value);
+  if (element.textContent === text) return;
+  const isFirstRender = element.textContent === "";
+  element.textContent = text;
+  if (!isFirstRender) restartAnimation(element, "bump");
+}
+
+function restartAnimation(element, className) {
+  if (!element || REDUCED_MOTION.matches) return;
+  element.classList.remove(className);
+  element.getBoundingClientRect();
+  element.classList.add(className);
+}
+
+function removeElement(element) {
+  element.remove();
+}
+
+/* ---------- data lookups ---------- */
+
+function runsForSession(session) {
+  const runs = [];
+  for (const runId of session.runIds) {
+    if (SAMPLE_RUNS[runId]) runs.push(SAMPLE_RUNS[runId]);
+  }
+  return runs;
+}
+
+function sessionForRun(runId) {
+  for (const session of ALL_SESSIONS) {
+    if (session.runIds.includes(runId)) return session;
+  }
+  return null;
+}
+
+function findAgent(run, index) {
+  for (const agent of run.agents) {
+    if (agent.index === index) return agent;
+  }
+  return null;
+}
+
+function agentsInPhase(run, phaseIndex) {
+  const result = [];
+  for (const agent of run.agents) {
+    if (agent.phaseIndex === phaseIndex) result.push(agent);
+  }
+  return result;
+}
+
+function itemName(agent) {
+  return agent.label.split(":")[1] || agent.label;
+}
+
+function laneItems(run) {
+  const items = [];
+  for (const agent of agentsInPhase(run, 1)) items.push(itemName(agent));
+  return items;
+}
+
+function isFinished(agent) {
+  return agent.state === "done" || agent.state === "failed";
+}
+
+function countFinished(agents) {
+  let count = 0;
+  for (const agent of agents) {
+    if (isFinished(agent)) count += 1;
+  }
+  return count;
+}
+
+function findDependency(run, agent) {
+  if (agent.phaseIndex === 1 || agent.dependsOn.length === 0) return null;
+  for (const other of run.agents) {
+    if (other.phaseIndex === agent.phaseIndex - 1 && itemName(other) === agent.dependsOn[0]) return other;
+  }
+  return null;
+}
+
+function allEarlierPhasesFinished(run, agent) {
+  for (const other of run.agents) {
+    if (other.phaseIndex < agent.phaseIndex && !isFinished(other)) return false;
+  }
+  return true;
+}
+
+function isAgentReady(run, agent) {
+  if (agent.phaseIndex === 1) return true;
+  const dependency = findDependency(run, agent);
+  if (dependency) return isFinished(dependency);
+  return allEarlierPhasesFinished(run, agent);
+}
+
+// pipeline(): the same item in the previous phase, or the whole previous phase when nothing matches.
+function edgeSources(run, agent) {
+  if (agent.phaseIndex === 1) return [];
+  const dependency = findDependency(run, agent);
+  if (dependency) return [dependency];
+  return agentsInPhase(run, agent.phaseIndex - 1);
+}
+
+function displayState(record, agent) {
+  if (agent.state === "pending" && record.timing[agent.index].readyAt !== null) return "queued";
+  return agent.state;
+}
+
+function currentTick(record) {
+  return record.endTick !== null ? record.endTick : clock.tick;
+}
+
+function runningSeconds(timing, now) {
+  if (timing.startAt === null) return 0;
+  return (timing.endAt !== null ? timing.endAt : now) - timing.startAt;
+}
+
+function queuedSeconds(timing, now) {
+  if (timing.readyAt === null) return 0;
+  return (timing.startAt !== null ? timing.startAt : now) - timing.readyAt;
+}
+
+function sumTokens(run) {
+  let total = 0;
+  for (const agent of run.agents) total += agent.tokens;
+  return total;
+}
+
+function sumToolCalls(run) {
+  let total = 0;
+  for (const agent of run.agents) total += agent.toolCalls;
+  return total;
+}
+
+function activePhaseTitles(run) {
+  const titles = [];
+  for (const agent of run.agents) {
+    if (agent.state === "running" && !titles.includes(agent.phaseTitle)) titles.push(agent.phaseTitle);
+  }
+  return titles;
+}
+
+function phaseTextForRun(run) {
+  if (run.status !== "running") return "finished";
+  const titles = activePhaseTitles(run);
+  return titles.length ? titles.join(" + ") : "starting";
+}
+
+function summarizeSession(session) {
+  const runs = runsForSession(session);
+  const summary = { runs: runs, liveCount: 0, finishedCount: 0, activeRun: null, totalAgents: 0, finishedAgents: 0, runningAgents: 0, isBusy: false };
+  for (const run of runs) {
+    if (run.status === "running") summary.liveCount += 1;
+    else summary.finishedCount += 1;
+    if (run.status === "running" && !summary.activeRun) summary.activeRun = run;
+  }
+  summary.isBusy = summary.liveCount > 0;
+  if (!summary.activeRun && runs.length) summary.activeRun = runs[0];
+  if (!summary.activeRun) return summary;
+  for (const agent of summary.activeRun.agents) {
+    summary.totalAgents += 1;
+    if (isFinished(agent)) summary.finishedAgents += 1;
+    if (agent.state === "running") summary.runningAgents += 1;
+  }
+  return summary;
+}
+
+/* ---------- tracker: timing, tool history and run log per run (4A) ---------- */
+
+function createTracker(run, version) {
+  const record = { startTick: clock.tick, endTick: null, resetAtTick: null, version: version, timing: {}, tools: {}, logs: [], phasesStarted: {}, phasesFinished: {}, nextLogId: 1 };
+  for (const agent of run.agents) {
+    record.timing[agent.index] = { readyAt: agent.phaseIndex === 1 ? clock.tick : null, startAt: null, endAt: null };
+    record.tools[agent.index] = [];
+  }
+  tracker[run.runId] = record;
+  addLog(run.runId, "run", null, "Run started");
+}
+
+function addLog(runId, kind, agent, text) {
+  const record = tracker[runId];
+  record.logs.push({ id: record.nextLogId, tick: clock.tick, kind: kind, agentIndex: agent ? agent.index : null, label: agent ? agent.label : "", text: text });
+  record.nextLogId += 1;
+}
+
+function recordEvent(event) {
+  const run = SAMPLE_RUNS[event.runId];
+  const record = tracker[event.runId];
+  if (event.type === "phase") {
+    recordRunCompleted(run, record);
+    return;
+  }
+  const agent = findAgent(run, event.agentIndex);
+  if (event.type === "start") recordAgentStart(run, record, agent);
+  else if (event.type === "tool") recordToolCall(run, record, agent);
+  else recordAgentEnd(run, record, agent, event.type);
+}
+
+function recordAgentStart(run, record, agent) {
+  const timing = record.timing[agent.index];
+  if (timing.readyAt === null) timing.readyAt = clock.tick;
+  timing.startAt = clock.tick;
+  if (!record.phasesStarted[agent.phaseIndex]) {
+    record.phasesStarted[agent.phaseIndex] = true;
+    addLog(run.runId, "phase", null, "Phase " + agent.phaseIndex + " " + agent.phaseTitle + " started");
+  }
+  const queued = timing.startAt - timing.readyAt;
+  addLog(run.runId, "start", agent, queued > 0 ? "started after " + formatClock(queued) + " in queue" : "started");
+}
+
+function recordToolCall(run, record, agent) {
+  record.tools[agent.index].push({ tick: clock.tick, name: agent.lastToolName, summary: agent.lastToolSummary });
+  addLog(run.runId, "tool", agent, agent.lastToolName + " " + agent.lastToolSummary);
+}
+
+function recordAgentEnd(run, record, agent, type) {
+  const timing = record.timing[agent.index];
+  timing.endAt = clock.tick;
+  if (type === "done") addLog(run.runId, "done", agent, "done in " + formatClock(timing.endAt - timing.startAt) + ", " + agent.toolCalls + " tool calls");
+  else addLog(run.runId, "failed", agent, "failed: " + agent.resultPreview);
+  if (isPhaseFinished(run, record, agent.phaseIndex) && !record.phasesFinished[agent.phaseIndex]) {
+    record.phasesFinished[agent.phaseIndex] = true;
+    addLog(run.runId, "phase", null, "Phase " + agent.phaseIndex + " " + agent.phaseTitle + " finished");
+  }
+}
+
+function isPhaseFinished(run, record, phaseIndex) {
+  for (const agent of agentsInPhase(run, phaseIndex)) {
+    if (record.timing[agent.index].endAt === null) return false;
+  }
+  return true;
+}
+
+function recordRunCompleted(run, record) {
+  record.endTick = clock.tick;
+  record.resetAtTick = clock.tick + RESET_DELAY_TICKS;
+  addLog(run.runId, "run", null, "Run completed in " + formatClock(record.endTick - record.startTick));
+}
+
+function markReadyAgents() {
+  for (const run of Object.values(SAMPLE_RUNS)) {
+    if (run.status !== "running") continue;
+    const record = tracker[run.runId];
+    for (const agent of run.agents) {
+      if (agent.state === "pending" && record.timing[agent.index].readyAt === null && isAgentReady(run, agent)) {
+        record.timing[agent.index].readyAt = clock.tick;
+      }
+    }
+  }
+}
+
+function resetFinishedRuns() {
+  for (const run of Object.values(SAMPLE_RUNS)) {
+    const record = tracker[run.runId];
+    if (record.resetAtTick !== null && clock.tick >= record.resetAtTick) {
+      resetRun(run);
+      createTracker(run, record.version + 1);
+    }
+  }
+}
+
+/* ---------- seed the finished run so it has a history (4A) ---------- */
+
+function seedCompletedRun(run) {
+  const startTick = -430;
+  clock.tick = startTick;
+  createTracker(run, 0);
+  const record = tracker[run.runId];
+  const events = buildSeedEvents(run, startTick);
+  events.sort(compareByTick);
+  for (const event of events) {
+    clock.tick = event.tick;
+    applySeedEvent(run, record, event);
+  }
+  record.endTick = clock.tick;
+  addLog(run.runId, "run", null, "Run completed in " + formatClock(record.endTick - record.startTick));
+}
+
+function buildSeedEvents(run, startTick) {
+  const events = [];
+  for (const agent of run.agents) {
+    const offset = ((agent.index - 1) % 2) * 3;
+    const begin = startTick + offset + (agent.phaseIndex - 1) * 186;
+    const length = agent.durationMs / 1000 - offset;
+    events.push({ tick: begin, order: 0, type: "start", agentIndex: agent.index });
+    for (let number = 1; number <= agent.toolCalls; number += 1) {
+      events.push({ tick: begin + Math.round((number * length) / (agent.toolCalls + 1)), order: 1, type: "tool", agentIndex: agent.index, toolNumber: number });
+    }
+    events.push({ tick: begin + length, order: 2, type: "done", agentIndex: agent.index });
+  }
+  return events;
+}
+
+function compareByTick(first, second) {
+  return first.tick - second.tick || first.order - second.order;
+}
+
+function applySeedEvent(run, record, event) {
+  const agent = findAgent(run, event.agentIndex);
+  if (event.type === "start") {
+    const dependency = findDependency(run, agent);
+    if (dependency) record.timing[agent.index].readyAt = record.timing[dependency.index].endAt;
+    recordAgentStart(run, record, agent);
+  } else if (event.type === "tool") {
+    const toolIndex = (event.toolNumber + agent.index) % TOOL_NAMES.length;
+    agent.lastToolName = TOOL_NAMES[toolIndex];
+    agent.lastToolSummary = TOOL_SUMMARIES[toolIndex];
+    recordToolCall(run, record, agent);
+  } else {
+    agent.resultPreview = '{"status":"fixed","commits":1,"tests":"passed"}';
+    recordAgentEnd(run, record, agent, "done");
+  }
+}
+
+/* ---------- session activity for the sparklines (1C) ---------- */
+
+function initActivity() {
+  for (const session of ALL_SESSIONS) state.activity[session.sessionId] = new Array(ACTIVITY_LENGTH).fill(0);
+}
+
+function recordActivity(events) {
+  const counts = {};
+  for (const event of events) {
+    const session = sessionForRun(event.runId);
+    if (session && event.type === "tool") counts[session.sessionId] = (counts[session.sessionId] || 0) + 1;
+  }
+  for (const session of ALL_SESSIONS) {
+    const value = summarizeSession(session).runningAgents + (counts[session.sessionId] || 0);
+    const history = state.activity[session.sessionId];
+    history.push(Math.min(value, ACTIVITY_MAX));
+    history.shift();
+  }
+}
+
+/* ---------- simulation loop ---------- */
+
+function advanceSimulation() {
+  clock.tick += 1;
+  const events = simulateTick(SAMPLE_RUNS);
+  for (const event of events) recordEvent(event);
+  markReadyAgents();
+  resetFinishedRuns();
+  recordActivity(events);
+  return events;
+}
+
+function runTick() {
+  if (state.paused) return;
+  renderAll(advanceSimulation());
+}
+
+function togglePause() {
+  state.paused = !state.paused;
+  const button = document.getElementById("pause-button");
+  button.textContent = state.paused ? "Play" : "Pause";
+  button.setAttribute("aria-pressed", String(state.paused));
+}
+
+function renderAll(events) {
+  updateSessionCards();
+  playCardEvents(events);
+  const runIds = selectedRunIds();
+  syncFocus(runIds);
+  syncSwitcher(runIds);
+  updateSwitcher();
+  updateRunEmpty(runIds);
+  document.getElementById("run-body").hidden = state.focusRunId === null;
+  if (state.focusRunId !== null) renderFocusedRun(events);
+}
+
+function renderFocusedRun(events) {
+  const run = SAMPLE_RUNS[state.focusRunId];
+  const record = tracker[run.runId];
+  const key = run.runId + "#" + record.version;
+  let liveEvents = events;
+  if (state.builtKey !== key) {
+    buildRunViews(run, record);
+    state.builtKey = key;
+    liveEvents = [];
+  }
+  updateRunHeader(pageParts.header, run, record);
+  updateDag(run, record);
+  updateOrbit(run, record);
+  updateGantt(run, record, liveEvents);
+  routeRunEvents(run, liveEvents);
+  updatePopover(run, record);
+  if (state.agentIndex !== null) updateDetailBody(pageParts.detail, run, state.agentIndex);
+  markSelection();
+}
+
+function buildRunViews(run, record) {
+  pageParts.header = buildRunHeader();
+  document.getElementById("run-header-slot").replaceChildren(pageParts.header);
+  buildDag(run);
+  buildOrbit(run);
+  buildGantt(run, record);
+}
+
+function routeRunEvents(run, events) {
+  for (const event of events) {
+    if (event.runId !== run.runId || event.type === "phase") continue;
+    handleDagEvent(event);
+    handleOrbitEvent(run, event);
+  }
+}
+
+/* ---------- 1C: session cards ---------- */
+
+function buildSessionCards() {
+  const grid = document.getElementById("c-grid");
+  grid.style.setProperty("--tick", TICK_MS + "ms");
+  for (const session of ALL_SESSIONS) grid.appendChild(buildSessionCard(session));
+  grid.addEventListener("click", onCardGridClick);
+  document.getElementById("c-filter").addEventListener("click", onFilterClick);
+  document.getElementById("c-hide-idle").addEventListener("click", onHideIdleClick);
+  document.getElementById("c-clear").addEventListener("click", onClearClick);
+  document.getElementById("c-watch").addEventListener("click", onWatchClick);
+}
+
+function buildSessionCard(session) {
+  const card = elementFromHtml(
+    '<button type="button" class="c-card" data-session="' + session.sessionId + '" aria-pressed="false" title="' + escapeHtml(session.cwd) + '">' +
+    '<span class="c-top"><span class="check">' + CHECK_SVG + '</span><span class="chip ' + session.account + '">' + accountLabel(session.account) + '</span><span></span>' +
+    '<span class="c-status"><span class="pulse"></span><span class="c-status-text"></span></span></span>' +
+    '<span class="c-name">' + escapeHtml(session.name) + '</span>' +
+    '<span class="c-project">' + escapeHtml(session.project) + '</span>' +
+    '<span class="c-spark-wrap">' +
+    '<svg class="c-spark ' + session.account + '" viewBox="0 0 ' + SPARK_WIDTH + ' ' + SPARK_HEIGHT + '" preserveAspectRatio="none" aria-hidden="true">' +
+    '<g class="spark-track" style="--spark-step: -' + SPARK_STEP.toFixed(3) + 'px"><path class="area"/><path class="line"/></g></svg>' +
+    '<span class="c-spark-end"><span class="c-end-dot ' + session.account + '"></span></span>' +
+    '</span>' +
+    '<span class="c-phase"></span>' +
+    '<span class="c-stats">' +
+    '<span class="c-stats-item"><span class="c-stats-term">Live</span><span class="c-stats-value number c-live"></span></span>' +
+    '<span class="c-stats-item"><span class="c-stats-term">Done</span><span class="c-stats-value number c-done"></span></span>' +
+    '<span class="c-stats-item"><span class="c-stats-term">Agents</span><span class="c-stats-value number c-agents"></span></span>' +
+    '<span class="c-stats-item"><span class="c-stats-term">Age</span><span class="c-stats-value c-age"></span></span>' +
+    '</span></button>');
+  cardRefs.set(session.sessionId, {
+    card: card,
+    pulse: card.querySelector(".pulse"),
+    statusText: card.querySelector(".c-status-text"),
+    track: card.querySelector(".spark-track"),
+    area: card.querySelector(".area"),
+    line: card.querySelector(".line"),
+    endDot: card.querySelector(".c-end-dot"),
+    phase: card.querySelector(".c-phase"),
+    live: card.querySelector(".c-live"),
+    done: card.querySelector(".c-done"),
+    agents: card.querySelector(".c-agents"),
+    age: card.querySelector(".c-age"),
+  });
+  return card;
+}
+
+function onCardGridClick(event) {
+  const card = event.target.closest(".c-card");
+  if (!card) return;
+  const sessionId = card.dataset.session;
+  if (state.selected.has(sessionId)) state.selected.delete(sessionId);
+  else state.selected.add(sessionId);
+  renderAll([]);
+}
+
+function onFilterClick(event) {
+  const button = event.target.closest("button[data-account]");
+  if (!button) return;
+  state.accountFilter = button.dataset.account;
+  for (const other of event.currentTarget.querySelectorAll("button")) other.setAttribute("aria-selected", String(other === button));
+  updateSessionCards();
+}
+
+function onHideIdleClick(event) {
+  state.hideIdle = !state.hideIdle;
+  event.currentTarget.setAttribute("aria-pressed", String(state.hideIdle));
+  updateSessionCards();
+}
+
+function onClearClick() {
+  state.selected.clear();
+  renderAll([]);
+}
+
+function onWatchClick() {
+  document.getElementById("run-panel").scrollIntoView({ behavior: REDUCED_MOTION.matches ? "auto" : "smooth", block: "start" });
+}
+
+function isCardVisible(session, summary) {
+  if (state.accountFilter !== "all" && session.account !== state.accountFilter) return false;
+  return !state.hideIdle || summary.isBusy;
+}
+
+function updateSessionCards() {
+  for (const session of ALL_SESSIONS) updateSessionCard(session, summarizeSession(session));
+  const count = state.selected.size;
+  const runCount = selectedRunIds().length;
+  setText(document.getElementById("c-selected-count"), count ? pluralize(count, "session") + ", " + pluralize(runCount, "run") : "Nothing selected");
+  const watchButton = document.getElementById("c-watch");
+  setText(watchButton, runCount ? "Watch " + runCount : "Watch");
+  watchButton.disabled = runCount === 0;
+}
+
+function updateSessionCard(session, summary) {
+  const refs = cardRefs.get(session.sessionId);
+  refs.card.setAttribute("aria-pressed", String(state.selected.has(session.sessionId)));
+  refs.card.hidden = !isCardVisible(session, summary);
+  refs.pulse.classList.toggle("live", summary.isBusy);
+  setText(refs.statusText, summary.isBusy ? "busy" : "idle");
+  const phaseHtml = summary.activeRun
+    ? "<b>" + escapeHtml(summary.activeRun.workflowName) + "</b>  " + escapeHtml(phaseTextForRun(summary.activeRun)) + ", " + summary.finishedAgents + "/" + summary.totalAgents
+    : "No workflow runs yet";
+  if (refs.phase.innerHTML !== phaseHtml) refs.phase.innerHTML = phaseHtml;
+  setNumber(refs.live, summary.liveCount);
+  setNumber(refs.done, summary.finishedCount);
+  setNumber(refs.agents, summary.runningAgents);
+  setText(refs.age, formatAge(session));
+  updateSparkline(refs, state.activity[session.sessionId]);
+}
+
+function sparkY(value) {
+  return SPARK_HEIGHT - 3 - (value / ACTIVITY_MAX) * (SPARK_HEIGHT - 8);
+}
+
+function sparkLinePath(history) {
+  let path = "";
+  for (let position = 0; position < history.length; position += 1) {
+    path += (position === 0 ? "M" : " L") + (position * SPARK_STEP).toFixed(2) + " " + sparkY(history[position]).toFixed(2);
+  }
+  return path;
+}
+
+function updateSparkline(refs, history) {
+  const linePath = sparkLinePath(history);
+  if (refs.line.getAttribute("d") === linePath) return;
+  const lastX = ((history.length - 1) * SPARK_STEP).toFixed(2);
+  refs.line.setAttribute("d", linePath);
+  refs.area.setAttribute("d", linePath + " L" + lastX + " " + SPARK_HEIGHT + " L0 " + SPARK_HEIGHT + " Z");
+  restartAnimation(refs.track, "slide");
+  const lastValue = history[history.length - 1];
+  refs.endDot.style.top = "-" + (44 - (sparkY(lastValue) / SPARK_HEIGHT) * 44).toFixed(1) + "px";
+  refs.endDot.style.opacity = lastValue > 0 ? "1" : "0.5";
+}
+
+function playCardEvents(events) {
+  for (const event of events) {
+    const session = sessionForRun(event.runId);
+    if (!session) continue;
+    const refs = cardRefs.get(session.sessionId);
+    if (event.type === "tool") restartAnimation(refs.endDot, "blip");
+    if (event.type === "phase") restartAnimation(refs.card, "finish");
+  }
+}
+
+/* ---------- run list and run switcher ---------- */
+
+function selectedRunIds() {
+  const runIds = [];
+  for (const session of ALL_SESSIONS) {
+    if (!state.selected.has(session.sessionId)) continue;
+    for (const runId of session.runIds) {
+      if (SAMPLE_RUNS[runId]) runIds.push(runId);
+    }
+  }
+  return runIds;
+}
+
+function chooseFocusRun(runIds) {
+  if (runIds.includes(state.focusRunId)) return state.focusRunId;
+  for (const runId of runIds) {
+    if (SAMPLE_RUNS[runId].status === "running") return runId;
+  }
+  return runIds.length ? runIds[0] : null;
+}
+
+function syncFocus(runIds) {
+  const next = chooseFocusRun(runIds);
+  if (next === state.focusRunId) return;
+  closeDrawer();
+  hidePopover();
+  state.focusRunId = next;
+  state.builtKey = "";
+}
+
+function focusRun(runId) {
+  if (runId === state.focusRunId) return;
+  closeDrawer();
+  hidePopover();
+  state.focusRunId = runId;
+  state.builtKey = "";
+  renderAll([]);
+  if (state.view === "columns") layoutDagEdges();
+}
+
+function syncSwitcher(runIds) {
+  const key = runIds.join(",");
+  if (state.switcherKey === key) return;
+  state.switcherKey = key;
+  const switcher = document.getElementById("run-switcher");
+  switcher.textContent = "";
+  for (const runId of runIds) switcher.append(buildSwitcherButton(sessionForRun(runId), SAMPLE_RUNS[runId]));
+  switcher.hidden = runIds.length < 2;
+}
+
+function buildSwitcherButton(session, run) {
+  const button = createElement("button", "run-pick");
+  button.type = "button";
+  button.dataset.action = "pick-run";
+  button.dataset.run = run.runId;
+  const text = createElement("span", "run-pick-text");
+  text.append(createElement("strong", null, session.name), createElement("span", "mono muted", run.workflowName));
+  const bar = createElement("span", "run-pick-bar");
+  bar.append(createElement("span", "run-pick-fill"));
+  button.append(createElement("span", "dot " + session.account), text, createElement("span", "run-pick-status"), bar);
+  return button;
+}
+
+function updateSwitcher() {
+  for (const button of document.querySelectorAll("#run-switcher .run-pick")) {
+    const run = SAMPLE_RUNS[button.dataset.run];
+    const record = tracker[run.runId];
+    const live = record.endTick === null;
+    const finished = countFinished(run.agents);
+    const status = button.querySelector(".run-pick-status");
+    const bar = button.querySelector(".run-pick-bar");
+    button.setAttribute("aria-pressed", String(button.dataset.run === state.focusRunId));
+    setText(status, live ? finished + "/" + run.agents.length : "done");
+    status.dataset.live = String(live);
+    bar.dataset.live = String(live);
+    bar.firstElementChild.style.width = Math.round((finished / run.agents.length) * 100) + "%";
+  }
+}
+
+function updateRunEmpty(runIds) {
+  const empty = document.getElementById("run-empty");
+  empty.hidden = runIds.length > 0;
+  if (state.selected.size === 0) setText(empty, "Select one or more sessions above to see their workflow runs.");
+  else setText(empty, "The selected sessions have no workflow runs yet.");
+}
+
+/* ---------- run header (4A) ---------- */
+
+function buildRunHeader() {
+  const header = createElement("div", "run-head");
+  const title = createElement("div", "run-title");
+  title.append(createField("span", "chip", "account"), createField("h3", "mono", "name"), createField("span", "run-status", "status"));
+  const stats = createElement("dl", "run-stats");
+  stats.append(createStat("Agents done", "agents"), createStat("Tokens", "tokens"), createStat("Tool calls", "toolCalls"), createStat("Elapsed", "elapsed"));
+  header.append(title, stats, createField("p", "muted small run-sub", "summary"));
+  return header;
+}
+
+function updateRunHeader(header, run, record) {
+  const session = sessionForRun(run.runId);
+  const chip = setField(header, "account", accountLabel(session.account));
+  chip.className = "chip " + session.account;
+  setField(header, "name", run.workflowName);
+  const status = setField(header, "status", runStatusText(record));
+  status.dataset.live = String(record.endTick === null);
+  setField(header, "summary", session.name + " in " + session.project + ". " + run.summary + ".");
+  setField(header, "agents", countFinished(run.agents) + " / " + run.agents.length);
+  setField(header, "tokens", formatTokens(sumTokens(run)));
+  setField(header, "toolCalls", String(sumToolCalls(run)));
+  setField(header, "elapsed", formatClock(currentTick(record) - record.startTick));
+}
+
+function runStatusText(record) {
+  if (record.endTick === null) return "Running";
+  if (record.resetAtTick !== null) return "Completed, demo restarts soon";
+  return "Completed " + formatClock(clock.tick - record.endTick) + " ago";
+}
+
+function buildLegend(states) {
+  const legend = createElement("div", "legend");
+  for (const state of states) {
+    const item = createElement("span");
+    const swatch = createElement("i");
+    swatch.dataset.state = state;
+    item.append(swatch, document.createTextNode(stateText(state)));
+    legend.append(item);
+  }
+  return legend;
+}
+
+/* ---------- 3C: terminal card ---------- */
+
+function createTerminalShell() {
+  const node = createElement("article", "term");
+  const head = createElement("header", "term-head");
+  const holder = createElement("span");
+  holder.innerHTML = GLYPH_MARKUP;
+  head.append(holder.firstChild, createElement("span", "term-label"), createElement("span", "term-time"));
+  const body = createElement("div", "term-body");
+  body.append(createElement("ol", "term-lines"));
+  const foot = createElement("footer", "term-foot");
+  const numbers = createElement("span", "term-numbers");
+  numbers.append(createElement("span", "term-tokens", "0"), createElement("span", null, " tok  "), createElement("span", "term-calls", "0"), createElement("span", null, " calls"));
+  foot.append(numbers, createElement("span", "term-status"));
+  node.append(head, body, foot);
+  return node;
+}
+
+function createTerminalNode(agent) {
+  const node = createTerminalShell();
+  node.dataset.action = "open-agent";
+  node.dataset.agent = String(agent.index);
+  node.tabIndex = 0;
+  node.setAttribute("role", "button");
+  node.setAttribute("aria-label", "Open " + agent.label);
+  return node;
+}
+
+function resetTerminal(node) {
+  node.dataset.state = "";
+  node.dataset.toolCalls = "0";
+  const list = node.querySelector(".term-lines");
+  list.dataset.calls = "0";
+  list.dataset.placeholder = "";
+  node.querySelector(".term-tokens").dataset.value = "0";
+  node.querySelector(".term-status").dataset.state = "";
+  for (const transitionClass of TRANSITION_CLASSES) node.classList.remove(transitionClass);
+}
+
+function restartTransition(node, className) {
+  for (const transitionClass of TRANSITION_CLASSES) node.classList.remove(transitionClass);
+  node.getBoundingClientRect();
+  node.classList.add(className);
+}
+
+function setStateClass(node, agentState) {
+  node.classList.remove("state-pending", "state-running", "state-done", "state-failed");
+  node.classList.add("state-" + agentState);
+}
+
+function markStateChange(node, agentState) {
+  if (agentState === "running") restartTransition(node, "is-started");
+  if (agentState === "done" || agentState === "failed") restartTransition(node, "is-finished");
+}
+
+function renderTerminal(node, agent, record) {
+  const previousState = node.dataset.state || "";
+  const previousCalls = Number(node.dataset.toolCalls || 0);
+  const callCount = record.tools[agent.index].length;
+  if (previousState !== agent.state) {
+    for (const transitionClass of TRANSITION_CLASSES) node.classList.remove(transitionClass);
+  }
+  setStateClass(node, agent.state);
+  updateTerminalNode(node, agent, record);
+  if (previousState && previousState !== agent.state) markStateChange(node, agent.state);
+  if (previousState === agent.state && agent.state === "running" && callCount > previousCalls) restartTransition(node, "is-updated");
+  node.dataset.state = agent.state;
+  node.dataset.toolCalls = String(callCount);
+}
+
+function updateTerminalNode(node, agent, record) {
+  setText(node.querySelector(".term-label"), agent.label);
+  setText(node.querySelector(".term-time"), formatClock(agent.durationMs / 1000));
+  setText(node.querySelector(".term-calls"), String(agent.toolCalls));
+  setCounterTarget(node.querySelector(".term-tokens"), agent.tokens);
+  updateTerminalLines(node.querySelector(".term-lines"), agent, record);
+  updateTerminalStatus(node.querySelector(".term-status"), displayState(record, agent), agent);
+}
+
+function terminalPlaceholder(record, agent) {
+  const shown = displayState(record, agent);
+  if (shown === "running") return "starting";
+  if (shown === "queued") return "waits for a free slot";
+  if (shown === "pending") {
+    const dependency = findDependency(SAMPLE_RUNS[dagView.runId] || SAMPLE_RUNS[state.focusRunId], agent);
+    return dependency ? "waits for " + dependency.label : "waits for phase " + (agent.phaseIndex - 1);
+  }
+  return "no tool calls";
+}
+
+function createTerminalLine(entry) {
+  const line = createElement("li", "term-line");
+  line.append(createElement("span", "prompt", ">"), createElement("span", "term-tool", entry.name), createElement("span", "term-summary", entry.summary));
+  return line;
+}
+
+function showTerminalPlaceholder(list, text) {
+  if (list.dataset.placeholder === text) return;
+  list.dataset.placeholder = text;
+  list.dataset.calls = "0";
+  const line = createElement("li", "term-line is-placeholder");
+  line.append(createElement("span", "prompt", ">"), createElement("span", "term-summary", text));
+  list.replaceChildren(line);
+}
+
+function rebuildTerminalLines(list, history) {
+  list.replaceChildren();
+  for (const entry of history) list.append(createTerminalLine(entry));
+}
+
+function appendTerminalLine(list, entry) {
+  const line = createTerminalLine(entry);
+  line.classList.add("is-new");
+  list.append(line);
+  while (list.children.length > HISTORY_SIZE) list.firstElementChild.remove();
+  restartAnimation(list, "is-scrolling");
+}
+
+function updateTerminalLines(list, agent, record) {
+  const history = record.tools[agent.index];
+  if (!history.length) {
+    showTerminalPlaceholder(list, terminalPlaceholder(record, agent));
+    return;
+  }
+  const shownCalls = Number(list.dataset.calls || 0);
+  if (shownCalls === history.length) return;
+  const isNextCall = shownCalls > 0 && history.length === shownCalls + 1;
+  list.dataset.placeholder = "";
+  list.dataset.calls = String(history.length);
+  if (isNextCall) appendTerminalLine(list, history[history.length - 1]);
+  else rebuildTerminalLines(list, history.slice(-HISTORY_SIZE));
+}
+
+function updateTerminalStatus(status, shownState, agent) {
+  const texts = { pending: "waiting", queued: "queued", running: "running", done: "exit 0", failed: "exit 1" };
+  if (status.dataset.state === shownState) return;
+  status.dataset.state = shownState;
+  status.textContent = texts[shownState];
+  status.title = shownState === "failed" ? agent.resultPreview || "failed" : texts[shownState];
+  if (shownState === "running") status.append(createElement("span", "caret"));
+}
+
+/* ---------- counting numbers (3C) ---------- */
+
+function writeCounter(element, value) {
+  element.dataset.value = String(value);
+  element.textContent = formatTokens(value);
+}
+
+function setCounterTarget(element, value) {
+  const current = Number(element.dataset.value || 0);
+  const running = counterStates.get(element);
+  if (running && running.to === value) return;
+  if (value <= current || REDUCED_MOTION.matches) {
+    counterStates.delete(element);
+    writeCounter(element, value);
+    return;
+  }
+  counterStates.set(element, { from: current, to: value, start: performance.now() });
+  requestCounterFrame();
+}
+
+function requestCounterFrame() {
+  if (state.counterFrameRequested) return;
+  state.counterFrameRequested = true;
+  requestAnimationFrame(stepCounters);
+}
+
+function easeOut(progress) {
+  return 1 - Math.pow(1 - progress, 3);
+}
+
+function stepCounters() {
+  const time = performance.now();
+  state.counterFrameRequested = false;
+  for (const [element, counter] of counterStates) {
+    const progress = Math.min(1, Math.max(0, (time - counter.start) / COUNTER_MS));
+    writeCounter(element, Math.round(counter.from + (counter.to - counter.from) * easeOut(progress)));
+    if (progress >= 1 || !element.isConnected) counterStates.delete(element);
+  }
+  if (counterStates.size) requestCounterFrame();
+}
+
+/* ---------- 2A: phase columns with terminal cards ---------- */
+
+function buildPhaseHead(phase, phaseIndex) {
+  const head = createElement("div", "phase-head");
+  head.appendChild(createElement("span", "phase-title", phaseIndex + ". " + phase.title));
+  const count = createElement("span", "phase-count", "0 / 0");
+  head.appendChild(count);
+  head.appendChild(createElement("span", "phase-detail", phase.detail || ""));
+  const bar = createElement("div", "phase-bar");
+  const fill = createElement("span");
+  bar.appendChild(fill);
+  head.appendChild(bar);
+  return { element: head, count: count, bar: bar, fill: fill };
+}
+
+function buildDag(run) {
+  dagView.runId = run.runId;
+  dagView.root = document.getElementById("dag-root");
+  dagView.nodes = {};
+  dagView.heads = {};
+  dagView.edges = [];
+  dagView.svg = createSvgElement("svg", { class: "edge-layer", "aria-hidden": "true" });
+  const grid = createElement("div", "dag-grid");
+  dagView.root.style.minWidth = (run.phases.length * DAG_COLUMN_MIN + (run.phases.length - 1) * DAG_COLUMN_GAP) + "px";
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) grid.appendChild(buildDagColumn(run, phaseIndex));
+  dagView.root.replaceChildren(dagView.svg, grid);
+  layoutDagEdges();
+}
+
+function buildDagColumn(run, phaseIndex) {
+  const column = createElement("div", "dag-column");
+  const head = buildPhaseHead(run.phases[phaseIndex - 1], phaseIndex);
+  dagView.heads[phaseIndex] = head;
+  const stack = createElement("div", "dag-stack");
+  for (const agent of agentsInPhase(run, phaseIndex)) {
+    const node = createTerminalNode(agent);
+    dagView.nodes[agent.index] = node;
+    stack.appendChild(node);
+  }
+  column.append(head.element, stack);
+  return column;
+}
+
+function relativeBox(element, container) {
+  const box = element.getBoundingClientRect();
+  const origin = container.getBoundingClientRect();
+  const left = box.left - origin.left;
+  const top = box.top - origin.top;
+  return { left: left, top: top, right: left + box.width, bottom: top + box.height, centerX: left + box.width / 2, centerY: top + box.height / 2 };
+}
+
+function horizontalCurve(startX, startY, endX, endY) {
+  const middleX = (startX + endX) / 2;
+  return "M " + startX + " " + startY + " C " + middleX + " " + startY + ", " + middleX + " " + endY + ", " + endX + " " + endY;
+}
+
+function layoutDagEdges() {
+  if (!dagView.root || !dagView.svg || !dagView.runId || state.view !== "columns") return;
+  const run = SAMPLE_RUNS[dagView.runId];
+  dagView.svg.replaceChildren();
+  dagView.edges = [];
+  for (const agent of run.agents) {
+    for (const source of edgeSources(run, agent)) {
+      const from = relativeBox(dagView.nodes[source.index], dagView.root);
+      const to = relativeBox(dagView.nodes[agent.index], dagView.root);
+      addEdge(dagView.edges, dagView.svg, source.index, agent.index, horizontalCurve(from.right, from.centerY, to.left, to.centerY));
+    }
+  }
+  applyEdgeStates(run, tracker[run.runId], dagView.edges);
+}
+
+function addEdge(edges, svg, sourceIndex, targetIndex, pathData) {
+  const path = createSvgElement("path", { d: pathData, class: "edge pending" });
+  svg.appendChild(path);
+  edges.push({ sourceIndex: sourceIndex, targetIndex: targetIndex, path: path, pathData: pathData });
+}
+
+function edgeClassFor(shownState) {
+  if (shownState === "running") return "edge active";
+  if (shownState === "queued") return "edge pending";
+  return "edge " + shownState;
+}
+
+function applyEdgeStates(run, record, edges) {
+  for (const edge of edges) {
+    const className = edgeClassFor(displayState(record, findAgent(run, edge.targetIndex)));
+    if (edge.path.getAttribute("class") !== className) edge.path.setAttribute("class", className);
+  }
+}
+
+function spawnFlowDot(layer, pathData) {
+  if (REDUCED_MOTION.matches) return;
+  const dot = createElement("div", "flow-dot");
+  dot.style.offsetPath = 'path("' + pathData + '")';
+  dot.addEventListener("animationend", removeFlowDot);
+  layer.appendChild(dot);
+}
+
+function removeFlowDot(event) {
+  event.target.remove();
+}
+
+function spawnDotsForAgent(edges, layer, agentIndex) {
+  for (const edge of edges) {
+    if (edge.targetIndex === agentIndex) spawnFlowDot(layer, edge.pathData);
+  }
+}
+
+function updatePhaseBar(head, agents) {
+  const finished = countFinished(agents);
+  setText(head.count, finished + " / " + agents.length);
+  head.fill.style.width = (agents.length ? (finished / agents.length) * 100 : 0) + "%";
+  head.bar.classList.toggle("complete", finished === agents.length);
+}
+
+function updateDag(run, record) {
+  for (const agent of run.agents) renderTerminal(dagView.nodes[agent.index], agent, record);
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) updatePhaseBar(dagView.heads[phaseIndex], agentsInPhase(run, phaseIndex));
+  applyEdgeStates(run, record, dagView.edges);
+}
+
+function handleDagEvent(event) {
+  if (event.type === "start" && state.view === "columns") spawnDotsForAgent(dagView.edges, dagView.root, event.agentIndex);
+}
+
+/* ---------- 2C: orbit ---------- */
+
+function polarPoint(angleDegrees, radius) {
+  const radians = angleDegrees * Math.PI / 180;
+  return { x: ORBIT_WIDTH / 2 + Math.cos(radians) * radius, y: ORBIT_HEIGHT / 2 + Math.sin(radians) * radius };
+}
+
+function hasCenterPhase(run) {
+  return agentsInPhase(run, run.phases.length).length === 1 && run.phases.length > 1;
+}
+
+function ringRadius(run, phaseIndex) {
+  const ringCount = hasCenterPhase(run) ? run.phases.length - 1 : run.phases.length;
+  if (phaseIndex > ringCount) return 0;
+  if (ringCount === 1) return ORBIT_OUTER_RADIUS;
+  return ORBIT_OUTER_RADIUS - (phaseIndex - 1) * (ORBIT_OUTER_RADIUS - ORBIT_INNER_RADIUS) / (ringCount - 1);
+}
+
+function evenAngle(position, count) {
+  return -90 + 180 / count + position * 360 / count;
+}
+
+function computeOrbitLayout(run) {
+  const items = laneItems(run);
+  const positions = {};
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) {
+    const agents = agentsInPhase(run, phaseIndex);
+    const radius = ringRadius(run, phaseIndex);
+    for (let position = 0; position < agents.length; position += 1) {
+      positions[agents[position].index] = placeOrbitAgent(items, agents.length, radius, agents[position], position);
+    }
+  }
+  return positions;
+}
+
+function placeOrbitAgent(items, count, radius, agent, position) {
+  const itemPosition = items.indexOf(itemName(agent));
+  let angle = itemPosition !== -1 ? evenAngle(itemPosition, items.length) : evenAngle(position, count) + 90 / count;
+  if (itemPosition === -1 && count === 1) angle = 90;
+  const point = polarPoint(angle, radius);
+  return { x: point.x, y: point.y, angle: angle, radius: radius };
+}
+
+function orbitEdgePath(source, target) {
+  if (Math.abs(source.angle - target.angle) < 0.01 || target.radius === 0) {
+    return "M " + source.x + " " + source.y + " L " + target.x + " " + target.y;
+  }
+  const control = polarPoint(source.angle, target.radius);
+  return "M " + source.x + " " + source.y + " Q " + control.x + " " + control.y + " " + target.x + " " + target.y;
+}
+
+function appendOrbitRings(run, svg) {
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) {
+    const radius = ringRadius(run, phaseIndex);
+    if (radius === 0) continue;
+    svg.appendChild(createSvgElement("circle", { class: "ring", cx: ORBIT_WIDTH / 2, cy: ORBIT_HEIGHT / 2, r: radius }));
+  }
+}
+
+function appendOrbitRingLabels(run, svg) {
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) {
+    const radius = ringRadius(run, phaseIndex);
+    if (radius === 0) continue;
+    const label = createSvgElement("text", { class: "ring-label", x: ORBIT_WIDTH / 2, y: ORBIT_HEIGHT / 2 - radius + 4, "text-anchor": "middle" });
+    label.textContent = run.phases[phaseIndex - 1].title;
+    svg.appendChild(label);
+  }
+}
+
+function appendItemLabels(run, svg) {
+  const items = laneItems(run);
+  for (let position = 0; position < items.length; position += 1) appendItemLabel(svg, items.length, items[position], position);
+}
+
+function appendItemLabel(svg, count, item, position) {
+  const angle = evenAngle(position, count);
+  const point = polarPoint(angle, ORBIT_OUTER_RADIUS + 16);
+  const cosine = Math.cos(angle * Math.PI / 180);
+  const anchor = cosine > 0.3 ? "start" : (cosine < -0.3 ? "end" : "middle");
+  const label = createSvgElement("text", { class: "item-label", x: point.x, y: point.y, "text-anchor": anchor, "dominant-baseline": "middle" });
+  label.textContent = item;
+  orbitView.labels[item] = label;
+  svg.appendChild(label);
+}
+
+function appendOrbitHub(run, svg) {
+  const center = polarPoint(0, 0);
+  orbitView.arcLength = 2 * Math.PI * HUB_RADIUS;
+  svg.appendChild(createSvgElement("circle", { class: "hub-track", cx: center.x, cy: center.y, r: HUB_RADIUS }));
+  orbitView.arc = createSvgElement("circle", {
+    class: "hub-arc", cx: center.x, cy: center.y, r: HUB_RADIUS,
+    "stroke-dasharray": orbitView.arcLength, "stroke-dashoffset": orbitView.arcLength,
+    transform: "rotate(-90 " + center.x + " " + center.y + ")",
+  });
+  svg.appendChild(orbitView.arc);
+  orbitView.hubText = null;
+  if (hasCenterPhase(run)) return;
+  orbitView.hubText = createSvgElement("text", { class: "hub-text", x: center.x, y: center.y + 5, "text-anchor": "middle" });
+  svg.appendChild(orbitView.hubText);
+}
+
+function buildOrbitNode(agent, position, isCenter) {
+  const group = createSvgElement("g", { class: "orbit-node", "data-state": agent.state, "data-action": "open-agent", "data-agent": String(agent.index), tabindex: "0", role: "button", "aria-label": "Open " + agent.label });
+  const coreRadius = isCenter ? 12 : 7;
+  group.appendChild(createSvgElement("circle", { class: "orbit-hit", cx: position.x, cy: position.y, r: coreRadius + 7 }));
+  group.appendChild(createSvgElement("circle", { class: "orbit-ring-select", cx: position.x, cy: position.y, r: coreRadius + 4 }));
+  group.appendChild(createSvgElement("circle", { class: "orbit-halo", cx: position.x, cy: position.y, r: coreRadius }));
+  group.appendChild(createSvgElement("circle", { class: "orbit-core", cx: position.x, cy: position.y, r: coreRadius }));
+  return group;
+}
+
+function orbitLabelPlacement(position, isCenter) {
+  if (isCenter) return { x: position.x, y: position.y + HUB_RADIUS + 18, anchor: "middle" };
+  const point = polarPoint(position.angle, position.radius + 14);
+  const cosine = Math.cos(position.angle * Math.PI / 180);
+  const anchor = cosine > 0.3 ? "start" : (cosine < -0.3 ? "end" : "middle");
+  return { x: point.x, y: point.y + 4, anchor: anchor };
+}
+
+function appendOrbitNodeLabel(svg, agent, position, isCenter) {
+  const placement = orbitLabelPlacement(position, isCenter);
+  const label = createSvgElement("text", { class: "center-label", x: placement.x, y: placement.y, "text-anchor": placement.anchor });
+  label.textContent = agent.label;
+  svg.appendChild(label);
+}
+
+function buildOrbit(run) {
+  const root = document.getElementById("orbit-root");
+  const positions = computeOrbitLayout(run);
+  const centerPhase = hasCenterPhase(run) ? run.phases.length : 0;
+  const items = laneItems(run);
+  orbitView.root = root;
+  orbitView.nodes = {};
+  orbitView.labels = {};
+  orbitView.edges = [];
+  orbitView.positions = positions;
+  orbitView.svg = createSvgElement("svg", { class: "orbit-svg", width: ORBIT_WIDTH, height: ORBIT_HEIGHT, "aria-label": "Run graph as rings" });
+  appendOrbitRings(run, orbitView.svg);
+  appendOrbitHub(run, orbitView.svg);
+  for (const agent of run.agents) {
+    for (const source of edgeSources(run, agent)) {
+      addEdge(orbitView.edges, orbitView.svg, source.index, agent.index, orbitEdgePath(positions[source.index], positions[agent.index]));
+    }
+  }
+  appendOrbitRingLabels(run, orbitView.svg);
+  appendItemLabels(run, orbitView.svg);
+  for (const agent of run.agents) {
+    const isCenter = agent.phaseIndex === centerPhase;
+    const node = buildOrbitNode(agent, positions[agent.index], isCenter);
+    orbitView.nodes[agent.index] = node;
+    orbitView.svg.appendChild(node);
+    if (isCenter || items.indexOf(itemName(agent)) === -1) appendOrbitNodeLabel(orbitView.svg, agent, positions[agent.index], isCenter);
+  }
+  orbitView.popover = createTerminalShell();
+  orbitView.popover.classList.add("orbit-pop");
+  orbitView.popover.hidden = true;
+  orbitView.popover.setAttribute("aria-hidden", "true");
+  root.replaceChildren(orbitView.svg, orbitView.popover);
+  state.hoverIndex = null;
+  buildOrbitPhases(run);
+  clearFeed();
+}
+
+function buildOrbitPhases(run) {
+  const container = document.getElementById("orbit-phases");
+  orbitView.phases = {};
+  container.replaceChildren();
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) {
+    const row = buildOrbitPhaseRow(run.phases[phaseIndex - 1], phaseIndex);
+    orbitView.phases[phaseIndex] = row;
+    container.appendChild(row.element);
+  }
+}
+
+function buildOrbitPhaseRow(phase, phaseIndex) {
+  const row = createElement("div", "orbit-phase");
+  row.appendChild(createElement("span", null, phaseIndex + ". " + phase.title));
+  const count = createElement("span", "phase-count", "");
+  row.appendChild(count);
+  const bar = createElement("div", "phase-bar");
+  const fill = createElement("span");
+  bar.appendChild(fill);
+  row.appendChild(bar);
+  return { element: row, count: count, bar: bar, fill: fill };
+}
+
+function updateOrbitItemLabels(run) {
+  for (const item of Object.keys(orbitView.labels)) {
+    let busy = false;
+    for (const agent of run.agents) {
+      if (itemName(agent) === item && agent.state === "running") busy = true;
+    }
+    orbitView.labels[item].classList.toggle("busy", busy);
+  }
+}
+
+function updateOrbit(run, record) {
+  for (const agent of run.agents) {
+    const node = orbitView.nodes[agent.index];
+    const shown = displayState(record, agent);
+    if (node.getAttribute("data-state") !== shown) node.setAttribute("data-state", shown);
+  }
+  applyEdgeStates(run, record, orbitView.edges);
+  updateOrbitItemLabels(run);
+  const share = countFinished(run.agents) / run.agents.length;
+  orbitView.arc.setAttribute("stroke-dashoffset", String(orbitView.arcLength * (1 - share)));
+  const percent = Math.round(share * 100) + "%";
+  setText(document.getElementById("orbit-percent"), percent);
+  if (orbitView.hubText) setText(orbitView.hubText, percent);
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) updatePhaseBar(orbitView.phases[phaseIndex], agentsInPhase(run, phaseIndex));
+}
+
+function clearFeed() {
+  document.getElementById("orbit-feed").replaceChildren(createElement("li", "feed-empty", "No activity yet."));
+}
+
+function feedText(agent, type) {
+  if (type === "start") return "started";
+  if (type === "done") return "finished, " + formatTokens(agent.tokens) + " tokens";
+  if (type === "failed") return agent.resultPreview;
+  return agent.lastToolName + "  " + agent.lastToolSummary;
+}
+
+function addFeedItem(run, agent, type) {
+  const feed = document.getElementById("orbit-feed");
+  const empty = feed.querySelector(".feed-empty");
+  if (empty) empty.remove();
+  const record = tracker[run.runId];
+  const item = createElement("li", "feed-in " + type);
+  item.appendChild(createElement("span", "feed-time", formatClock(currentTick(record) - record.startTick)));
+  item.appendChild(createElement("span", "feed-dot"));
+  const text = createElement("span", "feed-text");
+  text.appendChild(createElement("b", null, agent.label));
+  text.appendChild(document.createTextNode(feedText(agent, type)));
+  item.appendChild(text);
+  feed.prepend(item);
+  while (feed.children.length > FEED_LIMIT) feed.lastElementChild.remove();
+}
+
+function handleOrbitEvent(run, event) {
+  const node = orbitView.nodes[event.agentIndex];
+  const agent = findAgent(run, event.agentIndex);
+  if (!node || !agent) return;
+  if (event.type === "start") {
+    restartAnimation(node, "appear");
+    if (state.view === "orbit") spawnDotsForAgent(orbitView.edges, orbitView.root, event.agentIndex);
+  }
+  if (event.type === "tool") restartAnimation(node, "tick");
+  addFeedItem(run, agent, event.type);
+}
+
+/* ---------- orbit popover: the terminal card on hover ---------- */
+
+function handleOrbitPointer(event) {
+  const node = event.target.closest(".orbit-node");
+  const index = node ? Number(node.dataset.agent) : null;
+  if (index === state.hoverIndex) return;
+  state.hoverIndex = index;
+  if (index === null) {
+    hidePopover();
+    return;
+  }
+  const run = SAMPLE_RUNS[state.focusRunId];
+  resetTerminal(orbitView.popover);
+  placePopover(index);
+  updatePopover(run, tracker[run.runId]);
+}
+
+function hidePopover() {
+  state.hoverIndex = null;
+  if (orbitView.popover) orbitView.popover.hidden = true;
+}
+
+function placePopover(agentIndex) {
+  const position = orbitView.positions[agentIndex];
+  const left = position.x < ORBIT_WIDTH / 2 + 40 ? position.x + 18 : position.x - 18 - POPOVER_WIDTH;
+  const top = Math.min(Math.max(position.y - POPOVER_HEIGHT / 2, 0), ORBIT_HEIGHT - POPOVER_HEIGHT);
+  orbitView.popover.style.left = Math.max(0, Math.min(left, ORBIT_WIDTH - POPOVER_WIDTH)) + "px";
+  orbitView.popover.style.top = top + "px";
+}
+
+function updatePopover(run, record) {
+  if (state.hoverIndex === null || !orbitView.popover) return;
+  const agent = findAgent(run, state.hoverIndex);
+  if (!agent) return;
+  orbitView.popover.hidden = false;
+  renderTerminal(orbitView.popover, agent, record);
+}
+
+/* ---------- 4A: Gantt timeline ---------- */
+
+function niceSpan(elapsed) {
+  const options = [60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800];
+  const target = elapsed + 8;
+  for (const option of options) {
+    if (option >= target) return option;
+  }
+  return Math.ceil(target / 600) * 600;
+}
+
+function timelineWindow(record) {
+  const now = currentTick(record);
+  return { start: record.startTick, span: niceSpan(now - record.startTick), now: now, live: record.endTick === null };
+}
+
+function toPercent(tick, timeline) {
+  return ((tick - timeline.start) / timeline.span) * 100;
+}
+
+function chooseAxisStep(span) {
+  const steps = [10, 15, 30, 60, 120, 300, 600];
+  for (const step of steps) {
+    if (span / step <= 6) return step;
+  }
+  return 900;
+}
+
+function renderAxis(axis, timeline) {
+  const key = String(timeline.span);
+  if (axis.dataset.span === key) return;
+  axis.dataset.span = key;
+  axis.textContent = "";
+  const step = chooseAxisStep(timeline.span);
+  for (let seconds = 0; seconds <= timeline.span; seconds += step) {
+    const label = createElement("span", null, formatClock(seconds));
+    label.style.left = (seconds / timeline.span) * 100 + "%";
+    if (seconds === 0) label.classList.add("first");
+    if (seconds + step > timeline.span && seconds / timeline.span > 0.94) label.classList.add("last");
+    axis.append(label);
+  }
+}
+
+function renderGridlines(container, timeline) {
+  const key = String(timeline.span);
+  if (container.dataset.span === key) return;
+  container.dataset.span = key;
+  container.textContent = "";
+  const step = chooseAxisStep(timeline.span);
+  for (let seconds = step; seconds < timeline.span; seconds += step) {
+    const line = createElement("span", "gridline");
+    line.style.left = (seconds / timeline.span) * 100 + "%";
+    container.append(line);
+  }
+}
+
+function placeNowLine(line, record, timeline) {
+  line.style.left = toPercent(timeline.now, timeline) + "%";
+  line.classList.toggle("ended", !timeline.live);
+  setText(line.querySelector(".now-tag"), timeline.live ? formatClock(timeline.now - record.startTick) : "end");
+}
+
+function placeSegment(element, from, to, timeline, keepWhenEmpty) {
+  if (from === null || (to - from <= 0 && !keepWhenEmpty)) {
+    element.classList.add("is-hidden");
+    return;
+  }
+  element.classList.remove("is-hidden");
+  element.style.left = toPercent(from, timeline) + "%";
+  element.style.width = Math.max(0, toPercent(to, timeline) - toPercent(from, timeline)) + "%";
+}
+
+function placeAgentBars(bars, record, agent, timeline) {
+  const timing = record.timing[agent.index];
+  const queuedEnd = timing.startAt !== null ? timing.startAt : timeline.now;
+  const runEnd = timing.endAt !== null ? timing.endAt : timeline.now;
+  placeSegment(bars.queued, timing.readyAt, queuedEnd, timeline, false);
+  placeSegment(bars.run, timing.startAt, runEnd, timeline, true);
+  bars.run.dataset.state = agent.state;
+}
+
+function phaseSpan(run, record, phaseIndex, now) {
+  let from = null;
+  let to = null;
+  let open = false;
+  for (const agent of agentsInPhase(run, phaseIndex)) {
+    const timing = record.timing[agent.index];
+    if (timing.readyAt !== null && (from === null || timing.readyAt < from)) from = timing.readyAt;
+    if (timing.endAt === null) open = true;
+    else if (to === null || timing.endAt > to) to = timing.endAt;
+  }
+  if (from === null) return null;
+  return { from: from, to: open ? now : to };
+}
+
+function placePhaseBands(bands, run, record, timeline) {
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) {
+    const span = phaseSpan(run, record, phaseIndex, timeline.now);
+    if (span) placeSegment(bands[phaseIndex], span.from, span.to, timeline, true);
+    else bands[phaseIndex].classList.add("is-hidden");
+  }
+}
+
+function createBars(container) {
+  const queued = createElement("span", "seg seg-queued is-hidden");
+  const running = createElement("span", "seg seg-run is-hidden");
+  container.append(queued, running);
+  return { queued: queued, run: running };
+}
+
+function buildGantt(run, record) {
+  ganttView.bars = {};
+  ganttView.marks = [];
+  ganttView.phaseBands = {};
+  const gantt = createElement("div", "gantt");
+  const axis = createElement("div", "axis");
+  ganttView.axis = axis;
+  const corner = createElement("div", "gantt-corner muted small", "Agent");
+  corner.style.gridArea = "1 / 1";
+  axis.style.gridArea = "1 / 2";
+  gantt.append(corner, axis);
+  let rowCount = 1;
+  for (let phaseIndex = 1; phaseIndex <= run.phases.length; phaseIndex += 1) {
+    rowCount += 1;
+    const phaseLabel = buildGanttPhaseLabel(run, phaseIndex);
+    const phaseTrack = buildGanttPhaseTrack(phaseIndex);
+    phaseLabel.style.gridRow = String(rowCount);
+    phaseTrack.style.gridRow = String(rowCount);
+    gantt.append(phaseLabel, phaseTrack);
+    for (const agent of agentsInPhase(run, phaseIndex)) {
+      rowCount += 1;
+      appendGanttRow(gantt, record, agent, rowCount);
+    }
+  }
+  const grid = createElement("div", "gantt-grid");
+  const nowLayer = createElement("div", "gantt-now");
+  const nowLine = createElement("div", "now-line");
+  nowLine.append(createElement("span", "now-tag"));
+  nowLayer.append(nowLine);
+  grid.style.gridRow = "1 / span " + rowCount;
+  nowLayer.style.gridRow = "1 / span " + rowCount;
+  ganttView.gridlines = grid;
+  ganttView.nowLine = nowLine;
+  gantt.append(grid, nowLayer);
+  document.getElementById("gantt-root").replaceChildren(gantt);
+}
+
+function buildGanttPhaseLabel(run, phaseIndex) {
+  const label = createElement("div", "gantt-phase-label");
+  label.append(createElement("span", "phase-num", String(phaseIndex)), createElement("span", null, run.phases[phaseIndex - 1].title), createElement("span", "muted small", run.phases[phaseIndex - 1].detail || ""));
+  return label;
+}
+
+function buildGanttPhaseTrack(phaseIndex) {
+  const track = createElement("div", "gantt-phase-track");
+  const band = createElement("span", "phase-band is-hidden");
+  track.append(band);
+  ganttView.phaseBands[phaseIndex] = band;
+  return track;
+}
+
+function appendGanttRow(gantt, record, agent, rowNumber) {
+  const label = createElement("button", "gantt-label");
+  label.type = "button";
+  label.dataset.action = "open-agent";
+  label.dataset.agent = String(agent.index);
+  label.append(createElement("span", "state-dot"), createElement("span", "node-label", agent.label), createElement("span", "node-meta"));
+  const track = createElement("div", "gantt-track");
+  track.dataset.action = "open-agent";
+  track.dataset.agent = String(agent.index);
+  track.tabIndex = -1;
+  const bars = createBars(track);
+  bars.label = label;
+  bars.track = track;
+  label.style.gridRow = String(rowNumber);
+  track.style.gridRow = String(rowNumber);
+  ganttView.bars[agent.index] = bars;
+  for (const call of record.tools[agent.index]) addToolMark(agent.index, call.tick, false);
+  gantt.append(label, track);
+}
+
+function addToolMark(agentIndex, tick, fresh) {
+  const mark = createElement("span", fresh ? "mark fresh" : "mark");
+  ganttView.bars[agentIndex].track.append(mark);
+  ganttView.marks.push({ element: mark, tick: tick });
+}
+
+function updateGantt(run, record, events) {
+  const timeline = timelineWindow(record);
+  renderAxis(ganttView.axis, timeline);
+  renderGridlines(ganttView.gridlines, timeline);
+  placeNowLine(ganttView.nowLine, record, timeline);
+  placePhaseBands(ganttView.phaseBands, run, record, timeline);
+  for (const event of events) applyGanttEvent(run, event);
+  for (const agent of run.agents) updateGanttAgent(record, agent, timeline);
+  for (const mark of ganttView.marks) mark.element.style.left = toPercent(mark.tick, timeline) + "%";
+}
+
+function updateGanttAgent(record, agent, timeline) {
+  const bars = ganttView.bars[agent.index];
+  bars.label.dataset.state = displayState(record, agent);
+  placeAgentBars(bars, record, agent, timeline);
+  setText(bars.label.querySelector(".node-meta"), ganttMetaText(record, agent, timeline.now));
+}
+
+function ganttMetaText(record, agent, now) {
+  const timing = record.timing[agent.index];
+  if (timing.startAt === null && timing.readyAt === null) return "";
+  if (timing.startAt === null) return "q " + formatClock(queuedSeconds(timing, now));
+  return formatClock(runningSeconds(timing, now));
+}
+
+function applyGanttEvent(run, event) {
+  if (event.runId !== run.runId || event.type === "phase") return;
+  const bars = ganttView.bars[event.agentIndex];
+  if (!bars) return;
+  if (event.type === "tool") addToolMark(event.agentIndex, clock.tick, !REDUCED_MOTION.matches);
+  else if (event.type === "start") restartAnimation(bars.run, "grow-in");
+  else restartAnimation(bars.run, "seg-settle");
+}
+
+/* ---------- 4A: drawer with the agent detail ---------- */
+
+function buildDetailBody() {
+  const detail = createElement("div", "detail");
+  detail.dataset.key = "";
+  const head = createElement("div", "detail-head");
+  const titleBox = createElement("div");
+  titleBox.append(createField("h4", "detail-label mono", "label"), createField("p", "muted small", "where"));
+  head.append(createElement("span", "state-dot"), titleBox, createField("span", "chip", "account"));
+  const stats = createElement("dl", "detail-stats");
+  stats.append(createStat("State", "state"), createStat("Tokens", "tokens"), createStat("Tool calls", "toolCalls"), createStat("Running", "running"), createStat("Queued", "queued"));
+  detail.append(head, stats, buildTimebar());
+  detail.append(buildDetailSection("Prompt", "prompt", "pre", "detail-pre", "area-prompt"));
+  detail.append(buildDetailSection("Tool calls", "tools", "ol", "tool-list", "area-tools"));
+  detail.append(buildDetailSection("Result", "result", "pre", "detail-pre", "area-result"));
+  detail.append(buildDetailSection("Run log", "logs", "ol", "log-list", "area-logs"));
+  return detail;
+}
+
+function buildDetailSection(title, fieldName, tag, className, areaClass) {
+  const section = createElement("section", "detail-section " + areaClass);
+  const heading = createElement("h5");
+  heading.append(createElement("span", null, title), createField("span", null, fieldName + "Note"));
+  section.append(heading, createField(tag, className, fieldName));
+  return section;
+}
+
+function buildTimebar() {
+  const timebar = createElement("div", "timebar");
+  const track = createField("div", "timebar-track", "timebarTrack");
+  track.append(createElement("span", "timebar-queued"), createElement("span", "timebar-run"));
+  timebar.append(track, createField("p", "timebar-caption", "timeCaption"));
+  return timebar;
+}
+
+function updateDetailBody(detail, run, agentIndex) {
+  const record = tracker[run.runId];
+  const agent = findAgent(run, agentIndex);
+  const key = run.runId + "#" + record.version + "#" + agentIndex;
+  const animate = detail.dataset.key === key;
+  if (!animate) resetDetailLists(detail, key);
+  const session = sessionForRun(run.runId);
+  const shown = displayState(record, agent);
+  const timing = record.timing[agent.index];
+  const now = currentTick(record);
+  detail.dataset.state = shown;
+  setField(detail, "label", agent.label);
+  setField(detail, "where", "Phase " + agent.phaseIndex + ": " + agent.phaseTitle + ". Model " + formatModel(agent.model) + ".");
+  setField(detail, "account", accountLabel(session.account)).className = "chip " + session.account;
+  setField(detail, "state", stateText(shown));
+  setField(detail, "tokens", formatTokens(agent.tokens));
+  setField(detail, "toolCalls", String(agent.toolCalls));
+  setField(detail, "running", formatClock(runningSeconds(timing, now)));
+  setField(detail, "queued", formatClock(queuedSeconds(timing, now)));
+  setField(detail, "prompt", agent.promptPreview);
+  updateResult(detail, agent, shown, animate);
+  updateTimebar(detail, run, agent, timing, now);
+  syncToolList(detail.querySelector('[data-field="tools"]'), record, agent, animate);
+  syncLogList(detail.querySelector('[data-field="logs"]'), record, agent, animate);
+  setField(detail, "toolsNote", agent.state === "running" && agent.lastToolName ? "live" : "");
+}
+
+function resetDetailLists(detail, key) {
+  detail.dataset.key = key;
+  for (const list of detail.querySelectorAll(".tool-list, .log-list")) {
+    list.textContent = "";
+    list.dataset.count = "0";
+  }
+}
+
+function updateResult(detail, agent, shown, animate) {
+  const placeholders = { pending: "Not started yet.", queued: "Waiting for a free slot.", running: "Still working.", done: "", failed: "" };
+  const element = setField(detail, "result", agent.resultPreview || placeholders[shown]);
+  const wasEmpty = element.classList.contains("is-empty");
+  element.classList.toggle("is-empty", !agent.resultPreview);
+  if (animate && wasEmpty && agent.resultPreview) restartAnimation(element, "filled");
+}
+
+function updateTimebar(detail, run, agent, timing, now) {
+  const queued = queuedSeconds(timing, now);
+  const running = runningSeconds(timing, now);
+  detail.querySelector('[data-field="timebarTrack"]').style.gridTemplateColumns = queued + "fr " + running + "fr";
+  setField(detail, "timeCaption", timeCaption(run, agent, timing, queued, running));
+}
+
+function timeCaption(run, agent, timing, queued, running) {
+  const queueText = queued > 0 ? " after " + formatClock(queued) + " in the queue" : "";
+  if (agent.state === "running") return "Running for " + formatClock(running) + queueText + ".";
+  if (agent.state === "done") return "Finished in " + formatClock(running) + queueText + ".";
+  if (agent.state === "failed") return "Failed after " + formatClock(running) + ".";
+  if (timing.readyAt !== null) return "Ready, in the queue for " + formatClock(queued) + ". All slots are busy.";
+  const dependency = findDependency(run, agent);
+  if (dependency) return "Waits for " + dependency.label + ".";
+  return "Waits for phase " + (agent.phaseIndex - 1) + " to finish.";
+}
+
+function syncToolList(list, record, agent, animate) {
+  const history = record.tools[agent.index];
+  const count = Number(list.dataset.count);
+  for (let position = count; position < history.length; position += 1) {
+    removeEmptyItem(list);
+    const item = buildToolItem(history[position], record.startTick);
+    if (animate) item.classList.add("enter");
+    list.prepend(item);
+  }
+  list.dataset.count = String(history.length);
+  if (history.length === 0) ensureEmptyItem(list, "No tool calls yet.");
+  markCurrentTool(list, agent.state === "running");
+}
+
+function buildToolItem(call, startTick) {
+  const item = createElement("li", "tool-item");
+  item.append(createElement("span", "tool-name", call.name), createElement("span", "tool-arg", call.summary), createElement("span", "tool-time", "+" + formatClock(call.tick - startTick)));
+  return item;
+}
+
+function markCurrentTool(list, isRunning) {
+  const items = list.querySelectorAll(".tool-item");
+  for (let position = 0; position < items.length; position += 1) items[position].classList.toggle("current", isRunning && position === 0);
+}
+
+function syncLogList(list, record, agent, animate) {
+  const count = Number(list.dataset.count);
+  for (let position = count; position < record.logs.length; position += 1) {
+    const log = record.logs[position];
+    removeEmptyItem(list);
+    const item = buildLogItem(log, record.startTick, log.agentIndex === agent.index);
+    if (animate) item.classList.add("enter");
+    list.prepend(item);
+  }
+  while (list.children.length > MAX_LOG_LINES) list.lastElementChild.remove();
+  list.dataset.count = String(record.logs.length);
+  if (list.children.length === 0) ensureEmptyItem(list, "Nothing logged yet.");
+}
+
+function buildLogItem(log, startTick, own) {
+  const item = createElement("li", own ? "log-item own" : "log-item");
+  const text = log.label ? log.label + " " + log.text : log.text;
+  item.append(createElement("span", null, "+" + formatClock(log.tick - startTick)), createElement("span", null, text));
+  return item;
+}
+
+function removeEmptyItem(list) {
+  const empty = list.querySelector(".empty");
+  if (empty) empty.remove();
+}
+
+function ensureEmptyItem(list, text) {
+  if (!list.querySelector(".empty")) list.append(createElement("li", "empty", text));
+}
+
+function openAgent(agentIndex) {
+  if (state.focusRunId === null) return;
+  state.agentIndex = agentIndex;
+  const drawer = document.getElementById("drawer");
+  document.body.classList.add("drawer-open");
+  drawer.setAttribute("aria-hidden", "false");
+  drawer.inert = false;
+  updateDetailBody(pageParts.detail, SAMPLE_RUNS[state.focusRunId], agentIndex);
+  markSelection();
+}
+
+function closeDrawer() {
+  const drawer = document.getElementById("drawer");
+  document.body.classList.remove("drawer-open");
+  drawer.setAttribute("aria-hidden", "true");
+  drawer.inert = true;
+  state.agentIndex = null;
+  markSelection();
+}
+
+function markSelection() {
+  for (const element of document.querySelectorAll("#run-body [data-agent]")) {
+    element.classList.toggle("selected", Number(element.dataset.agent) === state.agentIndex);
+  }
+}
+
+/* ---------- view switch, theme and input ---------- */
+
+function setView(view) {
+  state.view = view === "orbit" ? "orbit" : "columns";
+  document.getElementById("dag-wrap").hidden = state.view !== "columns";
+  document.getElementById("orbit-wrap").hidden = state.view !== "orbit";
+  for (const button of document.querySelectorAll("#view-switch button")) button.setAttribute("aria-selected", String(button.dataset.view === state.view));
+  hidePopover();
+  layoutDagEdges();
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  document.getElementById("theme-button").textContent = theme === "dark" ? "Light" : "Dark";
+}
+
+function toggleTheme() {
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+}
+
+function readUrlOptions() {
+  const parameters = new URLSearchParams(window.location.search);
+  const theme = parameters.get("theme");
+  if (theme === "dark" || theme === "light") applyTheme(theme);
+  else applyTheme(window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  state.view = parameters.get("view") === "orbit" ? "orbit" : "columns";
+}
+
+function handleDocumentClick(event) {
+  const target = event.target.closest("[data-action]");
+  if (!target) return;
+  const action = target.dataset.action;
+  if (action === "open-agent") openAgent(Number(target.dataset.agent));
+  else if (action === "close-detail") closeDrawer();
+  else if (action === "pick-run") focusRun(target.dataset.run);
+  else if (action === "set-view") setView(target.dataset.view);
+  else if (action === "toggle-theme") toggleTheme();
+  else if (action === "toggle-pause") togglePause();
+}
+
+function handleKeyDown(event) {
+  if (event.key === "Escape" && state.agentIndex !== null) {
+    closeDrawer();
+    return;
+  }
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const target = event.target.closest('[role="button"][data-action="open-agent"]');
+  if (!target) return;
+  event.preventDefault();
+  openAgent(Number(target.dataset.agent));
+}
+
+function handleOrbitFocus(event) {
+  handleOrbitPointer(event);
+}
+
+/* ---------- start ---------- */
+
+function main() {
+  readUrlOptions();
+  for (const run of Object.values(SAMPLE_RUNS)) {
+    if (run.status === "completed") seedCompletedRun(run);
+  }
+  clock.tick = 0;
+  for (const run of Object.values(SAMPLE_RUNS)) {
+    if (run.status === "running") createTracker(run, 0);
+  }
+  initActivity();
+  for (let count = 0; count < WARM_UP_TICKS; count += 1) advanceSimulation();
+  document.getElementById("graph-legend").append(buildLegend(["pending", "queued", "running", "done", "failed"]));
+  document.getElementById("gantt-legend").append(buildLegend(["queued", "running", "done", "failed"]));
+  pageParts.detail = buildDetailBody();
+  document.getElementById("drawer-body").append(pageParts.detail);
+  buildSessionCards();
+  document.addEventListener("click", handleDocumentClick);
+  document.addEventListener("keydown", handleKeyDown);
+  const orbitRoot = document.getElementById("orbit-root");
+  orbitRoot.addEventListener("mouseover", handleOrbitPointer);
+  orbitRoot.addEventListener("mouseleave", hidePopover);
+  orbitRoot.addEventListener("focusin", handleOrbitFocus);
+  orbitRoot.addEventListener("focusout", hidePopover);
+  renderAll([]);
+  setView(state.view);
+  new ResizeObserver(layoutDagEdges).observe(document.getElementById("dag-root"));
+  setInterval(runTick, TICK_MS);
+}
+
+main();
+</script>
+</body>
+</html>

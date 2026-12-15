@@ -40,7 +40,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hub_for_claude", "src/claude_hub"]
-exclude = ["*_test.py", "conftest.py"]
+exclude = ["*_test.py", "conftest.py", "src/hub_for_claude/workflows/samples"]
 
 [tool.pytest.ini_options]
 testpaths = ["src", "scripts"]

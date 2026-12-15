@@ -1,3 +1,4 @@
+import os
 import re
 import pytest
 from starlette.testclient import TestClient
@@ -280,3 +281,13 @@ def test_every_script_and_style_of_the_page_is_served(client):
     assets = re.findall(r'(?:src|href)="(/static/[^"]+)"', page)
     assert "/static/loading.js" in assets and "/static/loading.css" in assets
     assert all(client.get(asset).status_code == 200 for asset in assets)
+
+
+def test_workflows_lists_running_sessions_and_their_runs(client, layout):
+    from hub_for_claude.workflows.conftest import write_session
+
+    write_session(layout.account_dir("work"), pid=os.getpid(), sessionId="alive")
+    write_session(layout.account_dir("work"), pid=999999999, sessionId="ended")
+    snapshot = client.get("/api/workflows").json()
+    assert [session["sessionId"] for session in snapshot["sessions"]] == ["alive"]
+    assert snapshot["runs"] == {} and snapshot["problems"] == []

@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>Hub for Claude</title>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/workflows.css">
   <link rel="stylesheet" href="/static/loading.css">
   <script src="/static/boot.js"></script>
 </head>
@@ -27,6 +28,7 @@
         <button role="tab" id="tab-tools" aria-selected="false">Tools</button>
         <button role="tab" id="tab-cleanup" aria-selected="false">Cleanup <span id="cleanup-count" class="badge" hidden></span></button>
         <button role="tab" id="tab-health" aria-selected="false">Health <span id="health-count" class="badge" hidden></span></button>
+        <button role="tab" id="tab-workflows" aria-selected="false">Workflows</button>
     </nav>
     <label class="searchbox">
       <span class="visually-hidden">Search notes</span>
@@ -302,6 +304,83 @@
       <p id="cleanup-empty" class="empty-text" hidden>No notes match. Nothing to clean up.</p>
       <ul id="cleanup-list" class="health-list"></ul>
     </main>
+    <main id="workflows-view" class="workflows" hidden>
+      <div class="wf-page">
+        <div id="wf-problems" class="wf-problems" hidden>
+          <p>Claude Code wrote a file in a shape this view does not know, so some numbers can be missing.</p>
+          <details>
+            <summary>Show the problems</summary>
+            <ul id="wf-problem-list" class="wf-problem-list"></ul>
+          </details>
+        </div>
+        <p id="wf-fetch-problem" class="wf-problems" hidden></p>
+        <p id="wf-empty" class="wf-empty">Loading the workflow runs.</p>
+
+        <section id="wf-sessions" class="wf-panel" aria-labelledby="wf-sessions-title" hidden>
+          <div class="c-toolbar">
+            <h2 id="wf-sessions-title" class="block-title">Sessions</h2>
+            <nav id="wf-account-filter" class="view-switch" aria-label="Account"></nav>
+            <button id="wf-hide-idle" type="button" class="ghost" aria-pressed="false">Hide idle</button>
+            <span></span>
+            <span id="wf-selected-count" class="c-selected-count"></span>
+            <button id="wf-clear" type="button" class="ghost">Clear</button>
+            <button id="wf-watch" type="button" class="primary">Watch</button>
+          </div>
+          <div id="wf-card-grid" class="c-grid"></div>
+        </section>
+
+        <section id="wf-run-panel" class="wf-panel run-panel" aria-label="Workflow run" hidden>
+          <nav id="wf-run-switcher" class="run-picker" aria-label="Runs" hidden></nav>
+          <p id="wf-run-empty" class="run-empty" hidden></p>
+          <div id="wf-run-body" class="run-body" hidden>
+            <div id="wf-run-header"></div>
+            <div class="block">
+              <div class="block-head">
+                <h3 class="block-title">Graph</h3>
+                <div id="wf-graph-legend"></div>
+                <nav id="wf-view-switch" class="view-switch small" aria-label="Graph view">
+                  <button type="button" data-action="set-view" data-view="columns" aria-selected="true">Columns</button>
+                  <button type="button" data-action="set-view" data-view="orbit" aria-selected="false">Orbit</button>
+                </nav>
+              </div>
+              <div class="graph-box">
+                <div id="wf-dag-wrap" class="dag-scroll"><div id="wf-dag-root" class="dag-canvas"></div></div>
+                <div id="wf-orbit-wrap" class="orbit" hidden>
+                  <div class="orbit-scroll"><div id="wf-orbit-root" class="orbit-canvas"></div></div>
+                  <aside class="orbit-side">
+                    <div>
+                      <p class="block-title">Progress</p>
+                      <p id="wf-orbit-percent" class="orbit-percent">0%</p>
+                      <div id="wf-orbit-phases" class="orbit-phases"></div>
+                    </div>
+                    <div>
+                      <p class="block-title">Latest activity</p>
+                      <ul id="wf-orbit-feed" class="feed"></ul>
+                    </div>
+                  </aside>
+                </div>
+              </div>
+            </div>
+            <div class="block">
+              <div class="block-head">
+                <h3 class="block-title">Timeline</h3>
+                <div id="wf-gantt-legend"></div>
+                <span></span>
+              </div>
+              <div id="wf-gantt-root"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside id="wf-drawer" class="drawer" aria-label="Agent details" aria-hidden="true" inert>
+        <div class="panel-bar">
+          <span class="panel-title">Agent</span>
+          <button type="button" class="ghost" data-action="close-detail">Close</button>
+        </div>
+        <div id="wf-drawer-body" class="panel-body"></div>
+      </aside>
+    </main>
   </div>
 
   <div id="message" role="status" class="toast" hidden></div>
@@ -349,6 +428,7 @@
   </div>
   <script src="/static/loading.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/workflows.js"></script>
   <script src="/static/skill_maker.js"></script>
   <script src="/static/editors.js"></script>
   <script src="/static/palette.js"></script>

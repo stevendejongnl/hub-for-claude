@@ -1,0 +1,87 @@
+{
+ "runId": "wf_c93a2d3e-630",
+ "timestamp": "2026-12-15T12:51:18.779Z",
+ "taskId": "wxowcnsau",
+ "script": "export const meta = {\n  name: 'shop-audit',\n  description: 'Audit the shop and verify each finding',\n  phases: [\n    { title: 'Audit', detail: 'one auditor per area' },\n    { title: \"Verify\" },\n  ],\n}\nphase('Audit')\n",
+ "scriptPath": "/home/alex/.claude/projects/x/workflows/scripts/shop-audit-wf_c93a2d3e-630.js",
+ "result": {
+  "note": "trimmed"
+ },
+ "agentCount": 8,
+ "logs": [
+  "confirmed 3, refuted 1"
+ ],
+ "durationMs": 877521,
+ "summary": "Audit the shop and verify each finding",
+ "workflowName": "shop-audit",
+ "status": "completed",
+ "startTime": 1797338201235,
+ "phases": [
+  {
+   "title": "Build",
+   "detail": "one designer per part"
+  },
+  {
+   "title": "Review"
+  }
+ ],
+ "defaultModel": "claude-opus-5-5",
+ "workflowProgress": [
+  {
+   "type": "workflow_phase",
+   "index": 1,
+   "title": "Build"
+  },
+  {
+   "type": "workflow_phase",
+   "index": 2,
+   "title": "Review"
+  },
+  {
+   "type": "workflow_agent",
+   "index": 1,
+   "label": "build:session-picker",
+   "phaseIndex": 1,
+   "phaseTitle": "Build",
+   "agentId": "ac8d9fd87b7b6ce61",
+   "model": "claude-opus-5-5",
+   "state": "done",
+   "startedAt": 1797338201299,
+   "queuedAt": 1797338201273,
+   "attempt": 1,
+   "lastToolName": "StructuredOutput",
+   "lastToolSummary": "app/orders.py",
+   "promptPreview": "Audit the orders module.",
+   "promptFramed": true,
+   "lastProgressAt": 1797338512201,
+   "tokens": 109514,
+   "toolCalls": 10,
+   "durationMs": 310898,
+   "resultPreview": "{\"findings\":[]}"
+  },
+  {
+   "type": "workflow_agent",
+   "index": 2,
+   "label": "build:run-graph",
+   "phaseIndex": 1,
+   "phaseTitle": "Build",
+   "agentId": "a444b1519bc3905e6",
+   "model": "claude-opus-5-5",
+   "state": "done",
+   "startedAt": 1797338201300,
+   "queuedAt": 1797338201273,
+   "attempt": 1,
+   "lastToolName": "StructuredOutput",
+   "lastToolSummary": "app/orders.py",
+   "promptPreview": "Audit the orders module.",
+   "promptFramed": true,
+   "lastProgressAt": 1797338603283,
+   "tokens": 119272,
+   "toolCalls": 14,
+   "durationMs": 401243,
+   "resultPreview": "{\"findings\":[]}"
+  }
+ ],
+ "totalTokens": 958828,
+ "totalToolCalls": 116
+}

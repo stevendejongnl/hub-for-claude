@@ -1,0 +1,400 @@
+/* Workflows tab: the workflow runs of the running Claude Code sessions. Every rule is scoped to .workflows. */
+
+/* One "done" color for bars, dots and arcs. It is muted, so it never looks like "running" (accent). */
+:root { --state-done: color-mix(in srgb, var(--info) 72%, var(--surface)); }
+:root[data-theme="dark"] { --state-done: color-mix(in srgb, var(--info) 48%, var(--surface)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) { --state-done: color-mix(in srgb, var(--info) 48%, var(--surface)); }
+}
+
+.workflows { position: relative; min-height: 0; overflow: auto; font-size: 14px; line-height: 1.45; }
+.workflows h2, .workflows h3, .workflows h4, .workflows h5, .workflows p, .workflows ol, .workflows ul, .workflows dl, .workflows dd { margin: 0; padding: 0; }
+.workflows ol, .workflows ul { list-style: none; }
+.workflows .mono { font-family: var(--font-mono); }
+.workflows .small { font-size: 12.5px; }
+.workflows button { padding: 6px 13px; }
+.workflows [role="button"]:focus-visible, .workflows .gantt-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.workflows button.ghost[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.workflows .chip { display: inline-block; }
+.workflows .dot { display: inline-block; }
+.workflows .view-switch { display: grid; grid-auto-flow: column; }
+.workflows .view-switch button { padding: 4px 12px; }
+.workflows .view-switch button:hover { color: var(--text); }
+.workflows .view-switch.small button { padding: 2px 10px; font-size: 12.5px; }
+
+/* Account colors for the sparkline and its end dot. */
+.workflows .work { --account-color: var(--work); }
+.workflows .personal { --account-color: var(--personal); }
+.workflows .shared { --account-color: var(--shared); }
+.workflows .acct-a { --account-color: var(--info); }
+.workflows .acct-b { --account-color: var(--warning); }
+.workflows .acct-c { --account-color: var(--danger); }
+.workflows .acct-d { --account-color: var(--muted); }
+
+.workflows .wf-problems { margin: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--warning-soft); color: var(--warning); font-size: 13px; }
+.workflows .wf-problems details { margin-top: 4px; }
+.workflows .wf-problems summary { cursor: pointer; }
+.workflows .wf-problem-list { display: grid; gap: 2px; margin-top: 4px; font: 12px var(--font-mono); color: var(--text); }
+.workflows .wf-empty { padding: 48px 16px; text-align: center; color: var(--muted); }
+.workflows .wf-panel { overflow: hidden; }
+.workflows .run-panel { overflow: visible; }
+.workflows .script-line { grid-template-columns: minmax(0, 1fr); }
+.workflows .area-script { grid-area: script; }
+
+/* ---------- page frame ---------- */
+
+.workflows .wf-page { display: grid; gap: 18px; padding: 18px 24px 60px; transition: padding-right 0.28s ease; }
+.workflows.drawer-open .wf-page { padding-right: 424px; }
+.workflows .wf-panel { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+.workflows .block { display: grid; gap: 10px; min-width: 0; }
+.workflows .block-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 16px; }
+.workflows .block-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* ---------- state colors ---------- */
+
+.workflows [data-state] { --state-color: var(--border-strong); }
+.workflows [data-state="queued"] { --state-color: var(--warning); }
+.workflows [data-state="running"] { --state-color: var(--accent); }
+.workflows [data-state="done"] { --state-color: var(--state-done); }
+.workflows [data-state="failed"] { --state-color: var(--danger); }
+.workflows .state-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--state-color, var(--border-strong)); transition: background 0.3s; }
+.workflows [data-state="running"] > .state-dot { animation: wf-dot-pulse 1.6s ease-out infinite; }
+.workflows .legend { display: grid; grid-auto-flow: column; gap: 14px; font-size: 12px; color: var(--muted); }
+.workflows .legend span { display: inline-grid; grid-template-columns: auto auto; gap: 6px; align-items: center; }
+.workflows .legend i { width: 18px; height: 8px; border-radius: 3px; background: var(--state-color); }
+.workflows .legend i[data-state="pending"] { background: transparent; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.workflows .legend i[data-state="queued"], .workflows .seg-queued, .workflows .timebar-queued {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warning) 38%, transparent) 0 3px, transparent 3px 6px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 45%, transparent);
+}
+
+/* ---------- 1C: session cards ---------- */
+
+.workflows .c-toolbar { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.workflows .c-toolbar .block-title { padding-right: 6px; }
+.workflows .c-toolbar .view-switch button { padding: 3px 10px; font-size: 13px; }
+.workflows .c-selected-count { font-size: 13px; color: var(--muted); }
+.workflows .c-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 12px; padding: 14px; border-radius: 0 0 14px 14px; background: var(--background); }
+.workflows .c-card { position: relative; display: grid; gap: 8px; padding: 12px 12px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-align: left; transition: border-color 0.15s, box-shadow 0.15s, background 0.15s; }
+.workflows .c-card:hover { box-shadow: var(--shadow); }
+.workflows .c-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.workflows .c-card.finish { animation: wf-finish-ring 0.9s ease-out; }
+.workflows .c-top { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.workflows .c-status { display: grid; grid-auto-flow: column; align-items: center; gap: 6px; justify-self: end; font-size: 12px; color: var(--muted); }
+.workflows .c-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .c-project { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -6px; }
+.workflows .c-spark-wrap { display: grid; }
+.workflows .c-spark { display: block; width: 100%; height: 44px; border-radius: 6px; background: var(--background); overflow: hidden; }
+.workflows .c-spark .area { stroke: none; opacity: 0.16; }
+.workflows .c-spark .line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.workflows .c-spark .area { fill: var(--account-color, var(--muted)); }
+.workflows .c-spark .line { stroke: var(--account-color, var(--muted)); }
+.workflows .c-spark-end { position: relative; height: 0; }
+.workflows .c-end-dot { position: absolute; right: 2px; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); transition: top 0.6s ease-out; }
+.workflows .c-end-dot { border-color: var(--account-color, var(--muted)); }
+.workflows .c-end-dot.blip { animation: wf-blip 0.45s ease-out; }
+.workflows .c-phase { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 18px; }
+.workflows .c-phase b { color: var(--text); font-weight: 600; }
+.workflows .c-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(max-content, 1.2fr); gap: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
+.workflows .c-stats-item { display: grid; }
+.workflows .c-stats-term { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.workflows .c-stats-value { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+.workflows .pulse { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); transition: background 0.3s; }
+.workflows .pulse.live { background: var(--accent); }
+.workflows .pulse.live::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: wf-pulse-ring 1.8s ease-out infinite; }
+.workflows .number { display: inline-block; font-variant-numeric: tabular-nums; }
+.workflows .number.bump { animation: wf-bump 0.6s ease-out; }
+.workflows .check { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--surface); transition: background 0.15s, border-color 0.15s; }
+.workflows .check svg { width: 10px; height: 10px; stroke: var(--accent-text); stroke-width: 2.4; fill: none; opacity: 0; transform: scale(0.6); transition: opacity 0.15s, transform 0.15s; }
+.workflows [aria-pressed="true"] .check { background: var(--accent); border-color: var(--accent); }
+.workflows [aria-pressed="true"] .check svg { opacity: 1; transform: scale(1); }
+
+/* ---------- run panel, run switcher and run header (4A) ---------- */
+
+.workflows .run-panel { display: grid; gap: 18px; padding: 14px 18px 20px; scroll-margin-top: 70px; }
+.workflows .run-body { display: grid; gap: 18px; min-width: 0; }
+.workflows .run-empty { padding: 36px 12px; text-align: center; color: var(--muted); border: 1px dashed var(--border-strong); border-radius: var(--radius); }
+
+.workflows .run-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px; padding: 4px; border-radius: 12px; background: var(--border); }
+.workflows .run-pick { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 6px 10px 8px; border: 0; border-radius: 9px; background: transparent; text-align: left; overflow: hidden; }
+.workflows .run-pick:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.workflows .run-pick[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); }
+.workflows .run-pick-text { display: grid; min-width: 0; }
+.workflows .run-pick-text strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .run-pick-text span { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .run-pick-status { font: 600 11.5px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.workflows .run-pick-status[data-live="true"] { color: var(--accent); }
+.workflows .run-pick-bar { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--border-strong) 60%, transparent); overflow: hidden; }
+.workflows .run-pick-fill { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.6s ease-out; }
+.workflows .run-pick-bar[data-live="false"] .run-pick-fill { background: var(--state-done); }
+
+.workflows .run-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 24px; align-items: center; }
+.workflows .run-title { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.workflows .run-title h3 { font-size: 16px; }
+.workflows .run-sub { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .run-status { justify-self: start; display: inline-grid; grid-template-columns: auto auto; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.workflows .run-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--state-done); }
+.workflows .run-status[data-live="true"] { color: var(--accent); }
+.workflows .run-status[data-live="true"]::before { background: var(--accent); animation: wf-dot-pulse 1.6s ease-out infinite; }
+.workflows .run-stats { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: repeat(4, auto); gap: 24px; }
+.workflows .run-stats dt { font-size: 11px; color: var(--muted); }
+.workflows .run-stats dd { font: 600 14px var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.workflows .graph-box { min-width: 0; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); }
+
+/* ---------- 2A: phase columns with edges ---------- */
+
+.workflows .dag-scroll { overflow-x: auto; padding-bottom: 2px; }
+.workflows .dag-canvas { position: relative; }
+.workflows .dag-grid { position: relative; z-index: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(190px, 1fr); column-gap: 40px; }
+.workflows .dag-column { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; }
+.workflows .dag-stack { display: grid; align-content: center; gap: 7px; min-width: 0; }
+.workflows .phase-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 0 2px; }
+.workflows .phase-title { font-size: 13px; font-weight: 700; }
+.workflows .phase-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.workflows .phase-detail { grid-column: 1 / -1; font-size: 12px; color: var(--muted); min-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .phase-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.workflows .phase-bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.5s ease; }
+.workflows .phase-bar.complete span { background: var(--state-done); }
+
+.workflows .edge-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
+.workflows .edge { fill: none; stroke: var(--border-strong); stroke-width: 1.5; transition: stroke 0.4s, opacity 0.4s; }
+.workflows .edge.pending { stroke: var(--muted); stroke-dasharray: 2 5; opacity: 0.45; }
+.workflows .edge.active { stroke: var(--accent); stroke-dasharray: 6 6; animation: wf-edge-flow 0.9s linear infinite; }
+.workflows .edge.done { stroke: var(--border-strong); }
+.workflows .edge.failed { stroke: var(--danger); stroke-dasharray: 4 4; }
+.workflows .flow-dot { position: absolute; left: 0; top: 0; z-index: 3; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); pointer-events: none; offset-rotate: 0deg; animation: wf-travel 0.95s ease-in-out forwards; }
+
+/* ---------- 3C: terminal card, compact ---------- */
+
+.workflows .term { position: relative; display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); font: 11.5px/1.5 var(--font-mono); cursor: pointer; transition: border-color 0.3s, box-shadow 0.3s, opacity 0.3s; }
+.workflows .term:hover { border-color: var(--border-strong); }
+.workflows .term.state-pending { opacity: 0.78; border-style: dashed; }
+.workflows .term.state-running { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.workflows .term.state-failed { border-color: var(--danger); }
+.workflows .term.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); opacity: 1; }
+.workflows .term-head { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 3px 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.workflows .term-head .glyph { width: 12px; height: 12px; }
+.workflows .term-label { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .term-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.workflows .term-body { height: calc(3 * 1.5em + 8px); padding: 4px 8px; overflow: hidden; display: grid; align-content: end; }
+.workflows .term-lines { display: grid; }
+.workflows .term-line { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 7px; white-space: nowrap; opacity: 0.62; transition: opacity 0.4s; }
+.workflows .term-line:last-child { opacity: 1; }
+.workflows .term-line .prompt { color: var(--muted); }
+.workflows .term-line .term-tool { color: var(--accent); font-weight: 600; }
+.workflows .term-line .term-summary { overflow: hidden; text-overflow: ellipsis; }
+.workflows .term-line.is-placeholder { grid-template-columns: auto minmax(0, 1fr); opacity: 1; color: var(--muted); }
+.workflows .term-line.is-new { animation: wf-line-in 0.5s ease-out; }
+.workflows .term-lines.is-scrolling { animation: wf-term-scroll 0.3s ease-out; }
+.workflows .term-foot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 2px 8px 3px; border-top: 1px dashed var(--border); white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.workflows .term-status { overflow: hidden; font-weight: 600; text-align: right; text-overflow: ellipsis; }
+.workflows .term-status[data-state="queued"] { color: var(--warning); }
+.workflows .term.state-running .term-status { color: var(--accent); }
+.workflows .term.state-done .term-status { color: var(--info); }
+.workflows .term.state-failed .term-status { color: var(--danger); }
+.workflows .caret { display: inline-block; width: 0.55em; height: 1.05em; margin-left: 4px; background: var(--accent); vertical-align: text-bottom; animation: wf-blink 1s steps(1) infinite; }
+.workflows .term.is-updated .term-head { animation: wf-head-flash 0.8s ease-out; }
+.workflows .term.is-started { animation: wf-node-enter 0.4s ease-out; }
+.workflows .term.is-finished.state-done .term-foot { animation: wf-foot-done 1.2s ease-out; }
+.workflows .term.is-finished.state-failed { animation: wf-nudge 0.4s ease-out; }
+.workflows .term.is-finished.state-failed .term-foot { animation: wf-foot-failed 1.2s ease-out; }
+
+.workflows .mark-svg { display: block; overflow: visible; }
+.workflows .mark-svg .mark-track { fill: transparent; stroke: var(--border-strong); transition: fill 0.3s, stroke 0.3s; }
+.workflows .mark-svg .mark-arc { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-dasharray: var(--ring-length); stroke-dashoffset: var(--ring-length); transform: rotate(-90deg); transform-box: fill-box; transform-origin: center; transition: stroke-dashoffset 0.5s ease, stroke 0.3s; }
+.workflows .mark-svg .mark-check, .workflows .mark-svg .mark-cross { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: var(--mark-length); stroke-dashoffset: var(--mark-length); }
+.workflows .state-pending .mark-svg .mark-track { stroke-dasharray: 2 3.2; }
+.workflows .state-running .mark-svg .mark-arc { stroke-dashoffset: calc(var(--ring-length) * 0.68); animation: wf-spin 1s linear infinite; }
+.workflows .state-done .mark-svg .mark-track { fill: var(--info-soft); stroke: var(--state-done); }
+.workflows .state-done .mark-svg .mark-arc { stroke-dashoffset: 0; stroke: var(--state-done); }
+.workflows .state-done .mark-svg .mark-check { stroke-dashoffset: 0; stroke: var(--info); }
+.workflows .state-failed .mark-svg .mark-track { fill: var(--danger-soft); stroke: var(--danger); }
+.workflows .state-failed .mark-svg .mark-arc { stroke-dashoffset: 0; stroke: var(--danger); }
+.workflows .state-failed .mark-svg .mark-cross { stroke-dashoffset: 0; stroke: var(--danger); }
+.workflows .is-finished .mark-svg { animation: wf-mark-pop 0.5s 0.2s ease-out; }
+.workflows .is-finished .mark-svg .mark-arc { animation: wf-close-ring 0.35s ease-out both; }
+.workflows .is-finished .mark-svg .mark-check, .workflows .is-finished .mark-svg .mark-cross { animation: wf-draw-mark 0.4s 0.3s ease-out both; }
+
+/* ---------- 2C: orbit ---------- */
+
+.workflows .orbit { display: grid; grid-template-columns: minmax(0, 640px) minmax(220px, 1fr); gap: 20px; align-items: start; }
+.workflows .orbit-scroll { overflow-x: auto; }
+.workflows .orbit-canvas { position: relative; width: 640px; height: 460px; }
+.workflows .orbit-svg { position: absolute; inset: 0; overflow: visible; }
+.workflows .ring { fill: none; stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 1 5; stroke-linecap: round; }
+.workflows .ring-label { font: 700 10.5px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; fill: var(--muted); paint-order: stroke; stroke: var(--background); stroke-width: 5px; }
+.workflows .item-label { font: 11.5px var(--font-mono); fill: var(--muted); transition: fill 0.4s; }
+.workflows .item-label.busy { fill: var(--accent); }
+.workflows .hub-track { fill: none; stroke: var(--border); stroke-width: 4; }
+.workflows .hub-arc { fill: none; stroke: var(--state-done); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+.workflows .hub-text { font: 600 15px var(--font-body); fill: var(--text); }
+.workflows .center-label { font: 11.5px var(--font-mono); fill: var(--muted); paint-order: stroke; stroke: var(--background); stroke-width: 4px; }
+.workflows .orbit-node { cursor: pointer; outline: none; }
+.workflows .orbit-hit { fill: transparent; }
+.workflows .orbit-core { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; transition: fill 0.4s, stroke 0.4s; transform-box: fill-box; transform-origin: center; }
+.workflows .orbit-halo { fill: none; stroke: var(--accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.workflows .orbit-ring-select { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+.workflows .orbit-node[data-state="pending"] .orbit-core { stroke: var(--muted); stroke-dasharray: 2 3; }
+.workflows .orbit-node[data-state="queued"] .orbit-core { stroke: var(--warning); stroke-dasharray: 2 3; }
+.workflows .orbit-node[data-state="running"] .orbit-core { fill: var(--accent); stroke: var(--accent); }
+.workflows .orbit-node[data-state="running"] .orbit-halo { animation: wf-halo 1.8s ease-out infinite; }
+.workflows .orbit-node[data-state="done"] .orbit-core { fill: var(--state-done); stroke: var(--state-done); }
+.workflows .orbit-node[data-state="failed"] .orbit-core { fill: var(--danger); stroke: var(--danger); }
+.workflows .orbit-node:hover .orbit-core, .workflows .orbit-node:focus-visible .orbit-core { stroke: var(--text); stroke-width: 2; }
+.workflows .orbit-node.selected .orbit-ring-select { opacity: 1; }
+.workflows .orbit-node.appear .orbit-core { animation: wf-orbit-appear 0.5s ease-out; }
+.workflows .orbit-node.tick .orbit-core { animation: wf-tick 0.4s ease-out; }
+.workflows .orbit-pop { position: absolute; z-index: 5; width: 260px; cursor: default; pointer-events: none; box-shadow: var(--shadow); }
+
+.workflows .orbit-side { display: grid; gap: 16px; min-width: 0; }
+.workflows .orbit-phases { display: grid; gap: 10px; }
+.workflows .orbit-phase { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; font-size: 13px; }
+.workflows .orbit-phase .phase-bar { height: 4px; }
+.workflows .orbit-percent { margin-bottom: 8px; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.workflows .feed { display: grid; gap: 2px; min-height: 240px; align-content: start; }
+.workflows .feed li { display: grid; grid-template-columns: 38px 8px minmax(0, 1fr); align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+.workflows .feed li.feed-in { animation: wf-feed-in 0.4s ease-out; }
+.workflows .feed-time { font: 11px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.workflows .feed-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+.workflows .feed li.start .feed-dot { background: var(--accent); }
+.workflows .feed li.done .feed-dot { background: var(--state-done); }
+.workflows .feed li.failed .feed-dot { background: var(--danger); }
+.workflows .feed li.failed { background: var(--danger-soft); }
+.workflows .feed-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.workflows .feed-text b { font: 600 11.5px var(--font-mono); color: var(--text); margin-right: 6px; }
+.workflows .feed li.feed-empty { grid-template-columns: 1fr; color: var(--muted); }
+
+/* ---------- 4A: Gantt ---------- */
+
+.workflows .gantt { display: grid; grid-template-columns: 236px minmax(0, 1fr); column-gap: 12px; }
+.workflows .gantt > * { min-width: 0; }
+.workflows .gantt-corner { align-self: end; padding: 0 8px 4px; }
+.workflows .axis { position: relative; height: 22px; border-bottom: 1px solid var(--border); }
+.workflows .axis span { position: absolute; bottom: 4px; transform: translateX(-50%); font: 11px var(--font-mono); color: var(--muted); white-space: nowrap; }
+.workflows .axis span.first { transform: none; }
+.workflows .axis span.last { transform: translateX(-100%); }
+.workflows .gantt-phase-label { grid-column: 1; display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 7px; align-items: center; padding: 12px 8px 4px; font-size: 12.5px; font-weight: 600; }
+.workflows .gantt-phase-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .gantt-phase-label .muted { font-weight: 400; }
+.workflows .phase-num { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--border); color: var(--muted); font-size: 11px; font-weight: 700; }
+.workflows .gantt-phase-track { grid-column: 2; position: relative; padding-top: 12px; }
+.workflows .phase-band { position: absolute; top: calc(50% + 4px); height: 4px; border-radius: 2px; background: var(--border-strong); opacity: 0.6; transition: left 0.7s linear, width 0.7s linear; }
+.workflows .phase-band.is-hidden { visibility: hidden; }
+.workflows .gantt-label { grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: 12.5px var(--font-mono); text-align: left; }
+.workflows .gantt-label .node-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .gantt-label .node-meta { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.workflows .gantt-label[data-state="pending"] .node-label { color: var(--muted); }
+.workflows .gantt-track { grid-column: 2; position: relative; z-index: 1; height: 28px; border-radius: 6px; cursor: pointer; }
+.workflows .gantt-label:hover, .workflows .gantt-track:hover { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.workflows .gantt-label.selected, .workflows .gantt-track.selected { background: var(--accent-soft); }
+.workflows .seg { position: absolute; top: 50%; height: 12px; border-radius: 4px; transform: translateY(-50%); transition: left 0.7s linear, width 0.7s linear, background-color 0.3s; }
+.workflows .seg.is-hidden { visibility: hidden; }
+.workflows .seg-run { min-width: 3px; background: var(--state-color); }
+.workflows .seg-run[data-state="running"]::after { content: ""; position: absolute; top: -3px; right: -3px; bottom: -3px; width: 6px; border-radius: 4px; background: var(--accent); opacity: 0.3; animation: wf-edge-glow 1.4s ease-in-out infinite; }
+.workflows .seg.grow-in { animation: wf-grow-in 0.45s ease-out; }
+.workflows .seg.seg-settle { animation: wf-seg-settle 0.7s ease-out; }
+.workflows .mark { position: absolute; top: 4px; bottom: 4px; z-index: 1; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--surface); opacity: 0.55; transition: left 0.7s linear; }
+.workflows .mark.fresh { animation: wf-mark-in 0.4s ease-out; }
+.workflows .gantt-grid, .workflows .gantt-now { grid-column: 2; position: relative; pointer-events: none; }
+.workflows .gantt-grid { z-index: 0; }
+.workflows .gantt-now { z-index: 2; }
+.workflows .gridline { position: absolute; top: 22px; bottom: 0; width: 1px; background: var(--border); }
+.workflows .now-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); transition: left 0.7s linear; }
+.workflows .now-line.ended { background: var(--border-strong); }
+.workflows .now-tag { position: absolute; top: 2px; left: 1px; transform: translateX(-50%); padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font: 600 10.5px/16px var(--font-mono); white-space: nowrap; }
+.workflows .now-line.ended .now-tag { background: var(--border-strong); color: var(--text); }
+
+/* ---------- 4A: side drawer ---------- */
+
+.workflows .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 20; width: 400px; display: grid; grid-template-rows: auto minmax(0, 1fr); border-left: 1px solid var(--border); background: var(--surface-raised); transform: translateX(100%); visibility: hidden; transition: transform 0.28s ease, box-shadow 0.28s, visibility 0s 0.28s; }
+.workflows.drawer-open .drawer { transform: none; visibility: visible; box-shadow: var(--shadow); transition: transform 0.28s ease, box-shadow 0.28s; }
+.workflows .panel-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px 8px 16px; border-bottom: 1px solid var(--border); }
+.workflows .panel-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.workflows .panel-body { min-height: 0; overflow: auto; padding: 14px 16px 18px; }
+
+.workflows .detail { display: grid; gap: 14px; align-content: start; min-width: 0; grid-template-areas: "head" "stats" "time" "prompt" "tools" "result" "logs" "script"; }
+.workflows .detail > * { min-width: 0; }
+.workflows .detail-top { grid-area: head; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.workflows .detail-top .state-dot { width: 11px; height: 11px; }
+.workflows .detail-label { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .detail-stats { grid-area: stats; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.workflows .detail-stats div { padding: 6px 7px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.workflows .detail-stats dt { overflow: hidden; font-size: 11px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.workflows .detail-stats dd { font: 600 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.workflows .detail-section { display: grid; gap: 6px; align-content: start; }
+.workflows .detail-section h5 { display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.workflows .detail-pre { margin: 0; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: 12px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
+.workflows .detail-pre.is-empty { color: var(--muted); }
+.workflows .detail-pre.filled { animation: wf-fade-in 0.5s ease-out; }
+.workflows .timebar { grid-area: time; display: grid; gap: 6px; }
+.workflows .timebar-track { display: grid; height: 8px; overflow: hidden; border-radius: 4px; background: var(--border); transition: grid-template-columns 0.7s linear; }
+.workflows .timebar-run { background: var(--state-color); }
+.workflows .timebar-caption { font-size: 12.5px; color: var(--muted); }
+.workflows .tool-list, .workflows .log-list { display: grid; gap: 1px; max-height: 230px; overflow: auto; align-content: start; }
+.workflows .tool-item { display: grid; grid-template-columns: 6px 100px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+.workflows .tool-item::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
+.workflows .tool-item.current { background: var(--accent-soft); }
+.workflows .tool-item.current::before { background: var(--accent); animation: wf-dot-pulse 1.4s ease-out infinite; }
+.workflows .tool-name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .tool-arg, .workflows .tool-time { overflow: hidden; font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.workflows .tool-time { color: var(--muted); font-size: 11px; }
+.workflows .log-item { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 1px 8px; border-radius: 4px; color: var(--muted); font: 11.5px/1.6 var(--font-mono); }
+.workflows .log-item span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .log-item.own { color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.workflows .empty { padding: 4px 8px; color: var(--muted); font-size: 12px; }
+.workflows .tool-item.enter, .workflows .log-item.enter { animation: wf-enter-down 0.35s ease-out; }
+.workflows .area-prompt { grid-area: prompt; }
+.workflows .area-tools { grid-area: tools; }
+.workflows .area-result { grid-area: result; }
+.workflows .area-logs { grid-area: logs; }
+
+/* ---------- keyframes ---------- */
+
+@keyframes wf-pulse-ring { 0% { transform: scale(0.5); opacity: 0.6; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes wf-blip { 0% { transform: scale(1); } 40% { transform: scale(1.7); } 100% { transform: scale(1); } }
+@keyframes wf-bump { 0% { transform: translateY(0); } 30% { transform: translateY(-3px); color: var(--accent); } 100% { transform: translateY(0); } }
+@keyframes wf-finish-ring { 0% { box-shadow: 0 0 0 0 var(--state-done); } 100% { box-shadow: 0 0 0 10px transparent; } }
+
+@keyframes wf-spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@keyframes wf-close-ring { from { stroke-dashoffset: calc(var(--ring-length) * 0.6); } to { stroke-dashoffset: 0; } }
+@keyframes wf-draw-mark { from { stroke-dashoffset: var(--mark-length); } to { stroke-dashoffset: 0; } }
+@keyframes wf-mark-pop { 0% { transform: scale(1); } 45% { transform: scale(1.14); } 100% { transform: scale(1); } }
+@keyframes wf-node-enter { from { opacity: 0.35; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes wf-nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-2px); } 60% { transform: translateX(2px); } }
+@keyframes wf-head-flash { from { background: var(--accent-soft); } }
+@keyframes wf-foot-done { from { background: var(--info-soft); } }
+@keyframes wf-foot-failed { from { background: var(--danger-soft); } }
+@keyframes wf-line-in { from { opacity: 0; background: var(--accent-soft); } to { opacity: 1; } }
+@keyframes wf-term-scroll { from { transform: translateY(1.5em); } to { transform: none; } }
+@keyframes wf-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes wf-edge-flow { to { stroke-dashoffset: -12; } }
+@keyframes wf-travel { 0% { offset-distance: 0%; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+@keyframes wf-orbit-appear { from { opacity: 0.2; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes wf-tick { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes wf-halo { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+@keyframes wf-feed-in { from { opacity: 0; transform: translateY(-6px); background: var(--accent-soft); } }
+@keyframes wf-dot-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 6px transparent; } }
+@keyframes wf-edge-glow { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.45; } }
+@keyframes wf-grow-in { from { transform: translateY(-50%) scaleY(0.2); opacity: 0.2; } to { transform: translateY(-50%) scaleY(1); opacity: 1; } }
+@keyframes wf-seg-settle { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--state-color) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+@keyframes wf-mark-in { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 0.55; } }
+@keyframes wf-enter-down { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes wf-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .workflows *, .workflows *::before, .workflows *::after { animation: none !important; transition: none !important; }
+  .workflows .flow-dot { display: none; }
+}
+
+@media (max-width: 1000px) {
+  .workflows.drawer-open .wf-page { padding-right: 24px; }
+  .workflows .drawer { width: min(400px, 100%); }
+  .workflows .c-toolbar { grid-template-columns: 1fr 1fr; }
+  .workflows .run-head { grid-template-columns: 1fr; }
+  .workflows .run-stats { grid-column: 1; grid-row: auto; }
+  .workflows .orbit { grid-template-columns: 1fr; }
+  .workflows .block-head { grid-template-columns: 1fr; }
+  .workflows .legend { display: none; }
+}

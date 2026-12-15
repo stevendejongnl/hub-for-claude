@@ -19,6 +19,8 @@ from hub_for_claude import (
     catalog, cleanup, external, files, health, inventory, projects, removal, revision, skills, sync, updates,
     usage,
 )
+from hub_for_claude.workflows.snapshot import workflow_snapshot
+from hub_for_claude.workflows.transcripts import TranscriptReader
 
 STATIC_DIRECTORY = Path(__file__).parent / "static"
 SCAN_SECONDS = 30
@@ -365,6 +367,11 @@ async def post_open_url(request):
     return JSONResponse({"opened": url})
 
 
+async def get_workflows(request):
+    state = request.app.state
+    return JSONResponse(await run_in_threadpool(workflow_snapshot, state.layout, state.transcripts))
+
+
 async def get_accounts(request):
     return JSONResponse(request.app.state.layout.account_names())
 
@@ -392,6 +399,7 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
         Route("/api/project", get_project),
         Route("/api/inventory", get_inventory),
         Route("/api/usage", get_usage),
+        Route("/api/workflows", get_workflows),
         Route("/api/tools/remove", post_remove_tool, methods=["POST"]),
         Route("/api/about", get_about),
         Route("/api/update", post_update, methods=["POST"]),
@@ -412,5 +420,6 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
     app.state.revision = None
     app.state.updater = updater or updates.offline()
     app.state.desktop = desktop or external.Desktop()
+    app.state.transcripts = TranscriptReader()
     app.state.usage = usage.UsageIndex(layout, usage_cache)
     return app

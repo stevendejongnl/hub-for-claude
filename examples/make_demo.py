@@ -160,6 +160,93 @@ def build_account(home, config_dir, account, single):
         write_index(config_dir, slug, [entry for entry in entries if entry[0] not in UNINDEXED])
 
 
+# ---------- workflow runs, for the Workflows view ----------
+
+# pid 1 always exists, so the demo sessions count as running for as long as the machine is up.
+DEMO_PID = 1
+AREAS = ("orders", "payments", "search", "accounts")
+DEMO_TOOLS = (("Read", {"file_path": "app/orders.py"}), ("Grep", {"pattern": "def total"}), ("Bash", {"command": "make test"}),
+              ("Edit", {"file_path": "app/payments.py"}), ("Glob", {"pattern": "**/*_test.py"}))
+DEMO_SCRIPT = """export const meta = {
+  name: 'shop-audit',
+  description: 'Audit the shop for bugs, verify each finding, then write a report',
+  phases: [
+    { title: 'Audit', detail: 'one auditor per area' },
+    { title: 'Verify', detail: 'try to refute each finding' },
+    { title: 'Report' },
+  ],
+}
+"""
+
+
+def stamp(moment):
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
+
+
+def agent_transcript(started, tool_count, area):
+    lines = [{"type": "user", "timestamp": stamp(started), "message": {"role": "user", "content": f"Audit the {area} area of the shop. Return findings."}}]
+    for number in range(tool_count):
+        name, arguments = DEMO_TOOLS[(number + len(area)) % len(DEMO_TOOLS)]
+        usage = {"input_tokens": 4, "cache_read_input_tokens": 18000 + 4000 * number, "cache_creation_input_tokens": 900, "output_tokens": 700}
+        content = [{"type": "tool_use", "id": f"tool{number}", "name": name, "input": arguments}]
+        moment = started + timedelta(seconds=14 * (number + 1))
+        lines.append({"type": "assistant", "timestamp": stamp(moment), "message": {"role": "assistant", "content": content, "usage": usage}})
+    return "\n".join(json.dumps(line) for line in lines) + "\n"
+
+
+def write_live_run(session_directory, now):
+    run_id = "wf_demo0001-live"
+    run_directory = session_directory / "subagents" / "workflows" / run_id
+    write_text(session_directory / "workflows" / "scripts" / f"shop-audit-{run_id}.js", DEMO_SCRIPT)
+    journal = [{"type": "launched"}]
+    plan = [("Audit", area, 6 if area != "accounts" else 3, area != "accounts") for area in AREAS]
+    plan += [("Verify", area, 2, False) for area in AREAS[:2]]
+    for number, (phase, area, tool_count, finished) in enumerate(plan):
+        agent_id = f"ademo{number:012d}"
+        label = f"{phase.lower()}:{area}"
+        started = now - timedelta(minutes=4) + timedelta(seconds=5 * number + (100 if phase == "Verify" else 0))
+        journal.append({"type": "started", "agentId": agent_id, "label": label, "phase": phase})
+        write_text(run_directory / f"agent-{agent_id}.jsonl", agent_transcript(started, tool_count, area))
+        write_text(run_directory / f"agent-{agent_id}.meta.json", json.dumps({"description": label, "workflowPhase": phase, "model": "claude-sonnet-5-5"}))
+        if finished:
+            journal.append({"type": "result", "agentId": agent_id, "result": {"findings": [{"id": f"{area}-001", "severity": "medium"}]}})
+    write_text(run_directory / "journal.jsonl", "\n".join(json.dumps(line) for line in journal) + "\n")
+
+
+def write_finished_run(session_directory, now):
+    run_id = "wf_demo0002-done"
+    started = int((now - timedelta(hours=1)).timestamp() * 1000)
+    progress = [{"type": "workflow_phase", "index": 1, "title": "Find"}, {"type": "workflow_phase", "index": 2, "title": "Fix"}]
+    for number, label in enumerate(("find:checkout", "find:emails", "fix:checkout", "fix:emails"), start=1):
+        phase = 1 if label.startswith("find") else 2
+        progress.append({"type": "workflow_agent", "index": number, "label": label, "phaseIndex": phase, "phaseTitle": ("Find", "Fix")[phase - 1],
+                         "agentId": f"adone{number:012d}", "model": "claude-opus-5-5", "state": "done", "queuedAt": started + 60000 * phase,
+                         "startedAt": started + 60000 * phase + 3000 * number, "durationMs": 90000, "tokens": 40000 + 5000 * number,
+                         "toolCalls": 8 + number, "lastToolName": "Bash", "lastToolSummary": "make test",
+                         "promptPreview": f"Do the {label} step.", "resultPreview": '{"done": true}'})
+    document = {"runId": run_id, "workflowName": "checkout-fixes", "summary": "Find and fix checkout bugs", "status": "completed",
+                "startTime": started, "durationMs": 240000, "phases": [{"title": "Find", "detail": "one finder per area"}, {"title": "Fix"}],
+                "workflowProgress": progress, "logs": ["fixed 2 of 2"]}
+    write_text(session_directory / "workflows" / f"{run_id}.json", json.dumps(document, indent=1))
+
+
+def write_session(config_dir, home, session_id, project, name, status, now, minutes_ago):
+    started = int((now - timedelta(minutes=minutes_ago)).timestamp() * 1000)
+    document = {"pid": DEMO_PID, "sessionId": session_id, "cwd": str(home / "projects" / project), "startedAt": started,
+                "kind": "interactive", "entrypoint": "cli", "name": name, "status": status, "updatedAt": started}
+    write_text(config_dir / "sessions" / f"{session_id[:8]}.json", json.dumps(document))
+    return config_dir / "projects" / slug_for(home, project) / session_id
+
+
+def write_workflows(home, root):
+    """A busy work session with a live and a finished run, and an idle personal session."""
+    now = datetime.now(timezone.utc)
+    work = write_session(root / "accounts" / "work", home, "5e55a0d1-0000-4000-8000-000000000001", "shop", "Shop audit", "busy", now, 50)
+    write_live_run(work, now)
+    write_finished_run(work, now)
+    write_session(root / "accounts" / "personal", home, "5e55a0d1-0000-4000-8000-000000000002", "blog", "Blog posts", "idle", now, 8)
+
+
 def build(destination, single):
     home = destination / "home" / "alex"
     root = home / ".claude"
@@ -169,6 +256,7 @@ def build(destination, single):
         return home, root
     for account in ("work", "personal"):
         build_account(home, root / "accounts" / account, account, False)
+    write_workflows(home, root)
     sync_all(Layout(root))
     return home, root
 
