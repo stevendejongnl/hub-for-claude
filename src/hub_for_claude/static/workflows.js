@@ -578,6 +578,7 @@ function renderWorkflows(changes) {
   updateRunEmpty(runIds);
   element("wf-run-body").hidden = workflows.focusRunId === null;
   if (workflows.focusRunId !== null) renderFocusedRun(changes);
+  if (isIdeOpen()) renderIde();
 }
 
 /* ---------- session cards ---------- */
@@ -2119,6 +2120,7 @@ function closeAgentDrawer() {
   drawer.inert = true;
   workflows.agentId = null;
   markSelection();
+  if (isIdeOpen()) closeIde();
 }
 
 function markSelection() {
@@ -2241,15 +2243,26 @@ function handleWorkflowClick(event) {
   const action = target.dataset.action;
   if (action === "open-agent") openAgentByHand(target.dataset.agent);
   else if (action === "close-detail") closeAgentDrawerByHand();
+  else if (action === "open-ide") openIde();
   else if (action === "toggle-follow") setFollow(!workflows.follow);
   else if (action === "toggle-newest-first") setNewestFirst(!workflows.newestFirst);
   else if (action === "pick-run") focusRun(target.dataset.run);
   else if (action === "set-view") chooseWorkflowView(target.dataset.view);
 }
 
-// Runs before the page-wide key handler, so Escape closes the drawer and nothing else.
+// Runs before the page-wide key handler, so Escape closes the IDE view or the drawer and nothing else.
+// With the drawer open, i opens the IDE view of its agent.
 function handleWorkflowKeys(event) {
   if (!isWorkflowsShown()) return;
+  if (handleIdeKeys(event)) {
+    event.stopPropagation();
+    return;
+  }
+  if (event.key === "i" && workflows.agentId !== null && !isTyping(event) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.stopPropagation();
+    openIde();
+    return;
+  }
   if (event.key === "Escape" && workflows.agentId !== null) {
     event.stopPropagation();
     closeAgentDrawerByHand();

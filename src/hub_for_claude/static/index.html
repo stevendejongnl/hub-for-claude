@@ -7,6 +7,7 @@
   <title>Hub for Claude</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/workflows.css">
+  <link rel="stylesheet" href="/static/workflows-ide.css">
   <link rel="stylesheet" href="/static/loading.css">
   <script src="/static/boot.js"></script>
 </head>
@@ -377,10 +378,13 @@
       <aside id="wf-drawer" class="drawer" aria-label="Agent details" aria-hidden="true" inert>
         <div class="panel-bar">
           <span class="panel-title">Agent</span>
+          <button type="button" class="ghost" data-action="open-ide" title="Watch this agent's file changes and commands (i)">IDE view</button>
           <button type="button" class="ghost" data-action="close-detail">Close</button>
         </div>
         <div id="wf-drawer-body" class="panel-body"></div>
       </aside>
+
+      <section id="wf-ide" class="ide" aria-label="IDE view of the agent" hidden></section>
     </main>
   </div>
 
@@ -430,6 +434,7 @@
   <script src="/static/loading.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/workflows.js"></script>
+  <script src="/static/workflows-ide.js"></script>
   <script src="/static/skill_maker.js"></script>
   <script src="/static/editors.js"></script>
   <script src="/static/palette.js"></script>

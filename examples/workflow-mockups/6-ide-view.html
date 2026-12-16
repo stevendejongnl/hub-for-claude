@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Part 6: IDE view - Workflow mockups</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+* { box-sizing: border-box; }
+h1, h2, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+
+:root {
+  --syn-keyword: #8a3fb0;
+  --syn-string: #2f7d4f;
+  --syn-comment: #8a8a82;
+  --syn-number: #a8641f;
+  --syn-decorator: #3f5fc4;
+  --term-background: #fbfbf9;
+}
+:root[data-theme="dark"] {
+  --syn-keyword: #c79bf0;
+  --syn-string: #8fd1a5;
+  --syn-comment: #7d7d75;
+  --syn-number: #e2a766;
+  --syn-decorator: #8aa4f0;
+  --term-background: #181816;
+}
+
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: auto minmax(0, 1fr); font: 14px/1.45 var(--font-body); -webkit-font-smoothing: antialiased; }
+
+button { padding: 5px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--muted); }
+
+/* ---------- mockup chrome (not part of the design) ---------- */
+
+.chrome { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.chrome h1 { font-size: 15px; }
+.chrome .group { display: grid; grid-auto-flow: column; gap: 6px; align-items: center; }
+.chrome .hint { font-size: 12.5px; color: var(--muted); }
+.stage { min-height: 0; padding: 16px 20px 20px; display: grid; }
+
+/* ---------- shared parts ---------- */
+
+.pane { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.pane-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--border); background: var(--surface-raised); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.pane-title .right { font-weight: 500; letter-spacing: 0; text-transform: none; font-family: var(--font-mono); }
+
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; overflow: hidden; border-bottom: 1px solid var(--border); background: var(--surface-raised); font: 12.5px var(--font-mono); }
+.tab { display: grid; grid-auto-flow: column; gap: 6px; align-items: center; padding: 6px 14px; border-right: 1px solid var(--border); color: var(--muted); }
+.tab.active { background: var(--surface); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+.tab .flag { font-size: 11px; font-weight: 700; }
+.flag.M { color: var(--warning); }
+.flag.A { color: var(--personal); }
+.flag.S { color: var(--shared); }
+.flag.R { color: var(--muted); }
+
+.editor { position: relative; min-height: 0; overflow: auto; padding: 6px 0 40px; font: 13px/1.6 var(--font-mono); background: var(--surface); }
+.row { display: grid; grid-template-columns: 4px 46px minmax(0, 1fr); column-gap: 10px; white-space: pre; }
+.row .sign { align-self: stretch; }
+.row .num { text-align: right; color: var(--muted); opacity: 0.7; user-select: none; }
+.row.add .sign { background: var(--personal); }
+.row.mod .sign { background: var(--warning); }
+.row.range { background: var(--info-soft); }
+.row.cur { background: var(--accent-soft); }
+.row.cur .num { color: var(--accent); opacity: 1; }
+.row.del { background: var(--danger-soft); }
+.row.del .sign { background: var(--danger); }
+.row.del .code { color: var(--danger); }
+.row.new { background: color-mix(in srgb, var(--personal-soft) 80%, transparent); }
+.row.new .sign { background: var(--personal); }
+.row.typing .code::after { content: ""; display: inline-block; width: 7px; height: 1.1em; margin-left: 1px; vertical-align: -0.2em; background: var(--accent); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.editor-empty { padding: 40px; color: var(--muted); font-family: var(--font-body); text-align: center; }
+
+.kw { color: var(--syn-keyword); }
+.str { color: var(--syn-string); }
+.com { color: var(--syn-comment); font-style: italic; }
+.numlit { color: var(--syn-number); }
+.dec { color: var(--syn-decorator); }
+
+.term { min-height: 0; overflow: auto; padding: 8px 12px 12px; font: 12.5px/1.55 var(--font-mono); background: var(--term-background); white-space: pre-wrap; word-break: break-word; }
+.term .line { min-height: 1.55em; }
+.term .prompt { color: var(--accent); font-weight: 700; }
+.term .cmd { color: var(--text); }
+.term .out { color: var(--text); opacity: 0.88; }
+.term .err { color: var(--danger); }
+.term .ok { color: var(--personal); }
+.term .note { color: var(--muted); font-style: italic; }
+.term .tool { color: var(--shared); font-weight: 700; }
+.term .exit { display: inline-block; margin-top: 2px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; }
+.term .exit.good { background: var(--personal-soft); color: var(--personal); }
+.term .exit.bad { background: var(--danger-soft); color: var(--danger); }
+.term .running { color: var(--warning); }
+.term .cursor::after { content: ""; display: inline-block; width: 7px; height: 1.1em; vertical-align: -0.2em; background: var(--text); animation: blink 1s steps(1) infinite; }
+.term .gap { height: 8px; }
+
+.statusline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 0 0 0; font: 12px var(--font-mono); background: var(--surface-raised); border-top: 1px solid var(--border); }
+.statusline .mode { padding: 3px 10px; font-weight: 700; color: var(--accent-text); background: var(--accent); }
+.statusline .mode.INSERT { background: var(--personal); }
+.statusline .mode.TERMINAL { background: var(--warning); }
+.statusline .mode.REPLAY { background: var(--muted); }
+.statusline .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statusline .right { display: grid; grid-auto-flow: column; gap: 14px; padding-right: 10px; color: var(--muted); }
+
+.tool-badge { display: inline-grid; place-items: center; min-width: 46px; padding: 1px 6px; border-radius: 6px; font: 700 11px var(--font-mono); background: var(--surface-raised); border: 1px solid var(--border); color: var(--muted); }
+.tool-badge.Edit, .tool-badge.Write { color: var(--personal); border-color: color-mix(in srgb, var(--personal) 35%, transparent); }
+.tool-badge.Bash { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 35%, transparent); }
+.tool-badge.Read, .tool-badge.Grep { color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
+
+/* ---------- variant A: split, like Neovim with a terminal split ---------- */
+
+.ide-a { display: grid; grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 38%) auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; min-height: 0; }
+.ide-a .agentbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.ide-a .agentbar .name { font-weight: 650; }
+.ide-a .agentbar .now { font: 12.5px var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ide-a .editor-wrap { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.ide-a .term { border-top: 1px solid var(--border); }
+.ide-a .termline { border-top: 1px solid var(--border); }
+
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); animation: pulse 1.6s infinite; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* ---------- variant B: workspace with file tree, tool feed and replay scrubber ---------- */
+
+.ide-b { display: grid; grid-template-columns: 230px minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr) minmax(0, 36%) auto; grid-template-areas: "tree editor feed" "tree term feed" "scrub scrub scrub"; gap: 10px; min-height: 0; }
+.ide-b .area-tree { grid-area: tree; }
+.ide-b .area-editor { grid-area: editor; grid-template-rows: auto auto minmax(0, 1fr); }
+.ide-b .area-term { grid-area: term; }
+.ide-b .area-feed { grid-area: feed; }
+.ide-b .area-scrub { grid-area: scrub; }
+
+.tree { overflow: auto; padding: 8px 0; font: 12.5px/1.7 var(--font-mono); }
+.tree .dir { padding: 4px 12px 0; color: var(--muted); }
+.tree .file { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 0 12px 0 26px; }
+.tree .file.active { background: var(--accent-soft); color: var(--accent); }
+.tree .legend { display: grid; gap: 2px; margin: 14px 12px 0; padding-top: 10px; border-top: 1px solid var(--border); font: 11.5px var(--font-body); color: var(--muted); }
+
+.feed { overflow: auto; padding: 6px; display: grid; align-content: start; gap: 4px; }
+.feed-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; font-size: 12.5px; }
+.feed-item:hover { border-color: var(--border-strong); }
+.feed-item.current { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.feed-item .summary { font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed-item .meta { font: 11.5px var(--font-mono); color: var(--muted); }
+.feed-item .meta.bad { color: var(--danger); }
+.feed-item .meta.good { color: var(--personal); }
+
+.scrub { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.scrub .track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.scrub .tick { height: 22px; border-radius: 5px; background: var(--border); display: grid; place-items: center; font: 700 10px var(--font-mono); color: transparent; cursor: pointer; }
+.scrub .tick.done { background: color-mix(in srgb, var(--info) 45%, var(--surface)); color: var(--surface); }
+.scrub .tick.bad { background: color-mix(in srgb, var(--danger) 60%, var(--surface)); color: var(--surface); }
+.scrub .tick.current { background: var(--accent); color: var(--accent-text); }
+.live-pill { display: inline-grid; grid-auto-flow: column; gap: 6px; align-items: center; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 650; }
+
+/* Sidebars collapse to a 34px rail. The rail keeps a vertical label and a count, so nothing hides silently. */
+.ide-b { transition: grid-template-columns 0.2s ease; }
+.ide-b.hide-tree { grid-template-columns: 34px minmax(0, 1fr) 320px; }
+.ide-b.hide-feed { grid-template-columns: 230px minmax(0, 1fr) 34px; }
+.ide-b.hide-tree.hide-feed { grid-template-columns: 34px minmax(0, 1fr) 34px; }
+.ide-b .pane-title .collapse { padding: 0 6px; border: 0; background: transparent; color: var(--muted); font: 700 13px var(--font-mono); line-height: 1.4; }
+.ide-b .pane-title .collapse:hover { color: var(--accent); }
+.ide-b .pane-title .title-tools { display: grid; grid-auto-flow: column; gap: 8px; align-items: center; }
+.ide-b .rail { display: none; }
+.ide-b.hide-tree .area-tree > :not(.rail), .ide-b.hide-feed .area-feed > :not(.rail) { display: none; }
+.ide-b.hide-tree .area-tree, .ide-b.hide-feed .area-feed { grid-template-rows: minmax(0, 1fr); }
+.ide-b.hide-tree .area-tree .rail, .ide-b.hide-feed .area-feed .rail { display: grid; grid-template-rows: auto auto minmax(0, 1fr); justify-items: center; gap: 10px; padding: 8px 0; border: 0; border-radius: 0; background: var(--surface-raised); color: var(--muted); cursor: pointer; }
+.ide-b .rail:hover { color: var(--accent); }
+.ide-b .rail .arrow { font: 700 13px var(--font-mono); }
+.ide-b .rail .count { font: 700 11px var(--font-mono); padding: 1px 5px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.ide-b .rail .label { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.ide-b .area-feed .rail .label { transform: rotate(180deg); }
+.ide-b .area-editor .pane-title .toggles { display: grid; grid-auto-flow: column; gap: 4px; }
+.ide-b .area-editor .pane-title .toggles button { padding: 0 7px; font: 600 11px var(--font-body); letter-spacing: 0; text-transform: none; }
+
+/* ---------- variant C: one focus pane inside the side drawer ---------- */
+
+.ide-c { display: grid; grid-template-columns: minmax(0, 1fr) 480px; gap: 0; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.ghost-page { display: grid; align-content: start; gap: 14px; padding: 20px; background: var(--background); opacity: 0.55; }
+.ghost-page .gbar { height: 14px; border-radius: 6px; background: var(--border); }
+.ghost-page .grow { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; align-items: center; }
+.ghost-page .glabel { height: 10px; border-radius: 4px; background: var(--border-strong); }
+.drawer { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; min-height: 0; border-left: 1px solid var(--border); background: var(--surface); }
+.drawer-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 14px 16px 10px; border-bottom: 1px solid var(--border); }
+.drawer-head .name { font-weight: 650; font-size: 15px; }
+.drawer-head .sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.drawer-now { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.drawer-now .summary { font-family: var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.segmented { display: grid; grid-auto-flow: column; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
+.segmented button { border: 0; border-radius: 0; padding: 3px 10px; font-size: 12px; }
+.focus-pane { min-height: 0; display: grid; }
+.focus-pane .editor-wrap { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.focus-pane .editor { font-size: 12.5px; }
+.focus-pane .row { grid-template-columns: 4px 34px minmax(0, 1fr); column-gap: 8px; }
+.ticker { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 16px; border-top: 1px solid var(--border); background: var(--term-background); font: 12px var(--font-mono); }
+.ticker .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 10px 16px 14px; border-top: 1px solid var(--border); }
+.strip .chip { display: grid; place-items: center; height: 26px; border-radius: 6px; font: 700 11px var(--font-mono); background: var(--surface-raised); border: 1px solid var(--border); color: var(--muted); cursor: pointer; }
+.strip .chip.done { color: var(--text); }
+.strip .chip.bad { border-color: var(--danger); color: var(--danger); }
+.strip .chip.current { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+</style>
+</head>
+<body>
+<header class="chrome">
+  <h1>6. IDE view</h1>
+  <div class="group" id="variant-switch">
+    <button data-variant="a">A: Split</button>
+    <button data-variant="b">B: Workspace</button>
+    <button data-variant="c">C: Focus drawer</button>
+  </div>
+  <span class="hint">Simulated agent "fix-basket-total": Read, Grep, Edit, Write, Bash (pytest fails), Edit, Bash (pytest passes), Bash with a heredoc.</span>
+  <div class="group">
+    <button id="play">Pause</button>
+    <button id="restart">Restart</button>
+    <button id="speed">1x</button>
+  </div>
+  <button id="theme">Dark</button>
+</header>
+<main class="stage" id="stage"></main>
+
+<template id="variant-a">
+  <section class="ide-a">
+    <div class="agentbar">
+      <span class="dot"></span>
+      <span><span class="name">fix-basket-total</span> <span class="muted">· phase Fix · session hub-demo</span></span>
+      <span class="now" data-part="now"></span>
+    </div>
+    <div class="editor-wrap">
+      <div class="tabs" data-part="tabs"></div>
+      <div class="editor" data-part="editor"></div>
+    </div>
+    <div class="statusline" data-part="status"></div>
+    <div class="term" data-part="term"></div>
+    <div class="statusline termline" data-part="termstatus"></div>
+  </section>
+</template>
+
+<template id="variant-b">
+  <section class="ide-b">
+    <div class="pane area-tree">
+      <button class="rail" data-toggle="tree" title="Show files touched ( [ )"><span class="arrow">&gt;</span><span class="count" data-part="treecount"></span><span class="label">Files touched</span></button>
+      <div class="pane-title"><span>Files touched</span><button class="collapse" data-toggle="tree" title="Hide files touched ( [ )">&lt;</button></div>
+      <div class="tree" data-part="tree"></div>
+    </div>
+    <div class="pane area-editor">
+      <div class="pane-title"><span>Editor</span><span class="title-tools"><span class="right" data-part="editorinfo"></span><span class="toggles"><button data-toggle="tree" data-part="treetoggle"></button><button data-toggle="feed" data-part="feedtoggle"></button></span></span></div>
+      <div class="tabs" data-part="tabs"></div>
+      <div class="editor" data-part="editor"></div>
+    </div>
+    <div class="pane area-term">
+      <div class="pane-title"><span>Terminal</span><span class="right" data-part="terminfo"></span></div>
+      <div class="term" data-part="term"></div>
+    </div>
+    <div class="pane area-feed">
+      <button class="rail" data-toggle="feed" title="Show tool calls ( ] )"><span class="arrow">&lt;</span><span class="count" data-part="feedcount"></span><span class="label">Tool calls</span></button>
+      <div class="pane-title"><span>Tool calls, newest first</span><span class="title-tools"><span class="right" data-part="count"></span><button class="collapse" data-toggle="feed" title="Hide tool calls ( ] )">&gt;</button></span></div>
+      <ol class="feed" data-part="feed"></ol>
+    </div>
+    <div class="area-scrub" data-part="scrub"></div>
+  </section>
+</template>
+
+<template id="variant-c">
+  <section class="ide-c">
+    <div class="ghost-page" data-part="ghost"></div>
+    <aside class="drawer">
+      <div class="drawer-head">
+        <span class="name">fix-basket-total</span>
+        <span class="live-pill"><span class="dot"></span>Live</span>
+        <span class="sub">Phase Fix · 41k tokens · started 21:31</span>
+      </div>
+      <div class="drawer-now" data-part="dnow"></div>
+      <div class="focus-pane" data-part="focus"></div>
+      <div class="ticker" data-part="ticker"></div>
+      <div class="strip" data-part="strip"></div>
+    </aside>
+  </section>
+</template>
+
+<script>
+const BASKET = "src/shop/basket.py";
+const TEST = "src/shop/basket_test.py";
+const HEREDOC = "heredoc-1.py";
+
+const BASKET_SOURCE = `from dataclasses import dataclass, field
+from decimal import Decimal
+
+
+@dataclass
+class Line:
+    sku: str
+    quantity: int
+    unit_price: Decimal
+
+
+@dataclass
+class Basket:
+    lines: list[Line] = field(default_factory=list)
+
+    def add(self, line):
+        self.lines.append(line)
+
+    def total(self):
+        return sum(line.unit_price for line in self.lines)
+
+    def is_empty(self):
+        return not self.lines`;
+
+const TEST_SOURCE = `from decimal import Decimal
+
+from shop.basket import Basket, Line
+
+
+def test_total_counts_quantity():
+    basket = Basket()
+    basket.add(Line("A-1", 3, Decimal("2.50")))
+    assert basket.total() == Decimal("7.50")
+
+
+def test_empty_basket_total_is_zero():
+    assert Basket().total() == Decimal("0")
+
+
+def test_total_is_rounded_to_cents():
+    basket = Basket()
+    basket.add(Line("B-2", 3, Decimal("0.333")))
+    assert basket.total() == Decimal("1.00")
+
+
+def test_discount_line_lowers_total():
+    basket = Basket()
+    basket.add(Line("A-1", 2, Decimal("5.00")))
+    basket.add(Line("DISCOUNT", 1, Decimal("-1.00")))
+    assert basket.total() == Decimal("9.00")`;
+
+const HEREDOC_BODY = `from decimal import Decimal
+from shop.basket import Basket, Line
+
+basket = Basket()
+for sku, quantity, price in [("A-1", 2, "4.99"), ("B-2", 3, "0.333")]:
+    basket.add(Line(sku, quantity, Decimal(price)))
+print(basket.total())`;
+
+const FAILED_OUTPUT = `..F.                                                     [100%]
+=================================== FAILURES ===================================
+_______________________ test_total_is_rounded_to_cents ________________________
+
+    def test_total_is_rounded_to_cents():
+        basket = Basket()
+        basket.add(Line("B-2", 3, Decimal("0.333")))
+>       assert basket.total() == Decimal("1.00")
+E       AssertionError: assert Decimal('0.999') == Decimal('1.00')
+
+src/shop/basket_test.py:19: AssertionError
+FAILED src/shop/basket_test.py::test_total_is_rounded_to_cents
+1 failed, 3 passed in 0.21s`;
+
+const EVENTS = [
+  { tool: "Read", path: BASKET, from: 1, to: 23, summary: BASKET, at: "21:31:04" },
+  { tool: "Grep", pattern: "def total", summary: '"def total" in src/', at: "21:31:09",
+    results: ["src/shop/basket.py:19:    def total(self):", "src/shop/invoice.py:42:    def total_with_tax(self):", "src/shop/report.py:17:def total_per_day(rows):"] },
+  { tool: "Edit", path: BASKET, summary: BASKET, at: "21:31:20",
+    old: "        return sum(line.unit_price for line in self.lines)",
+    new: `        return sum(
+            (line.unit_price * line.quantity for line in self.lines),
+            Decimal("0"),
+        )` },
+  { tool: "Write", path: TEST, content: TEST_SOURCE, summary: TEST, at: "21:31:41" },
+  { tool: "Bash", command: "uv run pytest src/shop -q", output: FAILED_OUTPUT, exit: 1, seconds: 2.1, summary: "uv run pytest src/shop -q", at: "21:31:52" },
+  { tool: "Edit", path: BASKET, summary: BASKET, at: "21:32:10",
+    old: `        return sum(
+            (line.unit_price * line.quantity for line in self.lines),
+            Decimal("0"),
+        )`,
+    new: `        total = sum(
+            (line.unit_price * line.quantity for line in self.lines),
+            Decimal("0"),
+        )
+        return total.quantize(Decimal("0.01"))` },
+  { tool: "Bash", command: "uv run pytest src/shop -q", output: "....                                                     [100%]\n4 passed in 0.18s", exit: 0, seconds: 1.8, summary: "uv run pytest src/shop -q", at: "21:32:16" },
+  { tool: "Bash", command: "python - <<'EOF'", heredoc: HEREDOC_BODY, output: "10.98", exit: 0, seconds: 0.4, summary: "python - <<'EOF' (7 lines)", at: "21:32:30" },
+];
+
+/* ---------- state ---------- */
+
+function freshState() {
+  return {
+    files: {}, tabs: [], active: null, overlay: null, cursor: null, range: null,
+    mode: "NORMAL", term: [], running: null, current: -1, finished: [], pane: "editor", pinned: null,
+  };
+}
+let state = freshState();
+let paused = false;
+let speed = 1;
+let runId = 0;
+let instant = false;
+const params = new URLSearchParams(location.search);
+let variant = params.get("v") || "a";
+const hidden = new Set((params.get("hide") || "").split(",").filter(Boolean));
+
+/* ---------- helpers ---------- */
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+const TOKEN = /(#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(@\w+)|\b(def|class|return|from|import|for|in|not|assert|if|else|None|True|False|and|or|print)\b|\b(\d+(?:\.\d+)?)\b/g;
+const TOKEN_CLASS = ["", "com", "str", "dec", "kw", "numlit"];
+
+function highlight(text) {
+  let html = "";
+  let last = 0;
+  for (const match of text.matchAll(TOKEN)) {
+    html += escapeHtml(text.slice(last, match.index));
+    const group = match.findIndex((value, index) => index > 0 && value !== undefined);
+    html += `<span class="${TOKEN_CLASS[group]}">${escapeHtml(match[0])}</span>`;
+    last = match.index + match[0].length;
+  }
+  return html + escapeHtml(text.slice(last));
+}
+
+function lineDiff(oldLines, newLines) {
+  const table = oldLines.map(() => new Array(newLines.length + 1).fill(0));
+  table.push(new Array(newLines.length + 1).fill(0));
+  for (let i = oldLines.length - 1; i >= 0; i--) {
+    for (let j = newLines.length - 1; j >= 0; j--) {
+      table[i][j] = oldLines[i] === newLines[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+    }
+  }
+  const operations = [];
+  let i = 0;
+  let j = 0;
+  while (i < oldLines.length || j < newLines.length) {
+    if (i < oldLines.length && j < newLines.length && oldLines[i] === newLines[j]) { operations.push({ kind: "same", text: oldLines[i] }); i++; j++; }
+    else if (i < oldLines.length && (j === newLines.length || table[i + 1][j] >= table[i][j + 1])) { operations.push({ kind: "del", text: oldLines[i] }); i++; }
+    else { operations.push({ kind: "add", text: newLines[j] }); j++; }
+  }
+  return operations;
+}
+
+class Cancelled extends Error {}
+
+function wait(ms, id) {
+  if (id !== runId) return Promise.reject(new Cancelled());
+  if (instant) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    let left = ms / speed;
+    const timer = setInterval(() => {
+      if (id !== runId) { clearInterval(timer); reject(new Cancelled()); return; }
+      if (!paused) left -= 40;
+      if (left <= 0) { clearInterval(timer); resolve(); }
+    }, 40);
+  });
+}
+
+function openFile(path, lines, flag) {
+  if (!state.files[path]) state.files[path] = { lines, marks: {}, flag };
+  if (!state.tabs.includes(path)) state.tabs.push(path);
+  state.active = path;
+}
+
+function setFlag(path, flag) {
+  const file = state.files[path];
+  if (file.flag === "R" || !file.flag) file.flag = flag;
+}
+
+function termPush(kind, text) {
+  state.term.push({ kind, text });
+  state.term = state.term.slice(-160);
+}
+
+function autoPane(pane) {
+  state.pane = state.pinned || pane;
+}
+
+/* ---------- event players ---------- */
+
+async function playRead(event, pause) {
+  openFile(event.path, BASKET_SOURCE.split("\n"), "R");
+  autoPane("editor");
+  state.mode = "NORMAL";
+  state.range = [event.from, event.to];
+  state.cursor = event.from;
+  render();
+  for (let line = event.from; line <= event.to; line += 2) {
+    state.cursor = line;
+    render();
+    await pause(45);
+  }
+  await pause(500);
+  state.range = null;
+}
+
+async function playGrep(event, pause) {
+  autoPane("terminal");
+  termPush("tool", `Grep  ${event.pattern}`);
+  render();
+  await pause(300);
+  for (const result of event.results) {
+    termPush("out", result);
+    render();
+    await pause(140);
+  }
+  termPush("gap", "");
+  openFile(BASKET, BASKET_SOURCE.split("\n"), "R");
+  state.cursor = 19;
+  render();
+  await pause(500);
+}
+
+async function playEdit(event, pause) {
+  const file = state.files[event.path];
+  state.active = event.path;
+  autoPane("editor");
+  const oldLines = event.old.split("\n");
+  const start = file.lines.findIndex((line, index) => oldLines.every((oldLine, offset) => file.lines[index + offset] === oldLine));
+  const operations = lineDiff(oldLines, event.new.split("\n"));
+  state.cursor = start + 1;
+  state.overlay = { start, oldLength: oldLines.length, operations, shown: 0, typing: -1 };
+  state.mode = "NORMAL";
+  render();
+  await pause(700);
+  state.mode = "INSERT";
+  const added = operations.filter((operation) => operation.kind === "add").length;
+  for (let index = 1; index <= added; index++) {
+    state.overlay.shown = index;
+    state.overlay.typing = index - 1;
+    render();
+    await pause(260);
+  }
+  state.overlay.typing = -1;
+  render();
+  await pause(800);
+  const newLines = event.new.split("\n");
+  file.lines.splice(start, oldLines.length, ...newLines);
+  let lineNumber = start;
+  for (const operation of operations) {
+    if (operation.kind === "del") continue;
+    lineNumber++;
+    if (operation.kind === "add") file.marks[lineNumber] = "mod";
+  }
+  setFlag(event.path, "M");
+  state.overlay = null;
+  state.mode = "NORMAL";
+}
+
+async function playWrite(event, pause) {
+  openFile(event.path, [], "A");
+  autoPane("editor");
+  const file = state.files[event.path];
+  state.mode = "INSERT";
+  for (const line of event.content.split("\n")) {
+    file.lines.push(line);
+    file.marks[file.lines.length] = "add";
+    state.cursor = file.lines.length;
+    render();
+    await pause(70);
+  }
+  state.mode = "NORMAL";
+  await pause(400);
+}
+
+async function typeCommand(command, pause) {
+  termPush("cmd", "");
+  const entry = state.term[state.term.length - 1];
+  for (let index = 1; index <= command.length; index += 2) {
+    entry.text = command.slice(0, index);
+    render();
+    await pause(18);
+  }
+  entry.text = command;
+}
+
+async function playBash(event, pause) {
+  if (event.heredoc) {
+    openFile(HEREDOC, [], "S");
+    autoPane("editor");
+    state.mode = "INSERT";
+    const file = state.files[HEREDOC];
+    for (const line of event.heredoc.split("\n")) {
+      file.lines.push(line);
+      state.cursor = file.lines.length;
+      render();
+      await pause(90);
+    }
+    state.mode = "NORMAL";
+    await pause(500);
+  }
+  autoPane("terminal");
+  state.mode = "TERMINAL";
+  await typeCommand(event.command, pause);
+  if (event.heredoc) {
+    termPush("note", `  ... ${event.heredoc.split("\n").length} lines, shown in the editor as ${HEREDOC}`);
+    termPush("cont", "EOF");
+  }
+  state.running = { seconds: 0 };
+  render();
+  const steps = Math.max(2, Math.round(event.seconds * 4));
+  for (let step = 1; step <= steps; step++) {
+    await pause(250);
+    state.running.seconds = step / 4;
+    render();
+  }
+  state.running = null;
+  for (const line of event.output.split("\n")) {
+    termPush(lineKind(line), line);
+    render();
+    await pause(35);
+  }
+  termPush("exit", `exit ${event.exit} · ${event.seconds}s`);
+  termPush("gap", "");
+  state.mode = "NORMAL";
+  render();
+  await pause(900);
+}
+
+function lineKind(line) {
+  if (/^(E |FAILED|>|=+ FAILURES)/.test(line) || / failed/.test(line)) return "err";
+  if (/ passed in /.test(line)) return "ok";
+  return "out";
+}
+
+const PLAYERS = { Read: playRead, Grep: playGrep, Edit: playEdit, Write: playWrite, Bash: playBash };
+
+async function play(id, upTo) {
+  const pause = (ms) => wait(ms, id);
+  try {
+    for (let index = 0; index < EVENTS.length; index++) {
+      state.current = index;
+      render();
+      await PLAYERS[EVENTS[index].tool](EVENTS[index], pause);
+      state.finished.push(index);
+      render();
+      if (upTo !== undefined && index === upTo) {
+        instant = false;
+        paused = true;
+        render();
+        syncChrome();
+        holdAfterJump();
+        if (!params.get("then")) return;
+      }
+      await pause(500);
+    }
+    await pause(4000);
+    restart();
+  } catch (error) {
+    if (!(error instanceof Cancelled)) throw error;
+  }
+}
+
+function restart(upTo) {
+  runId++;
+  state = freshState();
+  instant = upTo !== undefined;
+  if (instant) paused = false;
+  render();
+  play(runId, upTo);
+}
+
+/* ---------- rendering ---------- */
+
+function editorRows() {
+  const file = state.files[state.active];
+  if (!file) return null;
+  const rows = [];
+  const overlay = state.overlay;
+  const push = (number, text, kind) => rows.push({ number, text, kind });
+  if (!overlay) {
+    file.lines.forEach((text, index) => push(index + 1, text, file.marks[index + 1] || ""));
+    return rows;
+  }
+  file.lines.slice(0, overlay.start).forEach((text, index) => push(index + 1, text, file.marks[index + 1] || ""));
+  let number = overlay.start;
+  let addIndex = 0;
+  for (const operation of overlay.operations) {
+    if (operation.kind === "del") { push("", operation.text, "del"); continue; }
+    if (operation.kind === "add") {
+      if (addIndex >= overlay.shown) { addIndex++; continue; }
+      number++;
+      push(number, operation.text, addIndex === overlay.typing ? "new typing" : "new");
+      addIndex++;
+      continue;
+    }
+    number++;
+    push(number, operation.text, "");
+  }
+  file.lines.slice(overlay.start + overlay.oldLength).forEach((text) => { number++; push(number, text, ""); });
+  return rows;
+}
+
+function renderEditor(element) {
+  const rows = editorRows();
+  if (!rows) { element.innerHTML = `<div class="editor-empty">No file open yet</div>`; return; }
+  element.innerHTML = rows.map((row) => {
+    const classes = ["row", row.kind];
+    if (state.range && row.number >= state.range[0] && row.number <= state.range[1]) classes.push("range");
+    if (row.number === state.cursor && !state.overlay) classes.push("cur");
+    return `<div class="${classes.join(" ")}"><span class="sign"></span><span class="num">${row.number}</span><span class="code">${highlight(row.text) || " "}</span></div>`;
+  }).join("");
+  const target = element.querySelector(".row.typing, .row.new:last-of-type, .row.del, .row.cur");
+  if (target) element.scrollTop = Math.max(0, target.offsetTop - element.clientHeight / 3);
+}
+
+function renderTabs(element) {
+  element.innerHTML = state.tabs.map((path) => {
+    const file = state.files[path];
+    const name = path.split("/").pop();
+    return `<span class="tab ${path === state.active ? "active" : ""}">${escapeHtml(name)}<span class="flag ${file.flag}">${file.flag}</span></span>`;
+  }).join("");
+}
+
+function renderTerm(element) {
+  const lines = state.term.map((entry, index) => {
+    const last = index === state.term.length - 1;
+    if (entry.kind === "cmd") return `<div class="line"><span class="prompt">$ </span><span class="cmd ${last && !state.running && state.mode === "TERMINAL" ? "cursor" : ""}">${escapeHtml(entry.text)}</span></div>`;
+    if (entry.kind === "cont") return `<div class="line"><span class="prompt">&gt; </span><span class="cmd">${escapeHtml(entry.text)}</span></div>`;
+    if (entry.kind === "gap") return `<div class="gap"></div>`;
+    if (entry.kind === "tool") return `<div class="line"><span class="tool">${escapeHtml(entry.text)}</span></div>`;
+    if (entry.kind === "exit") return `<div class="line"><span class="exit ${entry.text.startsWith("exit 0") ? "good" : "bad"}">${escapeHtml(entry.text)}</span></div>`;
+    return `<div class="line ${entry.kind}">${escapeHtml(entry.text) || " "}</div>`;
+  });
+  if (state.running) lines.push(`<div class="line running">running ${state.running.seconds.toFixed(1)}s</div>`);
+  if (!lines.length) lines.push(`<div class="line note">No commands yet</div>`);
+  element.innerHTML = lines.join("");
+  element.scrollTop = element.scrollHeight;
+}
+
+function currentEvent() {
+  return EVENTS[state.current];
+}
+
+function nowLabel() {
+  const event = currentEvent();
+  if (!event) return "starting";
+  return `${event.tool}  ${event.summary}`;
+}
+
+function renderStatus(element) {
+  const file = state.files[state.active];
+  const lines = file ? file.lines.length : 0;
+  element.innerHTML = `<span class="mode ${state.mode}">${state.mode}</span><span class="file">${escapeHtml(state.active || "[No Name]")}${file && file.flag !== "R" ? " [+]" : ""}</span><span class="right"><span>python</span><span>Ln ${state.cursor || 0}/${lines}</span></span>`;
+}
+
+function renderTermStatus(element) {
+  const last = [...state.term].reverse().find((entry) => entry.kind === "exit");
+  element.innerHTML = `<span class="mode ${state.running ? "TERMINAL" : "REPLAY"}">${state.running ? "RUN" : "TERM"}</span><span class="file">term://~/shop</span><span class="right"><span>${last ? escapeHtml(last.text) : ""}</span></span>`;
+}
+
+function badge(tool) {
+  return `<span class="tool-badge ${tool}">${tool}</span>`;
+}
+
+function eventMeta(index) {
+  const event = EVENTS[index];
+  if (!state.finished.includes(index)) return `<span class="meta">running</span>`;
+  if (event.tool === "Bash") return `<span class="meta ${event.exit ? "bad" : "good"}">exit ${event.exit}</span>`;
+  return `<span class="meta">${event.at}</span>`;
+}
+
+function renderFeed(element) {
+  const started = EVENTS.map((event, index) => index).filter((index) => index <= state.current).reverse();
+  element.innerHTML = started.map((index) => `<li class="feed-item ${index === state.current ? "current" : ""}" data-jump="${index}">${badge(EVENTS[index].tool)}<span class="summary">${escapeHtml(EVENTS[index].summary)}</span>${eventMeta(index)}</li>`).join("");
+}
+
+function tickClass(index) {
+  if (index === state.current) return "current";
+  if (!state.finished.includes(index)) return "";
+  return EVENTS[index].tool === "Bash" && EVENTS[index].exit ? "bad" : "done";
+}
+
+function renderScrub(element) {
+  const ticks = EVENTS.map((event, index) => `<span class="tick ${tickClass(index)}" data-jump="${index}" title="${escapeHtml(event.summary)}">${event.tool[0]}</span>`).join("");
+  element.innerHTML = `<div class="scrub"><span class="live-pill"><span class="dot"></span>Live</span><span class="muted mono" style="font-size:12px">${state.current + 1}/${EVENTS.length}</span><div class="track">${ticks}</div><span class="muted" style="font-size:12px">Click a tool call to replay from there</span></div>`;
+}
+
+function renderTree(element) {
+  const groups = {};
+  for (const path of state.tabs) {
+    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "(scratch)";
+    (groups[dir] = groups[dir] || []).push(path);
+  }
+  const html = Object.entries(groups).map(([dir, paths]) => `<div class="dir">${escapeHtml(dir)}/</div>` + paths.map((path) => `<div class="file ${path === state.active ? "active" : ""}"><span>${escapeHtml(path.split("/").pop())}</span><span class="flag ${state.files[path].flag}">${state.files[path].flag}</span></div>`).join("")).join("");
+  element.innerHTML = (html || `<div class="dir">Nothing touched yet</div>`) + `<div class="legend"><span><b class="flag R">R</b> read</span><span><b class="flag M">M</b> modified</span><span><b class="flag A">A</b> added</span><span><b class="flag S">S</b> heredoc scratch</span></div>`;
+}
+
+function renderFocus(element) {
+  if (state.pane === "terminal") {
+    element.innerHTML = `<div class="term" data-part="term"></div>`;
+    renderTerm(element.firstElementChild);
+    return;
+  }
+  element.innerHTML = `<div class="editor-wrap"><div class="tabs" data-part="tabs"></div><div class="editor" data-part="editor"></div></div>`;
+  renderTabs(element.querySelector(".tabs"));
+  renderEditor(element.querySelector(".editor"));
+}
+
+function renderDrawerNow(element) {
+  const event = currentEvent();
+  const pinned = (pane) => (state.pane === pane ? "true" : "false");
+  element.innerHTML = `${event ? badge(event.tool) : ""}<span class="summary">${event ? escapeHtml(event.summary) : "starting"}</span><span class="segmented"><button data-pane="editor" aria-pressed="${pinned("editor")}">Editor</button><button data-pane="terminal" aria-pressed="${pinned("terminal")}">Terminal</button><button data-pane="auto" aria-pressed="${state.pinned ? "false" : "true"}">Follow</button></span>`;
+}
+
+function renderTicker(element) {
+  if (state.pane === "terminal") {
+    element.innerHTML = `<span class="tool-badge">file</span><span class="text">${escapeHtml(state.active || "no file yet")}</span>`;
+    return;
+  }
+  const last = [...state.term].reverse().find((entry) => entry.kind !== "gap");
+  const text = state.running ? `running ${state.running.seconds.toFixed(1)}s` : last ? last.text : "no commands yet";
+  element.innerHTML = `<span class="tool-badge Bash">term</span><span class="text">${escapeHtml(text)}</span>`;
+}
+
+function renderStrip(element) {
+  element.innerHTML = EVENTS.map((event, index) => `<span class="chip ${tickClass(index)}" data-jump="${index}" title="${escapeHtml(event.summary)}">${event.tool}</span>`).join("");
+}
+
+function renderGhost(element) {
+  if (element.childElementCount) return;
+  const widths = [72, 55, 88, 40, 64, 30, 80];
+  element.innerHTML = `<div class="gbar" style="width:40%"></div>` + widths.map((width, index) => `<div class="grow"><div class="glabel"></div><div class="gbar" style="width:${width}%;margin-left:${index * 4}%"></div></div>`).join("");
+}
+
+const PARTS = {
+  editor: renderEditor, tabs: renderTabs, term: renderTerm, status: renderStatus, termstatus: renderTermStatus,
+  now: (element) => { element.textContent = nowLabel(); },
+  feed: renderFeed, scrub: renderScrub, tree: renderTree,
+  editorinfo: (element) => { element.textContent = state.active || ""; },
+  terminfo: (element) => { element.textContent = state.running ? "running" : "~/shop"; },
+  count: (element) => { element.textContent = `${state.current + 1} calls`; },
+  treecount: (element) => { element.textContent = state.tabs.length; },
+  feedcount: (element) => { element.textContent = state.current + 1; },
+  treetoggle: (element) => { element.textContent = hidden.has("tree") ? "Show files" : "Hide files"; element.setAttribute("aria-pressed", String(!hidden.has("tree"))); },
+  feedtoggle: (element) => { element.textContent = hidden.has("feed") ? "Show tools" : "Hide tools"; element.setAttribute("aria-pressed", String(!hidden.has("feed"))); },
+  focus: renderFocus, dnow: renderDrawerNow, ticker: renderTicker, strip: renderStrip, ghost: renderGhost,
+};
+
+function render() {
+  if (instant) return;
+  for (const element of document.querySelectorAll("#stage > section > [data-part], #stage [data-part]")) {
+    if (element.closest("[data-part=focus]") && element.dataset.part !== "focus") continue;
+    const renderPart = PARTS[element.dataset.part];
+    if (renderPart) renderPart(element);
+  }
+}
+
+/* ---------- mockup chrome ---------- */
+
+function mountVariant() {
+  const stage = document.getElementById("stage");
+  stage.innerHTML = "";
+  stage.appendChild(document.getElementById(`variant-${variant}`).content.cloneNode(true));
+  applySidebars();
+  syncChrome();
+  render();
+}
+
+function applySidebars() {
+  const workspace = document.querySelector(".ide-b");
+  if (!workspace) return;
+  workspace.classList.toggle("hide-tree", hidden.has("tree"));
+  workspace.classList.toggle("hide-feed", hidden.has("feed"));
+}
+
+function toggleSidebar(name) {
+  if (hidden.has(name)) hidden.delete(name); else hidden.add(name);
+  applySidebars();
+  render();
+}
+
+document.addEventListener("keydown", (event) => {
+  if (variant !== "b" || event.target.closest("input, textarea")) return;
+  if (event.key === "[") toggleSidebar("tree");
+  if (event.key === "]") toggleSidebar("feed");
+});
+
+function syncChrome() {
+  for (const button of document.querySelectorAll("#variant-switch button")) button.setAttribute("aria-pressed", String(button.dataset.variant === variant));
+  document.getElementById("play").textContent = paused ? "Play" : "Pause";
+  document.getElementById("speed").textContent = `${speed}x`;
+  document.getElementById("theme").textContent = document.documentElement.dataset.theme === "dark" ? "Light" : "Dark";
+}
+
+document.getElementById("variant-switch").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  variant = button.dataset.variant;
+  mountVariant();
+});
+document.getElementById("play").addEventListener("click", () => { paused = !paused; syncChrome(); });
+document.getElementById("restart").addEventListener("click", () => { paused = false; syncChrome(); restart(); });
+document.getElementById("speed").addEventListener("click", () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; syncChrome(); });
+document.getElementById("theme").addEventListener("click", () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  syncChrome();
+});
+document.getElementById("stage").addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-toggle]");
+  if (toggle) { toggleSidebar(toggle.dataset.toggle); return; }
+  const jump = event.target.closest("[data-jump]");
+  if (jump) { restart(Number(jump.dataset.jump)); return; }
+  const pane = event.target.closest("[data-pane]");
+  if (!pane) return;
+  state.pinned = pane.dataset.pane === "auto" ? null : pane.dataset.pane;
+  if (state.pinned) state.pane = state.pinned;
+  render();
+});
+
+/* Restart from step N, finished and paused, with ?step=N. Instant mode skips rendering until the step is done. */
+function holdAfterJump() {
+  const then = Number(params.get("then"));
+  if (!then) return;
+  paused = false;
+  setTimeout(() => { paused = true; syncChrome(); }, then);
+}
+document.documentElement.dataset.theme = params.get("theme") || "light";
+mountVariant();
+const step = params.get("step");
+if (step !== null) {
+  restart(Number(step));
+} else {
+  restart();
+}
+</script>
+</body>
+</html>

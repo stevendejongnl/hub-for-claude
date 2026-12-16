@@ -36,33 +36,120 @@ metadata:
 
 NOTES = [
     # (account, project, file, type, description, scope, age in days, body)
-    ("work", "shop", "feedback_run_tests_first", "feedback", "Run the whole test suite before saying a change is done", None, 2,
-     "Run `make test` before you report a change as finished.\n\n**Why:** a partial run once hid a broken checkout.\n\n"
-     "**How to apply:** if the suite is slow, run it in the background and say so."),
-    ("work", "shop", "reference_staging_deploy", "reference", "How a branch reaches the staging shop", None, 12,
-     "Merge to `main`, wait for the pipeline, then open `/admin/debug/` on staging to check the commit.\n\n"
-     "See also [[feedback_run_tests_first]]."),
-    ("work", "shop", "project_checkout_rewrite", "project", "Checkout rewrite, phase one", None, 160,
-     "Phase one moves payment calls behind `PaymentGateway`. Phase two removes the old module in `~/projects/shop/legacy_checkout`."),
-    ("work", "shop", "feedback_no_backup_files", "feedback", "Never create .bak files, git is the backup", None, 9,
-     "Do not create `.bak` or `.orig` files. Use git history."),
-    ("personal", "shop", "feedback_no_bak_files", "feedback", "No bak files", None, 40,
-     "No `.bak` files."),
-    ("personal", "blog", "project_post_ideas", "project", "Post ideas for the blog", None, 25,
-     "- Why small functions help\n- A tour of my terminal set-up\n- Notes on moving a homelab to containers"),
-    ("personal", "blog", "reference_publish_steps", "reference", "How the blog is built and published", None, 70,
-     "Run `npm run build`, then push `public/` to the `pages` branch."),
-    ("personal", "dotfiles", "user_editor_habits", "user", "Editor and shell preferences", None, 5,
-     "Uses neovim and zsh. Prefers short commit messages in the imperative mood."),
-    ("personal", "old-prototype", "project_prototype_notes", "project", "Notes from a prototype that no longer exists", None, 210,
-     "The prototype lived in `~/projects/old-prototype` and was dropped."),
-    ("personal", "dotfiles", "reference_old_setup", "reference", "Old machine set-up", None, 120,
-     "The config lived in `~/.old_dead_config/settings` before the move."),
-    ("work", None, "feedback_reply_in_english", "feedback", "Reply in English, also when the question is in another language", "shared", 3,
-     "Answer in English.\n\n**Why:** teammates read the transcripts.\n\n**How to apply:** only switch language when the target text is in that language."),
-    ("work", None, "feedback_small_functions", "feedback", "Small flat functions with full names", "shared", 18,
-     "Write small functions that do one thing. Avoid nesting. Use full words for names, not abbreviations.\n\n"
-     "See also [[feedback_reply_in_english]] and [[feedback_missing_note]]."),
+    (
+        "work",
+        "shop",
+        "feedback_run_tests_first",
+        "feedback",
+        "Run the whole test suite before saying a change is done",
+        None,
+        2,
+        "Run `make test` before you report a change as finished.\n\n**Why:** a partial run once hid a broken checkout.\n\n"
+        "**How to apply:** if the suite is slow, run it in the background and say so.",
+    ),
+    (
+        "work",
+        "shop",
+        "reference_staging_deploy",
+        "reference",
+        "How a branch reaches the staging shop",
+        None,
+        12,
+        "Merge to `main`, wait for the pipeline, then open `/admin/debug/` on staging to check the commit.\n\n"
+        "See also [[feedback_run_tests_first]].",
+    ),
+    (
+        "work",
+        "shop",
+        "project_checkout_rewrite",
+        "project",
+        "Checkout rewrite, phase one",
+        None,
+        160,
+        "Phase one moves payment calls behind `PaymentGateway`. Phase two removes the old module in `~/projects/shop/legacy_checkout`.",
+    ),
+    (
+        "work",
+        "shop",
+        "feedback_no_backup_files",
+        "feedback",
+        "Never create .bak files, git is the backup",
+        None,
+        9,
+        "Do not create `.bak` or `.orig` files. Use git history.",
+    ),
+    ("personal", "shop", "feedback_no_bak_files", "feedback", "No bak files", None, 40, "No `.bak` files."),
+    (
+        "personal",
+        "blog",
+        "project_post_ideas",
+        "project",
+        "Post ideas for the blog",
+        None,
+        25,
+        "- Why small functions help\n- A tour of my terminal set-up\n- Notes on moving a homelab to containers",
+    ),
+    (
+        "personal",
+        "blog",
+        "reference_publish_steps",
+        "reference",
+        "How the blog is built and published",
+        None,
+        70,
+        "Run `npm run build`, then push `public/` to the `pages` branch.",
+    ),
+    (
+        "personal",
+        "dotfiles",
+        "user_editor_habits",
+        "user",
+        "Editor and shell preferences",
+        None,
+        5,
+        "Uses neovim and zsh. Prefers short commit messages in the imperative mood.",
+    ),
+    (
+        "personal",
+        "old-prototype",
+        "project_prototype_notes",
+        "project",
+        "Notes from a prototype that no longer exists",
+        None,
+        210,
+        "The prototype lived in `~/projects/old-prototype` and was dropped.",
+    ),
+    (
+        "personal",
+        "dotfiles",
+        "reference_old_setup",
+        "reference",
+        "Old machine set-up",
+        None,
+        120,
+        "The config lived in `~/.old_dead_config/settings` before the move.",
+    ),
+    (
+        "work",
+        None,
+        "feedback_reply_in_english",
+        "feedback",
+        "Reply in English, also when the question is in another language",
+        "shared",
+        3,
+        "Answer in English.\n\n**Why:** teammates read the transcripts.\n\n**How to apply:** only switch language when the target text is in that language.",
+    ),
+    (
+        "work",
+        None,
+        "feedback_small_functions",
+        "feedback",
+        "Small flat functions with full names",
+        "shared",
+        18,
+        "Write small functions that do one thing. Avoid nesting. Use full words for names, not abbreviations.\n\n"
+        "See also [[feedback_reply_in_english]] and [[feedback_missing_note]].",
+    ),
 ]
 
 UNINDEXED = {"reference_old_setup"}  # left out of MEMORY.md on purpose, so Health has something to show
@@ -116,16 +203,26 @@ def write_index(config_dir, slug, filenames):
 
 def write_tools(config_dir, account):
     skill = config_dir / "skills" / "review" / "SKILL.md"
-    write_text(skill, "---\nname: review\ndescription: Review the current diff for bugs and style problems.\n---\n\nRead the diff first.\n")
+    write_text(
+        skill,
+        "---\nname: review\ndescription: Review the current diff for bugs and style problems.\n---\n\nRead the diff first.\n",
+    )
     if account == "work":
-        write_text(config_dir / "skills" / "deploy" / "SKILL.md",
-                   "---\nname: deploy\ndescription: Deploy the shop to the staging environment.\n---\n\nRun the pipeline.\n")
-        write_text(config_dir / "agents" / "tester.md", "---\nname: tester\ndescription: Writes missing tests.\n---\n\nWrite tests.\n")
+        write_text(
+            config_dir / "skills" / "deploy" / "SKILL.md",
+            "---\nname: deploy\ndescription: Deploy the shop to the staging environment.\n---\n\nRun the pipeline.\n",
+        )
+        write_text(
+            config_dir / "agents" / "tester.md",
+            "---\nname: tester\ndescription: Writes missing tests.\n---\n\nWrite tests.\n",
+        )
     write_text(config_dir / "commands" / "standup.md", "Summarise what changed since yesterday.\n")
     settings = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "echo session started"}]}]}}
     write_text(config_dir / "settings.json", json.dumps(settings, indent=2))
-    servers = {"docs": {"type": "http", "url": "https://docs.example.com/mcp"},
-               "files": {"command": "npx", "args": ["-y", "example-files-server", "--token", "not-a-real-token"]}}
+    servers = {
+        "docs": {"type": "http", "url": "https://docs.example.com/mcp"},
+        "files": {"command": "npx", "args": ["-y", "example-files-server", "--token", "not-a-real-token"]},
+    }
     write_text(config_dir / ".claude.json", json.dumps({"mcpServers": servers}, indent=2))
 
 
@@ -165,8 +262,13 @@ def build_account(home, config_dir, account, single):
 # pid 1 always exists, so the demo sessions count as running for as long as the machine is up.
 DEMO_PID = 1
 AREAS = ("orders", "payments", "search", "accounts")
-DEMO_TOOLS = (("Read", {"file_path": "app/orders.py"}), ("Grep", {"pattern": "def total"}), ("Bash", {"command": "make test"}),
-              ("Edit", {"file_path": "app/payments.py"}), ("Glob", {"pattern": "**/*_test.py"}))
+DEMO_TOOLS = (
+    ("Read", {"file_path": "app/orders.py"}),
+    ("Grep", {"pattern": "def total"}),
+    ("Bash", {"command": "make test"}),
+    ("Edit", {"file_path": "app/payments.py"}),
+    ("Glob", {"pattern": "**/*_test.py"}),
+)
 DEMO_SCRIPT = """export const meta = {
   name: 'shop-audit',
   description: 'Audit the shop for bugs, verify each finding, then write a report',
@@ -184,13 +286,210 @@ def stamp(moment):
 
 
 def agent_transcript(started, tool_count, area):
-    lines = [{"type": "user", "timestamp": stamp(started), "message": {"role": "user", "content": f"Audit the {area} area of the shop. Return findings."}}]
+    lines = [
+        {
+            "type": "user",
+            "timestamp": stamp(started),
+            "message": {"role": "user", "content": f"Audit the {area} area of the shop. Return findings."},
+        }
+    ]
     for number in range(tool_count):
         name, arguments = DEMO_TOOLS[(number + len(area)) % len(DEMO_TOOLS)]
-        usage = {"input_tokens": 4, "cache_read_input_tokens": 18000 + 4000 * number, "cache_creation_input_tokens": 900, "output_tokens": 700}
+        usage = {
+            "input_tokens": 4,
+            "cache_read_input_tokens": 18000 + 4000 * number,
+            "cache_creation_input_tokens": 900,
+            "output_tokens": 700,
+        }
         content = [{"type": "tool_use", "id": f"tool{number}", "name": name, "input": arguments}]
         moment = started + timedelta(seconds=14 * (number + 1))
-        lines.append({"type": "assistant", "timestamp": stamp(moment), "message": {"role": "assistant", "content": content, "usage": usage}})
+        lines.append(
+            {
+                "type": "assistant",
+                "timestamp": stamp(moment),
+                "message": {"role": "assistant", "content": content, "usage": usage},
+            }
+        )
+    return "\n".join(json.dumps(line) for line in lines) + "\n"
+
+
+ACCOUNTS_SOURCE = """from dataclasses import dataclass
+
+from app.passwords import check_password
+
+
+@dataclass
+class Account:
+    email: str
+    password_hash: str
+    locked: bool = False
+    failed_logins: int = 0
+
+
+def login(account, password):
+    if account.locked:
+        return False
+    if check_password(password, account.password_hash):
+        return True
+    account.failed_logins += 1
+    return False
+
+
+def unlock(account):
+    account.locked = False
+"""
+ACCOUNTS_PATCH = [
+    {
+        "oldStart": 14,
+        "oldLines": 8,
+        "newStart": 14,
+        "newLines": 11,
+        "lines": [
+            " def login(account, password):",
+            "     if account.locked:",
+            "         return False",
+            "     if check_password(password, account.password_hash):",
+            "+        account.failed_logins = 0",
+            "         return True",
+            "     account.failed_logins += 1",
+            "+    if account.failed_logins >= MAX_FAILED_LOGINS:",
+            "+        account.locked = True",
+            "     return False",
+        ],
+    }
+]
+FAILING_TESTS = """F..                                                                      [100%]
+=================================== FAILURES ===================================
+_______________________ test_account_locks_after_five_tries ____________________
+    def test_account_locks_after_five_tries():
+        account = Account("ana@example.com", hash_password("right"))
+        for _ in range(5):
+            login(account, "wrong")
+>       assert account.locked
+E       AssertionError: assert False
+tests/test_accounts.py:21: AssertionError
+FAILED tests/test_accounts.py::test_account_locks_after_five_tries
+1 failed, 2 passed in 0.31s"""
+UNLOCK_SCRIPT = """from pathlib import Path
+
+path = Path("app/accounts.py")
+text = path.read_text()
+text = text.replace(
+    "    account.locked = False\\n",
+    "    account.locked = False\\n    account.failed_login_count = 0\\n",
+)
+path.write_text(text)"""
+CHECK_SCRIPT = """from app.accounts import Account, login
+from app.passwords import hash_password
+
+account = Account("ana@example.com", hash_password("right"))
+for attempt in range(1, 7):
+    login(account, "wrong")
+    print(attempt, account.failed_logins, account.locked)"""
+
+
+def tool_call(moment, number, name, arguments):
+    usage = {
+        "input_tokens": 4,
+        "cache_read_input_tokens": 18000 + 4000 * number,
+        "cache_creation_input_tokens": 900,
+        "output_tokens": 700,
+    }
+    content = [{"type": "tool_use", "id": f"story{number}", "name": name, "input": arguments}]
+    return {
+        "type": "assistant",
+        "timestamp": stamp(moment),
+        "message": {"role": "assistant", "content": content, "usage": usage},
+    }
+
+
+def tool_result(moment, number, text, result, is_error=False):
+    block = {"type": "tool_result", "tool_use_id": f"story{number}", "content": text, "is_error": is_error}
+    return {
+        "type": "user",
+        "timestamp": stamp(moment),
+        "message": {"role": "user", "content": [block]},
+        "toolUseResult": result,
+    }
+
+
+def story_steps():
+    """The tool calls of one auditor, with results, so the IDE view has files, a patch and test runs to show."""
+    source = "app/accounts.py"
+    file = {
+        "filePath": source,
+        "content": ACCOUNTS_SOURCE.rstrip("\n"),
+        "startLine": 1,
+        "numLines": 24,
+        "totalLines": 24,
+    }
+    test_command = "uv run pytest tests/test_accounts.py -q"
+    return [
+        ("Read", {"file_path": source}, "(file)", {"type": "text", "file": file}, False),
+        ("Grep", {"pattern": "MAX_FAILED_LOGINS", "path": "app"}, "app/settings.py:7:MAX_FAILED_LOGINS = 5", {}, False),
+        (
+            "Bash",
+            {"command": test_command, "description": "Run the account tests"},
+            f"Exit code 1\n{FAILING_TESTS}",
+            "Error",
+            True,
+        ),
+        (
+            "Edit",
+            {
+                "file_path": source,
+                "old_string": "        return True",
+                "new_string": "        account.failed_logins = 0\n        return True",
+            },
+            "ok",
+            {"filePath": source, "structuredPatch": ACCOUNTS_PATCH},
+            False,
+        ),
+        (
+            "Bash",
+            {"command": f"python3 - <<'EOF'\n{CHECK_SCRIPT}\nEOF", "description": "Check the lock by hand"},
+            "1 1 False\n2 2 False\n3 3 False\n4 4 False\n5 5 True\n6 5 True",
+            {
+                "stdout": "1 1 False\n2 2 False\n3 3 False\n4 4 False\n5 5 True\n6 5 True",
+                "stderr": "",
+                "interrupted": False,
+            },
+            False,
+        ),
+        (
+            "Bash",
+            {
+                "command": "sed -i 's/failed_logins/failed_login_count/g' app/accounts.py",
+                "description": "Rename the counter",
+            },
+            "",
+            {"stdout": "", "stderr": "", "interrupted": False},
+            False,
+        ),
+        (
+            "Bash",
+            {"command": f"python3 - <<'EOF'\n{UNLOCK_SCRIPT}\nEOF", "description": "Reset the counter on unlock"},
+            "",
+            {"stdout": "", "stderr": "", "interrupted": False},
+            False,
+        ),
+        ("Bash", {"command": "uv run pytest -q", "description": "Run all tests"}, None, None, False),
+    ]
+
+
+def story_transcript(started):
+    lines = [
+        {
+            "type": "user",
+            "timestamp": stamp(started),
+            "message": {"role": "user", "content": "Audit the accounts area of the shop. Return findings."},
+        }
+    ]
+    for number, (name, arguments, text, result, is_error) in enumerate(story_steps()):
+        moment = started + timedelta(seconds=20 * number + 4)
+        lines.append(tool_call(moment, number, name, arguments))
+        if text is not None:
+            lines.append(tool_result(moment + timedelta(seconds=3), number, text, result, is_error))
     return "\n".join(json.dumps(line) for line in lines) + "\n"
 
 
@@ -206,34 +505,81 @@ def write_live_run(session_directory, now):
         label = f"{phase.lower()}:{area}"
         started = now - timedelta(minutes=4) + timedelta(seconds=5 * number + (100 if phase == "Verify" else 0))
         journal.append({"type": "started", "agentId": agent_id, "label": label, "phase": phase})
-        write_text(run_directory / f"agent-{agent_id}.jsonl", agent_transcript(started, tool_count, area))
-        write_text(run_directory / f"agent-{agent_id}.meta.json", json.dumps({"description": label, "workflowPhase": phase, "model": "claude-sonnet-5-5"}))
+        story = area == "accounts" and phase == "Audit"
+        transcript = story_transcript(started) if story else agent_transcript(started, tool_count, area)
+        write_text(run_directory / f"agent-{agent_id}.jsonl", transcript)
+        write_text(
+            run_directory / f"agent-{agent_id}.meta.json",
+            json.dumps({"description": label, "workflowPhase": phase, "model": "claude-sonnet-5-5"}),
+        )
         if finished:
-            journal.append({"type": "result", "agentId": agent_id, "result": {"findings": [{"id": f"{area}-001", "severity": "medium"}]}})
+            journal.append(
+                {
+                    "type": "result",
+                    "agentId": agent_id,
+                    "result": {"findings": [{"id": f"{area}-001", "severity": "medium"}]},
+                }
+            )
     write_text(run_directory / "journal.jsonl", "\n".join(json.dumps(line) for line in journal) + "\n")
 
 
 def write_finished_run(session_directory, now):
     run_id = "wf_demo0002-done"
     started = int((now - timedelta(hours=1)).timestamp() * 1000)
-    progress = [{"type": "workflow_phase", "index": 1, "title": "Find"}, {"type": "workflow_phase", "index": 2, "title": "Fix"}]
+    progress = [
+        {"type": "workflow_phase", "index": 1, "title": "Find"},
+        {"type": "workflow_phase", "index": 2, "title": "Fix"},
+    ]
     for number, label in enumerate(("find:checkout", "find:emails", "fix:checkout", "fix:emails"), start=1):
         phase = 1 if label.startswith("find") else 2
-        progress.append({"type": "workflow_agent", "index": number, "label": label, "phaseIndex": phase, "phaseTitle": ("Find", "Fix")[phase - 1],
-                         "agentId": f"adone{number:012d}", "model": "claude-opus-5-5", "state": "done", "queuedAt": started + 60000 * phase,
-                         "startedAt": started + 60000 * phase + 3000 * number, "durationMs": 90000, "tokens": 40000 + 5000 * number,
-                         "toolCalls": 8 + number, "lastToolName": "Bash", "lastToolSummary": "make test",
-                         "promptPreview": f"Do the {label} step.", "resultPreview": '{"done": true}'})
-    document = {"runId": run_id, "workflowName": "checkout-fixes", "summary": "Find and fix checkout bugs", "status": "completed",
-                "startTime": started, "durationMs": 240000, "phases": [{"title": "Find", "detail": "one finder per area"}, {"title": "Fix"}],
-                "workflowProgress": progress, "logs": ["fixed 2 of 2"]}
+        progress.append(
+            {
+                "type": "workflow_agent",
+                "index": number,
+                "label": label,
+                "phaseIndex": phase,
+                "phaseTitle": ("Find", "Fix")[phase - 1],
+                "agentId": f"adone{number:012d}",
+                "model": "claude-opus-5-5",
+                "state": "done",
+                "queuedAt": started + 60000 * phase,
+                "startedAt": started + 60000 * phase + 3000 * number,
+                "durationMs": 90000,
+                "tokens": 40000 + 5000 * number,
+                "toolCalls": 8 + number,
+                "lastToolName": "Bash",
+                "lastToolSummary": "make test",
+                "promptPreview": f"Do the {label} step.",
+                "resultPreview": '{"done": true}',
+            }
+        )
+    document = {
+        "runId": run_id,
+        "workflowName": "checkout-fixes",
+        "summary": "Find and fix checkout bugs",
+        "status": "completed",
+        "startTime": started,
+        "durationMs": 240000,
+        "phases": [{"title": "Find", "detail": "one finder per area"}, {"title": "Fix"}],
+        "workflowProgress": progress,
+        "logs": ["fixed 2 of 2"],
+    }
     write_text(session_directory / "workflows" / f"{run_id}.json", json.dumps(document, indent=1))
 
 
 def write_session(config_dir, home, session_id, project, name, status, now, minutes_ago):
     started = int((now - timedelta(minutes=minutes_ago)).timestamp() * 1000)
-    document = {"pid": DEMO_PID, "sessionId": session_id, "cwd": str(home / "projects" / project), "startedAt": started,
-                "kind": "interactive", "entrypoint": "cli", "name": name, "status": status, "updatedAt": started}
+    document = {
+        "pid": DEMO_PID,
+        "sessionId": session_id,
+        "cwd": str(home / "projects" / project),
+        "startedAt": started,
+        "kind": "interactive",
+        "entrypoint": "cli",
+        "name": name,
+        "status": status,
+        "updatedAt": started,
+    }
     write_text(config_dir / "sessions" / f"{session_id[:8]}.json", json.dumps(document))
     return config_dir / "projects" / slug_for(home, project) / session_id
 
@@ -241,10 +587,21 @@ def write_session(config_dir, home, session_id, project, name, status, now, minu
 def write_workflows(home, root):
     """A busy work session with a live and a finished run, and an idle personal session."""
     now = datetime.now(timezone.utc)
-    work = write_session(root / "accounts" / "work", home, "5e55a0d1-0000-4000-8000-000000000001", "shop", "Shop audit", "busy", now, 50)
+    work = write_session(
+        root / "accounts" / "work", home, "5e55a0d1-0000-4000-8000-000000000001", "shop", "Shop audit", "busy", now, 50
+    )
     write_live_run(work, now)
     write_finished_run(work, now)
-    write_session(root / "accounts" / "personal", home, "5e55a0d1-0000-4000-8000-000000000002", "blog", "Blog posts", "idle", now, 8)
+    write_session(
+        root / "accounts" / "personal",
+        home,
+        "5e55a0d1-0000-4000-8000-000000000002",
+        "blog",
+        "Blog posts",
+        "idle",
+        now,
+        8,
+    )
 
 
 def build(destination, single):

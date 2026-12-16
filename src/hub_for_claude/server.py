@@ -16,9 +16,21 @@ from starlette.staticfiles import StaticFiles
 
 from hub_for_claude import (
     legacy,
-    catalog, cleanup, external, files, health, inventory, projects, removal, revision, skills, sync, updates,
+    catalog,
+    cleanup,
+    external,
+    files,
+    health,
+    inventory,
+    projects,
+    removal,
+    revision,
+    skills,
+    sync,
+    updates,
     usage,
 )
+from hub_for_claude.workflows.activity import ActivityReader, transcript_path
 from hub_for_claude.workflows.snapshot import workflow_snapshot
 from hub_for_claude.workflows.transcripts import TranscriptReader
 
@@ -122,9 +134,7 @@ async def post_share(request):
 async def post_unshare(request):
     body = await request.json()
     try:
-        report = sync.unshare_note(
-            request.app.state.layout, body["slug"], body["filename"], body["keep_account"]
-        )
+        report = sync.unshare_note(request.app.state.layout, body["slug"], body["filename"], body["keep_account"])
     except (ValueError, OSError) as problem:
         return error_response(str(problem), 400)
     return JSONResponse(report_payload(report))
@@ -372,6 +382,21 @@ async def get_workflows(request):
     return JSONResponse(await run_in_threadpool(workflow_snapshot, state.layout, state.transcripts))
 
 
+async def get_workflow_activity(request):
+    """The full tool calls of one agent, from call number `since` on, for the IDE view."""
+    query = request.query_params
+    path = transcript_path(
+        request.app.state.layout, query.get("account"), query.get("session"), query.get("run"), query.get("agent")
+    )
+    if path is None:
+        return error_response("no such agent", 404)
+    try:
+        since = max(int(query.get("since", "0")), 0)
+    except ValueError:
+        return error_response("since must be a whole number", 400)
+    return JSONResponse(await run_in_threadpool(request.app.state.activity.read, path, since))
+
+
 async def get_accounts(request):
     return JSONResponse(request.app.state.layout.account_names())
 
@@ -400,6 +425,7 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
         Route("/api/inventory", get_inventory),
         Route("/api/usage", get_usage),
         Route("/api/workflows", get_workflows),
+        Route("/api/workflows/activity", get_workflow_activity),
         Route("/api/tools/remove", post_remove_tool, methods=["POST"]),
         Route("/api/about", get_about),
         Route("/api/update", post_update, methods=["POST"]),
@@ -421,5 +447,6 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
     app.state.updater = updater or updates.offline()
     app.state.desktop = desktop or external.Desktop()
     app.state.transcripts = TranscriptReader()
+    app.state.activity = ActivityReader()
     app.state.usage = usage.UsageIndex(layout, usage_cache)
     return app

@@ -291,3 +291,20 @@ def test_workflows_lists_running_sessions_and_their_runs(client, layout):
     snapshot = client.get("/api/workflows").json()
     assert [session["sessionId"] for session in snapshot["sessions"]] == ["alive"]
     assert snapshot["runs"] == {} and snapshot["problems"] == []
+
+
+def test_workflow_activity_returns_the_tool_calls_of_one_agent(client, layout):
+    from hub_for_claude.workflows.conftest import DONE_AGENT, LIVE_RUN, SESSION_ID, write_live_run, write_session
+
+    write_session(layout.account_dir("work"), pid=os.getpid())
+    directory = layout.account_dir("work") / "projects" / "-home-alex-projects-shop" / SESSION_ID
+    write_live_run(directory)
+    query = {"account": "work", "session": SESSION_ID, "run": LIVE_RUN, "agent": DONE_AGENT}
+    answer = client.get("/api/workflows/activity", params=query).json()
+    assert [event["tool"] for event in answer["events"]] == ["Read", "Grep", "Bash"]
+    assert client.get("/api/workflows/activity", params={**query, "since": "2"}).json()["events"][0]["tool"] == "Bash"
+
+
+def test_workflow_activity_refuses_a_path_outside_the_run(client):
+    query = {"account": "work", "session": "x", "run": "../../secrets", "agent": "a"}
+    assert client.get("/api/workflows/activity", params=query).status_code == 404
