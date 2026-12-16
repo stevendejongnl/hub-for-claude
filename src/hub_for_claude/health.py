@@ -41,9 +41,7 @@ def load_work_terms(terms_file):
 
 def dangling_links(layout, account, slug):
     memory_dir = layout.memory_dir(account, slug)
-    broken = [
-        path for path in memory_dir.iterdir() if path.is_symlink() and not path.exists()
-    ]
+    broken = [path for path in memory_dir.iterdir() if path.is_symlink() and not path.exists()]
     return [issue("dangling-link", "error", account, slug, p.name, "link target is gone") for p in broken]
 
 
@@ -72,9 +70,7 @@ def index_issues(layout, account, slug):
 
 def unreadable_issues(layout, account, slug):
     broken = [
-        path
-        for path in local_notes(layout, layout.memory_dir(account, slug))
-        if not parse_text(read_text(path)).valid
+        path for path in local_notes(layout, layout.memory_dir(account, slug)) if not parse_text(read_text(path)).valid
     ]
     detail = "front matter is missing or not valid YAML"
     return [issue("bad-front-matter", "warning", account, slug, path.name, detail) for path in broken]

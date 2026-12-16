@@ -215,9 +215,7 @@ def run_serve(layout, port, open_browser, idle_minutes):
     if open_browser:
         threading.Timer(1.0, webbrowser.open, args=[f"http://{HOST}:{port}/"]).start()
     if idle_minutes > 0:
-        watcher = threading.Thread(
-            target=stop_when_idle, args=(app, uvicorn_server, idle_minutes * 60), daemon=True
-        )
+        watcher = threading.Thread(target=stop_when_idle, args=(app, uvicorn_server, idle_minutes * 60), daemon=True)
         watcher.start()
     uvicorn_server.run()
     return 0

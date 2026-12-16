@@ -79,12 +79,21 @@ def test_skills_are_listed_but_read_only(client, layout):
 
 
 def test_mcp_servers_never_show_secret_values(client, layout):
-    configuration = {"mcpServers": {
-        "tracker": {"type": "stdio", "command": "uvx", "args": ["tracker", "--token", "abc123"],
-                    "env": {"API_KEY": "supersecretvalue"}},
-        "remote": {"type": "http", "url": "https://host.example/mcp/0123456789abcdef0123456789abcdef?k=1",
-                   "headers": {"Authorization": "Bearer zzz"}},
-    }}
+    configuration = {
+        "mcpServers": {
+            "tracker": {
+                "type": "stdio",
+                "command": "uvx",
+                "args": ["tracker", "--token", "abc123"],
+                "env": {"API_KEY": "supersecretvalue"},
+            },
+            "remote": {
+                "type": "http",
+                "url": "https://host.example/mcp/0123456789abcdef0123456789abcdef?k=1",
+                "headers": {"Authorization": "Bearer zzz"},
+            },
+        }
+    }
     (layout.accounts_root / "work" / ".claude.json").write_text(json.dumps(configuration), encoding="utf-8")
     text = client.get("/api/inventory").text
     for secret in ("abc123", "supersecretvalue", "0123456789abcdef", "Bearer zzz", "k=1"):

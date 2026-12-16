@@ -23,14 +23,19 @@ def scanned(layout, cache=None, reader=scan_file):
 
 
 def test_counts_skills_servers_agents_and_commands(layout):
-    write_transcript(layout, "work", "-home-a", [
-        tool_event("2026-11-01T10:00:00.000Z", "Skill", {"skill": "gitea"}),
-        tool_event("2026-11-03T10:00:00.000Z", "Skill", {"skill": "gitea"}),
-        tool_event("2026-11-02T10:00:00.000Z", "mcp__trydent__tryton_search", {}),
-        tool_event("2026-11-02T11:00:00.000Z", "Agent", {"subagent_type": "Explore"}),
-        tool_event("2026-11-02T12:00:00.000Z", "Bash", {"command": "ls"}),
-        {"timestamp": "2026-11-04T09:00:00.000Z", "message": {"content": "<command-name>/jira</command-name>"}},
-    ])
+    write_transcript(
+        layout,
+        "work",
+        "-home-a",
+        [
+            tool_event("2026-11-01T10:00:00.000Z", "Skill", {"skill": "gitea"}),
+            tool_event("2026-11-03T10:00:00.000Z", "Skill", {"skill": "gitea"}),
+            tool_event("2026-11-02T10:00:00.000Z", "mcp__trydent__tryton_search", {}),
+            tool_event("2026-11-02T11:00:00.000Z", "Agent", {"subagent_type": "Explore"}),
+            tool_event("2026-11-02T12:00:00.000Z", "Bash", {"command": "ls"}),
+            {"timestamp": "2026-11-04T09:00:00.000Z", "message": {"content": "<command-name>/jira</command-name>"}},
+        ],
+    )
     usage = scanned(layout)
     assert usage["skill:gitea"]["count"] == 2
     assert usage["skill:gitea"]["last"] == "2026-11-03T10:00:00.000Z"
@@ -75,19 +80,29 @@ def test_usage_endpoint_reports_when_ready(layout, tmp_path):
 
 def test_counts_direct_script_runs_but_not_reading_them(layout):
     folder = "/home/a/.claude/accounts/work/skills/gcal"
-    write_transcript(layout, "work", "-home-a", [
-        tool_event("2026-11-01T10:00:00.000Z", "Bash", {"command": f"python3 {folder}/scripts/list.py --today"}),
-        tool_event("2026-11-01T11:00:00.000Z", "Bash", {"command": f"cd /tmp && {folder}/run.sh"}),
-        tool_event("2026-11-01T12:00:00.000Z", "Bash", {"command": f"cat {folder}/run.sh"}),
-        tool_event("2026-11-01T13:00:00.000Z", "Bash", {"command": f"ls {folder}/scripts/list.py"}),
-    ])
+    write_transcript(
+        layout,
+        "work",
+        "-home-a",
+        [
+            tool_event("2026-11-01T10:00:00.000Z", "Bash", {"command": f"python3 {folder}/scripts/list.py --today"}),
+            tool_event("2026-11-01T11:00:00.000Z", "Bash", {"command": f"cd /tmp && {folder}/run.sh"}),
+            tool_event("2026-11-01T12:00:00.000Z", "Bash", {"command": f"cat {folder}/run.sh"}),
+            tool_event("2026-11-01T13:00:00.000Z", "Bash", {"command": f"ls {folder}/scripts/list.py"}),
+        ],
+    )
     assert scanned(layout)["script:gcal"]["count"] == 2
 
 
 def test_built_in_commands_are_not_skills(layout):
-    write_transcript(layout, "work", "-home-a", [
-        {"timestamp": "2026-11-04T09:00:00.000Z", "message": {"content": "<command-name>/exit</command-name>"}},
-    ])
+    write_transcript(
+        layout,
+        "work",
+        "-home-a",
+        [
+            {"timestamp": "2026-11-04T09:00:00.000Z", "message": {"content": "<command-name>/exit</command-name>"}},
+        ],
+    )
     usage = scanned(layout)
     assert usage["command:exit"]["count"] == 1
     assert "skill:exit" not in usage

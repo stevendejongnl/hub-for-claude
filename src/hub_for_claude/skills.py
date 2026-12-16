@@ -46,7 +46,7 @@ def build_prompt(name, description, path, source_paths):
         "1. Read every note.\n"
         "2. Combine notes that overlap. Remove details that apply only once: dates, ticket keys, names of people.\n"
         "3. Write SKILL.md with front matter (name and description). "
-        "The description must say when to use the skill, and start with \"Use when\".\n"
+        'The description must say when to use the skill, and start with "Use when".\n'
         "4. Write the body as short, direct instructions. Keep it under 200 lines.\n"
         "5. Show me the result and wait for my approval before you save the file.\n\n"
         "Rules: do not change or delete the notes. Do not overwrite an existing skill."

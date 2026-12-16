@@ -5,8 +5,12 @@ URL = "http://127.0.0.1:8791/"
 
 
 def computer(programs, launched, variables=None):
-    return Desktop(variables=variables or {}, which=lambda name: f"/usr/bin/{name}" if name in programs else None,
-                   executable=lambda path: False, launch=launched.append)
+    return Desktop(
+        variables=variables or {},
+        which=lambda name: f"/usr/bin/{name}" if name in programs else None,
+        executable=lambda path: False,
+        launch=launched.append,
+    )
 
 
 def test_app_window_uses_dedicated_profile(tmp_path):

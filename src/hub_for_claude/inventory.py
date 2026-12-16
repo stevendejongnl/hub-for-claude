@@ -103,16 +103,18 @@ def plugin_records(roots):
     for account, root in roots.items():
         for name, marketplace, installs, enabled in installed_plugins(root):
             path = install_path(installs)
-            records.append({
-                "account": account,
-                "name": name,
-                "marketplace": marketplace,
-                "version": str(installs[0].get("version", "")) if installs else "",
-                "scopes": sorted({item.get("scope", "") for item in installs}),
-                "enabled": enabled,
-                "description": plugin_description(path) if path else "",
-                "contents": plugin_contents(path) if path else {},
-            })
+            records.append(
+                {
+                    "account": account,
+                    "name": name,
+                    "marketplace": marketplace,
+                    "version": str(installs[0].get("version", "")) if installs else "",
+                    "scopes": sorted({item.get("scope", "") for item in installs}),
+                    "enabled": enabled,
+                    "description": plugin_description(path) if path else "",
+                    "contents": plugin_contents(path) if path else {},
+                }
+            )
     return merge_accounts(records, lambda record: (record["name"], record["marketplace"], record["enabled"]))
 
 
@@ -205,14 +207,16 @@ def marketplace_records(roots):
         plugins = list(installed_plugins(root))
         for name, entry in read_json(root / "plugins" / "known_marketplaces.json").items():
             source = entry.get("source", {})
-            records.append({
-                "account": account,
-                "name": name,
-                "source": str(source.get("source", "")),
-                "target": marketplace_target(source),
-                "updated": str(entry.get("lastUpdated", ""))[:10],
-                "installed": sorted(plugin for plugin, marketplace, _, _ in plugins if marketplace == name),
-            })
+            records.append(
+                {
+                    "account": account,
+                    "name": name,
+                    "source": str(source.get("source", "")),
+                    "target": marketplace_target(source),
+                    "updated": str(entry.get("lastUpdated", ""))[:10],
+                    "installed": sorted(plugin for plugin, marketplace, _, _ in plugins if marketplace == name),
+                }
+            )
     return merge_accounts(records, lambda record: (record["name"], record["target"], tuple(record["installed"])))
 
 

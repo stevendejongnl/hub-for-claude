@@ -121,7 +121,7 @@ def slug_title(slug):
         return "Home folder"
     for prefix in (f"{home_slug}-workspace-", f"{home_slug}-projects-", f"{home_slug}-", *SLUG_PREFIXES):
         if slug.startswith(prefix):
-            return slug[len(prefix):]
+            return slug[len(prefix) :]
     return slug
 
 
@@ -154,9 +154,17 @@ def build_project(layout, slug, directory, note_count):
 
 def generic_project(layout, note_count):
     """The notes that belong to no project folder."""
-    return {"slugs": [GENERIC_SLUG], "name": "Generic", "subtitle": "notes for every project", "path": "",
-            "exists": True, "note_count": note_count, "files": [], "servers": [],
-            "accounts": layout.account_names()}
+    return {
+        "slugs": [GENERIC_SLUG],
+        "name": "Generic",
+        "subtitle": "notes for every project",
+        "path": "",
+        "exists": True,
+        "note_count": note_count,
+        "files": [],
+        "servers": [],
+        "accounts": layout.account_names(),
+    }
 
 
 def prefer_home_name(first, second):
@@ -218,9 +226,17 @@ def scan_projects(layout):
         project = build_project(layout, slug, slug_directory(slug), counts.get(slug, 0))
         if project["note_count"] or project["files"] or project["servers"]:
             projects.append(project)
-    glob = {"slugs": [GLOBAL_SLUG], "name": "Global", "subtitle": "instructions for every project", "path": "",
-            "exists": True, "note_count": 0, "files": global_files(layout), "servers": [],
-            "accounts": layout.account_names()}
+    glob = {
+        "slugs": [GLOBAL_SLUG],
+        "name": "Global",
+        "subtitle": "instructions for every project",
+        "path": "",
+        "exists": True,
+        "note_count": 0,
+        "files": global_files(layout),
+        "servers": [],
+        "accounts": layout.account_names(),
+    }
     rules = ownership.load_rules(ownership.rules_file_path(layout))
     grouped = [with_accounts(layout, project, rules) for project in group_projects(projects)]
     ordered = sorted(disambiguate(grouped), key=lambda project: project["name"].lower())

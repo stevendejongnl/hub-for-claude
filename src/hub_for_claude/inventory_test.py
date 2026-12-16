@@ -15,8 +15,10 @@ def install_plugin(layout, account, tmp_path):
     plugin = tmp_path / "cache" / "demo"
     write(plugin / ".mcp.json", {"mcpServers": {"helper": {"command": "run"}}})
     write(plugin / ".claude-plugin" / "plugin.json", {"mcpServers": "./.mcp.json"})
-    write(root / "plugins" / "installed_plugins.json",
-          {"plugins": {"demo@market": [{"scope": "user", "installPath": str(plugin)}]}})
+    write(
+        root / "plugins" / "installed_plugins.json",
+        {"plugins": {"demo@market": [{"scope": "user", "installPath": str(plugin)}]}},
+    )
     write(root / "settings.json", {"enabledPlugins": {"demo@market": True}})
 
 

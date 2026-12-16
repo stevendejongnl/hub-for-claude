@@ -126,8 +126,13 @@ def run_claude(layout, account, root, arguments):
     command = [shutil.which("claude") or "claude", *arguments]
     try:
         result = subprocess.run(
-            command, env=plugin_environment(layout, account, root), capture_output=True, text=True,
-            check=False, timeout=PLUGIN_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL,
+            command,
+            env=plugin_environment(layout, account, root),
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=PLUGIN_TIMEOUT_SECONDS,
+            stdin=subprocess.DEVNULL,
         )
     except subprocess.SubprocessError as problem:
         raise ValueError(f"claude did not answer for {account}") from problem

@@ -77,9 +77,7 @@ def account_summaries(layout, account):
 def bank_summaries(layout):
     summaries = []
     for slug in layout.bank_slugs():
-        summaries.extend(
-            summarize(SHARED_ACCOUNT, slug, path) for path in note_files(layout.bank_dir(slug))
-        )
+        summaries.extend(summarize(SHARED_ACCOUNT, slug, path) for path in note_files(layout.bank_dir(slug)))
     return summaries
 
 

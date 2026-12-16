@@ -96,8 +96,9 @@ def scan_file(path):
 
 def merge_stats(total, stats, account, slug):
     for key, entry in stats.items():
-        into = total.setdefault(key, {"count": 0, "last": "", "first": "", "days": {}, "tools": {},
-                                      "accounts": set(), "projects": set()})
+        into = total.setdefault(
+            key, {"count": 0, "last": "", "first": "", "days": {}, "tools": {}, "accounts": set(), "projects": set()}
+        )
         into["count"] += entry["count"]
         into["last"] = max(into["last"], entry["last"])
         first = min(entry["days"]) if entry["days"] else ""

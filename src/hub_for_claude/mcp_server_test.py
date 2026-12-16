@@ -35,11 +35,14 @@ def notes(write_note):
     write_note("personal", SLUG, "colour.md", make_note("colour", "likes blue").replace("type: feedback", "type: user"))
 
 
-@pytest.mark.parametrize("url", [
-    "git@Example.com:team/shop.git",
-    "ssh://git@example.com:2222/team/shop.git",
-    "https://example.com/team/shop/",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "git@Example.com:team/shop.git",
+        "ssh://git@example.com:2222/team/shop.git",
+        "https://example.com/team/shop/",
+    ],
+)
 def test_repository_identity_is_the_same_for_every_remote_form(url):
     assert repository_identity(url) == "example.com/team/shop"
 
@@ -94,13 +97,16 @@ def test_search_and_read_a_note(layout, notes):
     assert "Body of deploy." in note["raw"]
 
 
-@pytest.mark.parametrize("name, arguments", [
-    ("read_file", {"path": "/etc/hostname"}),
-    ("get_note", {"account": "work", "slug": "..", "filename": "deploy.md"}),
-    ("get_note", {"account": "nobody", "slug": SLUG, "filename": "deploy.md"}),
-    ("export_project_notes", {"project": "no-such-project"}),
-    ("list_tools", {"category": "passwords"}),
-])
+@pytest.mark.parametrize(
+    "name, arguments",
+    [
+        ("read_file", {"path": "/etc/hostname"}),
+        ("get_note", {"account": "work", "slug": "..", "filename": "deploy.md"}),
+        ("get_note", {"account": "nobody", "slug": SLUG, "filename": "deploy.md"}),
+        ("export_project_notes", {"project": "no-such-project"}),
+        ("list_tools", {"category": "passwords"}),
+    ],
+)
 def test_bad_requests_are_errors(layout, notes, name, arguments):
     assert call(layout, name, arguments).is_error
 
@@ -113,9 +119,13 @@ def test_errors_tell_the_caller_what_to_do(layout, notes):
 def test_no_tool_changes_files(layout, notes):
     before = snapshot(layout.claude_root)
     for name, arguments in [
-        ("list_projects", {}), ("list_notes", {}), ("export_project_notes", {"project": SLUG}),
-        ("get_project", {"project": SLUG}), ("list_tools", {"category": "skills"}),
-        ("get_usage", {}), ("check_health", {}),
+        ("list_projects", {}),
+        ("list_notes", {}),
+        ("export_project_notes", {"project": SLUG}),
+        ("get_project", {"project": SLUG}),
+        ("list_tools", {"category": "skills"}),
+        ("get_usage", {}),
+        ("check_health", {}),
     ]:
         result_of(layout, name, arguments)
     assert snapshot(layout.claude_root) == before

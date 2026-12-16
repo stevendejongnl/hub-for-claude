@@ -14,8 +14,12 @@ HEADERS = {"X-Requested-With": "hub-for-claude"}
 
 def computer(tools=(), variables=None, launched=None):
     started = launched if launched is not None else []
-    return Desktop(variables=variables or {}, platform="linux", launch=started.append,
-                   which=lambda name: f"/usr/bin/{name}" if name in tools else None)
+    return Desktop(
+        variables=variables or {},
+        platform="linux",
+        launch=started.append,
+        which=lambda name: f"/usr/bin/{name}" if name in tools else None,
+    )
 
 
 def write_editors(directory, entries):
@@ -48,8 +52,9 @@ def test_no_terminal_means_no_terminal_editor(tmp_path):
 
 
 def test_custom_editor_from_config_needs_placeholder(tmp_path):
-    write_editors(tmp_path, [{"name": "Neovide", "command": ["neovide", "{file}"]},
-                             {"name": "Bad", "command": ["neovide"]}])
+    write_editors(
+        tmp_path, [{"name": "Neovide", "command": ["neovide", "{file}"]}, {"name": "Bad", "command": ["neovide"]}]
+    )
     assert [item["label"] for item in external.custom_editors(tmp_path)] == ["Neovide"]
 
 
@@ -72,8 +77,10 @@ def test_open_refuses_unknown_editor_and_unlisted_paths(client, write_note, laun
 
 
 def test_default_custom_editor_is_listed_first(tmp_path):
-    write_editors(tmp_path, [{"name": "Plain", "command": ["a", "{file}"]},
-                             {"name": "Mine", "command": ["b", "{file}"], "default": True}])
+    write_editors(
+        tmp_path,
+        [{"name": "Plain", "command": ["a", "{file}"]}, {"name": "Mine", "command": ["b", "{file}"], "default": True}],
+    )
     labels = [item["label"] for item in external.list_editors(tmp_path, computer({"code"}))]
     assert labels[0] == "Mine"
     assert labels.index("Plain") > labels.index("VS Code")

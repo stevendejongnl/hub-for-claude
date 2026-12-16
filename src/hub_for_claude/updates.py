@@ -35,6 +35,7 @@ DISTRIBUTIONS = (legacy.NAME, legacy.OLD_NAME)
 WHEEL_PATTERN = re.compile(r"^(hub_for_claude|claude_hub)-(\d+(?:\.\d+)*)-py3-none-any\.whl$")
 USER_AGENT = "hub-for-claude-update-check"
 
+
 def installed_distribution(find=metadata.distribution):
     """The installed package, under the new name or the old one. None when the code is not installed."""
     for name in DISTRIBUTIONS:

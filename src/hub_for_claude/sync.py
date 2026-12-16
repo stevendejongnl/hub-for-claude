@@ -25,9 +25,7 @@ SECTION_END = "<!-- memory-bank:end -->"
 SECTION_TITLE = "## Shared (both accounts)"
 SHARED_ACCOUNT = "shared"
 GENERIC_SLUG = "generic"
-GENERIC_INTRODUCTION = (
-    "# Generic notes\n\nThese notes apply to every project. Read a note when its line is relevant."
-)
+GENERIC_INTRODUCTION = "# Generic notes\n\nThese notes apply to every project. Read a note when its line is relevant."
 GIT_IDENTITY = ["-c", "user.name=memory-bank", "-c", "user.email=memory-bank@localhost"]
 REMOTE_TIMEOUT_SECONDS = 60
 
@@ -102,11 +100,7 @@ class Layout:
     def bank_slugs(self):
         if not self.bank_root.is_dir():
             return []
-        return sorted(
-            path.name
-            for path in self.bank_root.iterdir()
-            if path.is_dir() and not path.name.startswith(".")
-        )
+        return sorted(path.name for path in self.bank_root.iterdir() if path.is_dir() and not path.name.startswith("."))
 
     def all_slugs(self):
         slugs = set(self.bank_slugs())
@@ -128,11 +122,7 @@ def points_into_bank(layout, path):
 
 
 def local_notes(layout, memory_dir):
-    return [
-        path
-        for path in note_files(memory_dir)
-        if not path.is_symlink() and not points_into_bank(layout, path)
-    ]
+    return [path for path in note_files(memory_dir) if not path.is_symlink() and not points_into_bank(layout, path)]
 
 
 def move_into_bank(path, target):
@@ -218,9 +208,7 @@ def index_line(note_path):
 
 
 def strip_managed_section(text):
-    pattern = re.compile(
-        rf"\n*{re.escape(SECTION_START)}.*?{re.escape(SECTION_END)}\n*", re.DOTALL
-    )
+    pattern = re.compile(rf"\n*{re.escape(SECTION_START)}.*?{re.escape(SECTION_END)}\n*", re.DOTALL)
     return pattern.sub("\n\n", text).rstrip("\n")
 
 
@@ -370,8 +358,13 @@ def run_remote_git(layout, arguments):
     command = ["git", *GIT_IDENTITY, "-c", "commit.gpgsign=false", "-C", str(layout.bank_root), *arguments]
     try:
         return subprocess.run(
-            command, capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
-            start_new_session=True, timeout=REMOTE_TIMEOUT_SECONDS,
+            command,
+            capture_output=True,
+            text=True,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+            timeout=REMOTE_TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess(command, 1, "", "the remote did not answer in time")
@@ -480,4 +473,3 @@ def unshare_note(layout, slug, filename, keep_account):
     report = sync_all(layout)
     commit_bank(layout, f"unshare {slug}/{filename} to {keep_account}", report)
     return report
-

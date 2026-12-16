@@ -43,9 +43,7 @@ def test_existing_local_index_line_and_heading_are_replaced(layout, write_note):
     write_note("work", SLUG, "feedback_style.md", make_note("style", scope="shared"))
     write_note("work", SLUG, "feedback_other.md", make_note("other"))
     index = layout.memory_dir("work", SLUG) / INDEX_NAME
-    index.write_text(
-        "# Memory\n\n## Style\n[a](feedback_style.md) - old\n\n## Other\n[b](feedback_other.md) - keep\n"
-    )
+    index.write_text("# Memory\n\n## Style\n[a](feedback_style.md) - old\n\n## Other\n[b](feedback_other.md) - keep\n")
     sync_all(layout)
     text = index.read_text()
     assert text.count("feedback_style.md") == 1
@@ -120,9 +118,7 @@ def test_bank_changes_are_committed(layout, write_note):
     sync_all(layout)
     import subprocess
 
-    log = subprocess.run(
-        ["git", "-C", str(layout.bank_root), "log", "--oneline"], capture_output=True, text=True
-    )
+    log = subprocess.run(["git", "-C", str(layout.bank_root), "log", "--oneline"], capture_output=True, text=True)
     assert "sync" in log.stdout
 
 

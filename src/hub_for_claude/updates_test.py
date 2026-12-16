@@ -19,8 +19,12 @@ def asset(name, digest):
 
 def payload(version="0.2.0", digest=CHECKSUM):
     wheels = [asset(f"{prefix}-{version}-py3-none-any.whl", digest) for prefix in ("claude_hub", "hub_for_claude")]
-    return {"tag_name": f"v{version}", "html_url": "https://github.com/x/y/releases/tag/v" + version,
-            "body": "notes", "assets": [{"name": "other.txt"}, *wheels]}
+    return {
+        "tag_name": f"v{version}",
+        "html_url": "https://github.com/x/y/releases/tag/v" + version,
+        "body": "notes",
+        "assets": [{"name": "other.txt"}, *wheels],
+    }
 
 
 class FakeResponse:
@@ -39,6 +43,7 @@ class FakeResponse:
 
 def package(installed_name, version="0.2.0"):
     """A stand-in for importlib.metadata.distribution on a computer with one installed package."""
+
     def find(name):
         if name != installed_name:
             raise metadata.PackageNotFoundError(name)
@@ -50,8 +55,12 @@ def package(installed_name, version="0.2.0"):
 def updater(release="99.0.0", name="hub-for-claude", installed=None):
     installed = installed if installed is not None else []
     return updates.Updater(
-        variables={}, fetch=lambda url: payload(release), find=package(name), prefix="/home/x/uv/tools/hub",
-        open_url=lambda request, timeout: FakeResponse(WHEEL), install=installed.append,
+        variables={},
+        fetch=lambda url: payload(release),
+        find=package(name),
+        prefix="/home/x/uv/tools/hub",
+        open_url=lambda request, timeout: FakeResponse(WHEEL),
+        install=installed.append,
     )
 
 
@@ -62,10 +71,13 @@ def test_version_comparison():
     assert not updates.is_newer("0.1.0", "0.1.1")
 
 
-@pytest.mark.parametrize("installed, wheel", [
-    ("claude-hub", "claude_hub-0.2.0-py3-none-any.whl"),
-    ("hub-for-claude", "hub_for_claude-0.2.0-py3-none-any.whl"),
-])
+@pytest.mark.parametrize(
+    "installed, wheel",
+    [
+        ("claude-hub", "claude_hub-0.2.0-py3-none-any.whl"),
+        ("hub-for-claude", "hub_for_claude-0.2.0-py3-none-any.whl"),
+    ],
+)
 def test_an_install_gets_the_wheel_with_its_own_name(installed, wheel):
     summary = updates.release_summary(payload(), installed)
     assert (summary["version"], summary["wheel_name"]) == ("0.2.0", wheel)
