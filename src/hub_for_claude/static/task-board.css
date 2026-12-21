@@ -7,7 +7,8 @@
 .task-status { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
 .task-status.is-running { color: var(--accent); border-color: var(--accent); }
 .task-status.is-failed { color: var(--danger, #b3261e); border-color: var(--danger, #b3261e); }
-.task-meta { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); min-width: 0; }
+.task-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .task-error { margin: 0; font-size: 13px; color: var(--danger, #b3261e); }
 .task-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .task-changes { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }

@@ -518,13 +518,15 @@ function newestSession(sessions) {
   return sessions.reduce((newest, session) => ((session.updatedAt || 0) > (newest.updatedAt || 0) ? session : newest));
 }
 
-// Exactly one session is shown at a time. Until the user picks a tab, it is the busy session that changed last, or else the newest one.
+// Exactly one session is shown at a time. Until the user picks a tab, it is the session with a live workflow run, else the busy session that changed last, else the newest one.
 function applyDefaultSelection(sessions) {
   if (!selectionIsGone(sessions)) return;
   workflows.userChose = false;
   if (!sessions.length) return void (workflows.selected = new Set());
+  const withRun = sessions.filter(hasLiveRun);
   const busy = sessions.filter(isBusySession);
-  workflows.selected = new Set([sessionKey(newestSession(busy.length ? busy : sessions))]);
+  const pool = [withRun, busy, sessions].find((group) => group.length);
+  workflows.selected = new Set([sessionKey(newestSession(pool))]);
 }
 
 function chooseSelection(selected) {

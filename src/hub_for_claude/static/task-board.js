@@ -56,7 +56,9 @@ function taskButtons(task) {
 function taskDetails(task) {
   const parts = [task.directory.replace(/^\/home\/[^/]+/, "~"), task.account];
   if (task.branch) parts.push(task.branch);
-  return makeElement("span", "task-meta mono", parts.join("  "));
+  const meta = makeElement("span", "task-meta mono");
+  meta.append(...parts.map((text) => makeElement("span", null, text)));
+  return meta;
 }
 
 function taskCard(task) {

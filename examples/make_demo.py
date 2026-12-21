@@ -683,6 +683,36 @@ def write_demo_comments(home, root, session_id, now):
     write_text(root / "accounts" / "work" / "hub-for-claude" / "comments" / f"{session_id}.json", json.dumps(comments, indent=2))
 
 
+def demo_task(task_id, prompt, status, now, **fields):
+    task = {
+        "id": task_id, "title": prompt, "prompt": prompt, "account": "work", "directory": str(fields.pop("directory")),
+        "backend": "tmux", "status": status, "createdAt": now - 900, "startedAt": None, "finishedAt": None,
+        "branch": None, "worktree": None, "root": None, "base": None, "sessionId": None, "sawBusy": False,
+        "idleSince": None, "error": "",
+    }
+    task.update(fields)
+    return task
+
+
+def write_demo_tasks(home):
+    """Two finished tasks for the task board: one with a diff to look at, and one that did not start."""
+    if not shutil.which("git"):
+        return
+    folder = home / "projects" / "shop"
+    base = subprocess.run(["git", "rev-parse", "main"], cwd=folder, check=True, capture_output=True, text=True).stdout.strip()
+    now = datetime.now(timezone.utc).timestamp()
+    done = demo_task(
+        "4c1e7a02", "Round the order total and give free shipping on free orders", "done", now, directory=folder,
+        startedAt=now - 840, finishedAt=now - 300, branch="fix-order-total", worktree=str(folder), root=str(folder), base=base,
+        sessionId="5e55a0d1-0000-4000-8000-000000000003",
+    )
+    failed = demo_task(
+        "9b2d5f10", "Add a discount code field to the checkout", "failed", now, directory=folder,
+        startedAt=now - 600, finishedAt=now - 480, error="The session did not start.",
+    )
+    write_text(home / ".local" / "state" / "hub-for-claude" / "tasks.json", json.dumps([done, failed], indent=2))
+
+
 def write_workflows(home, root):
     """A busy work session with plain agents, a live and a finished run, and an idle personal session."""
     now = datetime.now(timezone.utc)
@@ -690,6 +720,7 @@ def write_workflows(home, root):
         root / "accounts" / "work", home, "5e55a0d1-0000-4000-8000-000000000001", "shop", "Shop audit", "busy", now, 50
     )
     write_demo_changes(home)
+    write_demo_tasks(home)
     write_demo_comments(home, root, "5e55a0d1-0000-4000-8000-000000000001", now)
     write_main_agent(work, now, 50, 9, "claude-opus-5-5", "Audit the shop and fix what you find.")
     write_plain_agents(work, now)

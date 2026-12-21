@@ -25,7 +25,7 @@ function updateSessionTabs() {
   element("wf-tabs").hidden = !hasSessions;
   const hasRun = !element("wf-run-panel").hidden;
   element("wf-tab-graph").disabled = !hasRun;
-  element("wf-tab-graph").title = hasRun ? "The agents of the workflow as a graph" : "The selected sessions have no workflow run";
+  element("wf-tab-graph").title = hasRun ? "The agents of the workflow as a graph" : "This session has no workflow run";
   if (!hasRun && sessionTabState.name === "graph") showSessionTab("agents");
 }
 

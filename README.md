@@ -275,7 +275,7 @@ Live view of every Claude Code session that is running now, across all accounts 
 
 The session cards stay at the top. Below them, three tabs show one thing at a time: Agents, Graph and Code.
 
-- Session cards: one per running session, with its account, project, the number of agents and workflows, and one line with where it runs (CLI or T3), how long it runs, its tokens and an estimated price. Filter by account and hide idle sessions. The cards work as tabs: exactly one session is selected, and a click on another card switches to it. The busy session that changed last is selected by default.
+- Session cards: one per running session, with its account, project, the number of agents and workflows, and one line with where it runs (CLI or T3), how long it runs, its tokens and an estimated price. Filter by account and hide idle sessions. The cards work as tabs: exactly one session is selected, and a click on another card switches to it. By default Hub selects the session with a live workflow run, else the busy session that changed last.
 - Agents tab: for the selected session a tree with the main agent, the plain subagents (a background agent in italics) and each workflow run with its phases and agents. Each row shows the model and a bar over time, with a line for now. Open and close a run or a phase with its arrow. Click an agent row to see its code. Click a workflow row to open its graph.
 - Hover a card or a row to see how long it ran, how long it waited in the queue, the tool calls, the tokens (input, cache read, cache write, output) and an estimated price. The price uses the API list price of the model. Subscription use is not billed per token, so it only shows what the same work would cost on the API. A model without a known price shows a `+` after the amount.
 
@@ -316,6 +316,8 @@ Click a line of a diff or a file, or press `Comment` on a command, write a note 
 - A comment holds at most 2,000 characters, and a session at most 200 comments. Do not put secrets in a comment: the file is plain text.
 
 #### Tasks: queued runs in parallel
+
+![Task board](docs/tasks.jpg)
 
 Add task (top of the Sessions tab) queues a piece of work. Each task gets its own git worktree on its own branch (`hub/<id>-<words of the prompt>`, made from the current commit of the project) and its own Claude Code session, so tasks do not touch each other or your working folder.
 
