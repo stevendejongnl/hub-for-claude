@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/sessions-board.css">
   <link rel="stylesheet" href="/static/session-launcher.css">
   <link rel="stylesheet" href="/static/task-board.css">
+  <link rel="stylesheet" href="/static/remotes.css">
   <link rel="stylesheet" href="/static/session-changes.css">
   <link rel="stylesheet" href="/static/session-tabs.css">
   <link rel="stylesheet" href="/static/media.css">
@@ -34,6 +35,8 @@
       <div class="rail-group" role="tablist" aria-orientation="vertical" aria-labelledby="rail-live">
         <h2 id="rail-live" class="rail-title">Live</h2>
         <button role="tab" id="tab-workflows" aria-selected="false">Sessions</button>
+        <button role="tab" id="tab-tasks" aria-selected="false">Tasks <span id="tasks-count" class="badge is-neutral" hidden></span></button>
+        <button role="tab" id="tab-remotes" aria-selected="false">Remotes <span id="remotes-count" class="badge" hidden title="Remote sessions that need you"></span></button>
         <button role="tab" id="tab-media" aria-selected="false">Media</button>
       </div>
       <div class="rail-group" role="tablist" aria-orientation="vertical" aria-labelledby="rail-memory">
@@ -342,17 +345,36 @@
       <p id="media-empty" class="empty-text">Loading the media.</p>
       <div id="media-gallery" class="media-gallery"></div>
     </main>
+    <main id="tasks-view" class="workflows" hidden>
+      <div class="wf-page">
+        <div class="c-toolbar wf-launchbar">
+          <span id="wf-tasks-count" class="muted small"></span>
+          <button id="wf-add-task" type="button" class="primary" title="Queue a task: it gets its own git worktree and session">Add task</button>
+        </div>
+        <section id="wf-tasks" class="wf-panel task-board" aria-label="Tasks">
+          <div id="wf-task-list" class="task-list"></div>
+          <p id="wf-tasks-empty" class="wf-empty" hidden>No tasks yet. Add one: it runs in its own git worktree and session.</p>
+        </section>
+      </div>
+    </main>
+    <main id="remotes-view" class="workflows" hidden>
+      <div class="wf-page">
+        <div class="c-toolbar wf-launchbar">
+          <span id="wf-remotes-count" class="muted small"></span>
+          <button id="wf-remotes-refresh" type="button" title="Ask claude.ai again">Refresh</button>
+        </div>
+        <section id="wf-remotes" class="wf-panel task-board remote-board" aria-label="Remotes">
+          <div id="wf-remote-list" class="task-list"></div>
+          <p id="wf-remotes-empty" class="wf-empty" hidden>No remote sessions found. Start Claude Code with Remote Control on another computer (<code>claude remote-control</code>) and it shows up here.</p>
+        </section>
+      </div>
+    </main>
     <main id="workflows-view" class="workflows" hidden>
       <div class="wf-page">
         <div class="c-toolbar wf-launchbar">
           <span></span>
-          <button id="wf-add-task" type="button" title="Queue a task: it gets its own git worktree and session">Add task</button>
           <button id="wf-new" type="button" class="primary" title="Start a Claude Code session in a terminal program">New session</button>
         </div>
-        <section id="wf-tasks" class="wf-panel task-board" aria-labelledby="wf-tasks-title" hidden>
-          <h2 id="wf-tasks-title" class="block-title">Tasks <span id="wf-tasks-count" class="muted small"></span></h2>
-          <div id="wf-task-list" class="task-list"></div>
-        </section>
         <div id="wf-problems" class="wf-problems" hidden>
           <p>Claude Code wrote a file in a shape this view does not know, so some numbers can be missing.</p>
           <details>
@@ -547,6 +569,7 @@
   <script src="/static/session-launcher.js"></script>
   <script src="/static/task-board.js"></script>
   <script src="/static/media.js"></script>
+  <script src="/static/remotes.js"></script>
   <script src="/static/session-tabs.js"></script>
   <script src="/static/workflows-ide.js"></script>
   <script src="/static/skill_maker.js"></script>

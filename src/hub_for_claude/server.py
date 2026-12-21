@@ -23,6 +23,7 @@ from hub_for_claude import (
     health,
     inventory,
     projects,
+    remotes,
     removal,
     revision,
     skills,
@@ -438,8 +439,9 @@ async def post_media_open(request):
 async def post_open_url(request):
     body = await request.json()
     url = str(body.get("url", ""))
-    if not url.startswith(updates.PROJECT_URL_PREFIX) and url != updates.CONNECTORS_URL:
-        return error_response("only links to the project on GitHub and the connector settings can be opened", 400)
+    allowed = url.startswith((updates.PROJECT_URL_PREFIX, remotes.SESSION_LINK)) or url == updates.CONNECTORS_URL
+    if not allowed:
+        return error_response("only links to the project on GitHub, the connector settings and sessions on claude.ai can be opened", 400)
     if not await run_in_threadpool(request.app.state.desktop.open_page, url):
         return error_response("no default browser found", 500)
     return JSONResponse({"opened": url})
@@ -644,6 +646,26 @@ async def post_workflow_comment(request):
     return JSONResponse(comment)
 
 
+async def get_remotes(request):
+    refresh = request.query_params.get("refresh") == "1"
+    return JSONResponse(await run_in_threadpool(request.app.state.remotes.listing, refresh))
+
+
+async def post_remote(request):
+    body = await request.json()
+    machine_id = str(body.get("machineId", "")).strip()
+    if not machine_id:
+        return error_response("a remote needs a machine id", 400)
+    request.app.state.remotes.save_remote(machine_id, body.get("label", ""), body.get("enabled", True))
+    return JSONResponse(await run_in_threadpool(request.app.state.remotes.listing))
+
+
+async def post_remote_forget(request):
+    body = await request.json()
+    request.app.state.remotes.forget_remote(str(body.get("machineId", "")))
+    return JSONResponse(await run_in_threadpool(request.app.state.remotes.listing))
+
+
 async def get_accounts(request):
     return JSONResponse(request.app.state.layout.account_names())
 
@@ -683,6 +705,9 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
         Route("/api/workflows/terminal", post_workflow_terminal, methods=["POST"]),
         Route("/api/workflows/prompt", post_workflow_prompt, methods=["POST"]),
         Route("/api/terminals", get_terminals),
+        Route("/api/remotes", get_remotes),
+        Route("/api/remotes", post_remote, methods=["POST"]),
+        Route("/api/remotes/forget", post_remote_forget, methods=["POST"]),
         Route("/api/tasks", get_tasks),
         Route("/api/tasks", post_task, methods=["POST"]),
         Route("/api/tasks/action", post_task_action, methods=["POST"]),
@@ -721,6 +746,9 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
         legacy.folder("DATA") / "worktrees",
         lambda: live_sessions(app),
         lambda task: launch_task(app, task),
+    )
+    app.state.remotes = remotes.RemoteBoard(
+        layout, legacy.folder("STATE") / "remotes.json", enabled=not legacy.environment("NO_REMOTES")
     )
     app.state.usage = usage.UsageIndex(layout, usage_cache)
     return app

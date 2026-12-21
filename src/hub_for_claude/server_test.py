@@ -589,3 +589,41 @@ def test_media_editor_action_refuses_scripts_and_programs(layout, tmp_path, medi
     body = {"id": page["id"], "action": "editor", "editor": "default"}
     assert client.post("/api/media/open", json=body, headers=HEADERS).status_code == 400
     assert launched == []
+
+
+def remote_board_in(client, layout, tmp_path):
+    from hub_for_claude import remotes
+    from hub_for_claude.remotes_test import NOW, Service, session, write_login
+
+    write_login(layout, "personal")
+    service = Service([[session("1", "vm", "Man in the middle")]])
+    board = remotes.RemoteBoard(layout, tmp_path / "remotes.json", service, lambda: NOW)
+    client.app.state.remotes = board
+    return board
+
+
+def test_a_remote_is_listed_named_and_forgotten_through_the_api(client, layout, tmp_path):
+    remote_board_in(client, layout, tmp_path)
+    listed = client.get("/api/remotes").json()
+    assert [(item["machineId"], item["known"]) for item in listed["machines"]] == [("vm", False)]
+    body = {"machineId": "vm", "label": "Proxmox VM", "enabled": True}
+    named = client.post("/api/remotes", json=body, headers=HEADERS).json()
+    assert [(item["label"], item["known"]) for item in named["machines"]] == [("Proxmox VM", True)]
+    assert named["machines"][0]["sessions"][0]["title"] == "Man in the middle"
+    forgotten = client.post("/api/remotes/forget", json={"machineId": "vm"}, headers=HEADERS).json()
+    assert [item["known"] for item in forgotten["machines"]] == [False]
+
+
+def test_a_remote_needs_a_machine_id(client, layout, tmp_path):
+    remote_board_in(client, layout, tmp_path)
+    assert client.post("/api/remotes", json={"label": "x"}, headers=HEADERS).status_code == 400
+
+
+def test_a_session_link_on_claude_ai_can_be_opened(layout, tmp_path):
+    opened = []
+    desktop = Desktop(open_page=lambda url: opened.append(url) or True)
+    client = TestClient(create_app(layout, tmp_path / "trash", {"testserver"}, desktop=desktop))
+    url = "https://claude.ai/code/session_01Abc"
+    assert client.post("/api/open-url", json={"url": url}, headers=HEADERS).status_code == 200
+    assert client.post("/api/open-url", json={"url": "https://claude.ai/settings/profile"}, headers=HEADERS).status_code == 400
+    assert opened == [url]

@@ -7,7 +7,7 @@ function showSessionTab(name) {
   if (!SESSION_TABS.includes(name)) return;
   const wasCode = sessionTabState.name === "code";
   sessionTabState.name = name;
-  document.querySelector(".wf-page").dataset.tab = name;
+  document.querySelector("#workflows-view .wf-page").dataset.tab = name;
   for (const tab of SESSION_TABS) element(`wf-tab-${tab}`).setAttribute("aria-selected", String(tab === name));
   if (wasCode && name !== "code") {
     closeChanges();

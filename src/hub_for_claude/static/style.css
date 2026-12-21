@@ -338,6 +338,7 @@ select {
 .chip.warning { background: var(--warning-soft); color: var(--warning); }
 .chip.info { background: var(--info-soft); color: var(--info); }
 
+.badge.is-neutral { background: var(--accent); }
 .badge {
   display: inline-block;
   min-width: 18px;

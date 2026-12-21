@@ -584,8 +584,10 @@ const SEARCH_HINTS = {
   health: "Search notes by name, description or file",
   workflows: "Search sessions by name, project or workflow",
   media: "Search files by name or project",
+  tasks: "Search sessions by name, project or workflow",
+  remotes: "Search sessions by name, project or workflow",
 };
-const VIEWS = ["notes", "projects", "tools", "cleanup", "health", "workflows", "media", "file"];
+const VIEWS = ["notes", "projects", "tools", "cleanup", "health", "workflows", "media", "tasks", "remotes", "file"];
 
 function showView(name) {
   for (const view of VIEWS) {
@@ -1294,7 +1296,7 @@ function handleKeys(event) {
     event.preventDefault();
     element("search").focus();
   }
-  const tabNumber = VIEWS.indexOf(["notes", "projects", "tools", "cleanup", "health", "workflows", "media"][Number(event.key) - 1]);
+  const tabNumber = VIEWS.indexOf(["notes", "projects", "tools", "cleanup", "health", "workflows", "media", "tasks", "remotes"][Number(event.key) - 1]);
   if (tabNumber >= 0) selectTab(VIEWS[tabNumber]);
   if (event.key === "j") moveSelection(1);
   if (event.key === "k") moveSelection(-1);
@@ -1358,6 +1360,8 @@ function wireButtons() {
   element("tab-projects").addEventListener("click", () => selectTab("projects"));
   element("tab-tools").addEventListener("click", () => selectTab("tools"));
   element("tab-workflows").addEventListener("click", () => selectTab("workflows"));
+  element("tab-tasks").addEventListener("click", () => selectTab("tasks"));
+  element("tab-remotes").addEventListener("click", () => selectTab("remotes"));
   element("file-back").addEventListener("click", () => selectTab(state.fileReturn));
   element("file-edit").addEventListener("click", startFileEditing);
   element("file-cancel").addEventListener("click", stopFileEditing);

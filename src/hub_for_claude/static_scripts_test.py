@@ -37,3 +37,9 @@ def test_the_name_check_finds_a_declared_function(tmp_path):
     script.write_text("function renderTerminal(workspace) {}\nconst IDE_POLL_MS = 1500;\n  function inner() {}\n")
 
     assert top_level_names(script) == ["renderTerminal", "IDE_POLL_MS"]
+
+
+def test_the_session_tab_choice_is_kept_on_the_sessions_page_only():
+    script = (STATIC / "session-tabs.js").read_text()
+
+    assert 'querySelector("#workflows-view .wf-page")' in script

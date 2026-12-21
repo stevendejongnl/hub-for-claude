@@ -9,6 +9,7 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
 - Turn one or more notes into a skill.
 - Watch every running Claude Code session live: its main agent, subagents and workflow runs, with tokens and an estimated price. Read what an agent did as code (files, commands and git changes), leave comments on lines and commands for it to act on, jump to its terminal (tmux, Zellij, Herdr or your own), send it a prompt, and start new sessions.
+- See the Claude Code sessions on other computers (for example a VM) that have Remote Control on, grouped by machine, and open them on claude.ai.
 - Let Claude Code and other tools read all of this through a read-only MCP server, including your review comments.
 - If you use more than one Claude Code account (for example work and personal): share chosen notes between accounts. Sharing is opt-in for each note.
 
@@ -319,7 +320,7 @@ Click a line of a diff or a file, or press `Comment` on a command, write a note 
 
 ![Task board](docs/tasks.jpg)
 
-Add task (top of the Sessions tab) queues a piece of work. Each task gets its own git worktree on its own branch (`hub/<id>-<words of the prompt>`, made from the current commit of the project) and its own Claude Code session, so tasks do not touch each other or your working folder.
+Add task (top of the Tasks tab, under Live in the left rail) queues a piece of work. Each task gets its own git worktree on its own branch (`hub/<id>-<words of the prompt>`, made from the current commit of the project) and its own Claude Code session, so tasks do not touch each other or your working folder.
 
 - A task asks for a project, an account, a terminal program and a prompt. The prompt is required. The project must be a git repository.
 - At most 3 tasks run at once. The others wait in the queue. A task starts when a slot is free, in the order you added them.
@@ -357,6 +358,19 @@ The Zellij and Herdr backends follow the documentation of those programs and are
 ```
 
   Each word is a template. `{directory}`, `{command}` (the whole command line, quoted for a shell), `{pid}` (the session process) and `{text}` are filled in. Every key is optional, but one must be set.
+
+### Remotes
+
+![Remotes](docs/remotes.jpg)
+
+The **Remotes** tab (under Live in the left rail) lists Claude Code sessions on other computers with Remote Control on (`claude remote-control`, or `--remote-control`), grouped by machine. Its badge counts the remote sessions that wait for you. The Tasks tab has a badge too, for the tasks that are queued or running. Each session shows its status (Working, Needs you, Idle or Offline), its last status line, its branch and how full its context is. **Open** opens the session on claude.ai.
+
+- Claude Code has no command that lists sessions on other machines, so the hub asks the same claude.ai endpoint that the session list of Claude Code uses (`GET /v1/code/sessions`). It reads the login token from `.credentials.json` of each account, for each request. The token is never stored or logged, and the hub never renews it: when it has expired, the panel says to start Claude Code once. An account without a claude.ai login (for example one that uses an API key) is skipped.
+- The endpoint is not documented and can change. When it does, the panel shows a short error and the rest of the hub keeps working.
+- claude.ai does not tell the host name of a machine. It gives each machine an id, so a new machine shows as `Unnamed machine <id>`. Use **Name** to give it a name you recognise, such as `Proxmox VM`. **Hide** keeps the machine but hides its sessions, and **Forget** removes the name. The names are in `remotes.json` in the state folder (`~/.local/state/hub-for-claude`).
+- Sessions on this machine are left out, and so are archived sessions. The answer is kept for 20 seconds, and **Refresh** asks again.
+- This view reads status only. It does not show cost or transcripts of remote sessions, and it cannot send a prompt to them.
+- `HUB_FOR_CLAUDE_NO_REMOTES=1` turns the panel off, so the hub never contacts claude.ai for it.
 
 ### Edit notes and files
 
@@ -434,7 +448,7 @@ The chips at the top filter by origin and show a count. A list filters by kind (
 
 | Key | Action |
 |---|---|
-| `1` to `7` | Switch view |
+| `1` to `9` | Switch view |
 | `Ctrl+K` | Launcher |
 | `/` | Search |
 | `j` / `k` | Move through the list |
@@ -461,7 +475,7 @@ Options per command:
 - `open`: `--port N` (default 8791), `--tab` (a browser tab instead of an app window).
 - `sync`: `--remote` (also pull and push the memory bank; this also works with one account).
 
-Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). Environment: `HUB_FOR_CLAUDE_ROOT`, `HUB_FOR_CLAUDE_NO_UPDATE_CHECK`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`.
+Options before the command: `--root DIR` and `--account NAME=DIR` (repeatable). Environment: `HUB_FOR_CLAUDE_ROOT`, `HUB_FOR_CLAUDE_NO_UPDATE_CHECK`, `HUB_FOR_CLAUDE_NO_REMOTES`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`.
 
 ## MCP server
 
@@ -524,7 +538,7 @@ On macOS, make a Shortcuts or Automator action that runs `hub-for-claude open`, 
 - Raw HTML in a note is not rendered.
 - The Sessions view only reads session and transcript files. It shows the start of each agent prompt and result, so a run can show text from your code or tickets on screen.
 - Only files and entries that the server listed itself can be read, edited or removed.
-- The only network traffic is the update check (see Updates): a request to the GitHub API for the newest release, with no data about you. Set `HUB_FOR_CLAUDE_NO_UPDATE_CHECK=1` to turn it off. Fonts and scripts are served from the package.
+- The only network traffic is the update check (see Updates), which asks the GitHub API for the newest release with no data about you, and the Remotes panel, which sends the claude.ai login token of each account to Anthropic to list your Remote Control sessions (see Remotes). Set `HUB_FOR_CLAUDE_NO_UPDATE_CHECK=1` and `HUB_FOR_CLAUDE_NO_REMOTES=1` to turn them off. Fonts and scripts are served from the package.
 - Claude reads your notes and instruction files as instructions. Treat write access to them as sensitive.
 - Do not put customer data or other personal data in notes that you share with an AI tool.
 

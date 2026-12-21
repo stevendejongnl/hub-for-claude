@@ -1,0 +1,9 @@
+.remote-card .task-title.muted { color: var(--muted); font-style: italic; }
+.remote-session { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--border); min-width: 0; }
+.remote-session-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+.remote-card > .task-head { grid-template-columns: minmax(0, 1fr) auto auto auto auto; }
+.remote-session-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remote-status-line { margin: 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remote-name-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.task-status.is-blocked { color: var(--danger, #b3261e); border-color: var(--danger, #b3261e); }
+.task-status.is-working { color: var(--accent); border-color: var(--accent); }

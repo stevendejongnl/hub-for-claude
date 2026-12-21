@@ -1,7 +1,8 @@
 "use strict";
 
 // The task board on the Sessions page: queued tasks, each in its own git worktree and session.
-// The server runs the queue. This file draws it and sends the buttons.
+// The server runs the queue and moves it forward whenever this page asks, so it polls on every view while the page is visible.
+// This file draws it and sends the buttons.
 // Loaded after session-launcher.js, which adds tasks and calls refreshTasks.
 
 const TASK_POLL_MS = 4000;
@@ -99,10 +100,17 @@ function taskFileButton(file) {
   return button;
 }
 
+function renderTaskBadge() {
+  const active = taskBoardUi.tasks.filter((task) => task.status === "queued" || task.status === "running").length;
+  const badge = element("tasks-count");
+  badge.hidden = active === 0;
+  setText(badge, String(active));
+}
+
 function renderTaskBoard() {
-  const section = element("wf-tasks");
   const key = JSON.stringify([taskBoardUi.tasks, taskBoardUi.openId, taskBoardUi.changes, taskBoardUi.changesError, taskBoardUi.fileKey]);
-  section.hidden = taskBoardUi.tasks.length === 0;
+  element("wf-tasks-empty").hidden = taskBoardUi.tasks.length > 0;
+  renderTaskBadge();
   if (key === taskBoardUi.key) return;
   taskBoardUi.key = key;
   const running = taskBoardUi.tasks.filter((task) => task.status === "running").length;
@@ -139,7 +147,7 @@ async function onTaskBoardClick(event) {
 }
 
 function pollTasks() {
-  if (document.hidden || element("workflows-view").hidden) return;
+  if (document.hidden) return;
   refreshTasks();
 }
 
