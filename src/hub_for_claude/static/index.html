@@ -478,9 +478,10 @@
     <div class="palette-box skill-box" role="dialog" aria-modal="true" aria-labelledby="launch-title">
       <h2 id="launch-title" class="skill-title">New session</h2>
       <div id="launch-start-fields" class="launch-fields">
-        <label class="skill-field">Project
-          <select id="launch-project"></select>
-        </label>
+        <div class="skill-field">Project
+          <input id="launch-project-filter" type="search" placeholder="Filter by name or path" autocomplete="off" spellcheck="false" aria-label="Filter projects">
+          <div id="launch-project-list" class="launch-projects" role="listbox" aria-label="Project"></div>
+        </div>
         <label class="skill-field">Account
           <select id="launch-account"></select>
         </label>

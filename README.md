@@ -341,7 +341,9 @@ The Zellij and Herdr backends follow the documentation of those programs and are
 
 - **Terminal** and **Send prompt** buttons appear in the toolbar above the cards when a backend holds the selected session. Hub for Claude finds the session by walking up its parent processes: to a tmux pane shell, or to the `ZELLIJ_PANE_ID` or `HERDR_PANE_ID` variable that the program sets. A session outside every backend shows no buttons.
 - **Send prompt** types the text into the session and presses Enter. Nothing else does this.
-- **New session** (top of the Sessions tab) asks for a project, an account (it sets `CLAUDE_CONFIG_DIR`), the terminal program and an optional first prompt. A background session needs a prompt.
+- **New session** (top of the Sessions tab) asks for a project (a filter box over a list of projects with their paths; arrow keys move, picking one selects its account), an account (it sets `CLAUDE_CONFIG_DIR`), the terminal program and an optional first prompt. A background session needs a prompt.
+
+![New session](docs/new-session.jpg)
 - **Custom backend.** Make `terminals.json` in the config folder (next to `editors.json`):
 
 ```json

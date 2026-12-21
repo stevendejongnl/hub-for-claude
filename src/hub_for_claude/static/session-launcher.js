@@ -5,7 +5,7 @@
 // The server picks the terminal program that holds a running session, so this file never names one.
 // Loaded after session-changes.js, which shows or hides the Terminal and Send prompt buttons.
 
-const launcher = { mode: "start", session: null, backends: [], projects: [] };
+const launcher = { mode: "start", session: null, backends: [], projects: [], visible: [], chosen: "" };
 
 function showLauncherProblem(text) {
   const problem = element("launch-problem");
@@ -32,13 +32,73 @@ function launcherHint() {
   return "Opens a new window or pane in that terminal program.";
 }
 
+function launchProjectMatches(project, words) {
+  const haystack = `${project.name} ${project.path}`.toLowerCase();
+  return words.every((word) => haystack.includes(word));
+}
+
+function visibleLaunchProjects() {
+  const words = element("launch-project-filter").value.toLowerCase().split(/\s+/).filter(Boolean);
+  return launcher.projects.filter((project) => project.exists && project.path && launchProjectMatches(project, words));
+}
+
+function launchProjectRow(project) {
+  const row = document.createElement("div");
+  row.className = "launch-project";
+  row.setAttribute("role", "option");
+  row.dataset.path = project.path;
+  row.setAttribute("aria-selected", String(project.path === launcher.chosen));
+  row.append(launchTextNode("strong", project.name), launchTextNode("span", project.path.replace(/^\/home\/[^/]+/, "~")));
+  row.addEventListener("click", () => chooseLaunchProject(project.path));
+  return row;
+}
+
+function launchTextNode(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function renderLaunchProjects() {
+  launcher.visible = visibleLaunchProjects();
+  if (!launcher.visible.some((project) => project.path === launcher.chosen)) launcher.chosen = (launcher.visible[0] || {}).path || "";
+  const list = element("launch-project-list");
+  list.replaceChildren(...launcher.visible.map(launchProjectRow));
+  if (!launcher.visible.length) list.append(launchTextNode("p", "No project matches."));
+  const selected = list.querySelector('[aria-selected="true"]');
+  if (selected) selected.scrollIntoView({ block: "nearest" });
+}
+
+function chooseLaunchProject(path) {
+  launcher.chosen = path;
+  const project = launcher.projects.find((entry) => entry.path === path);
+  const account = project && state.accounts.find((name) => project.accounts.includes(name));
+  if (account) element("launch-account").value = account;
+  renderLaunchProjects();
+}
+
+function moveLaunchProject(step) {
+  const paths = launcher.visible.map((project) => project.path);
+  if (!paths.length) return;
+  const index = Math.max(0, Math.min(paths.length - 1, paths.indexOf(launcher.chosen) + step));
+  chooseLaunchProject(paths[index]);
+}
+
+function handleLaunchProjectKeys(event) {
+  if (event.key === "ArrowDown") moveLaunchProject(1);
+  else if (event.key === "ArrowUp") moveLaunchProject(-1);
+  else return;
+  event.preventDefault();
+}
+
 function fillStartFields() {
-  const projects = launcher.projects.filter((project) => project.exists && project.path);
-  element("launch-project").replaceChildren(...projects.map((project) => new Option(project.name, project.path)));
+  element("launch-project-filter").value = "";
+  launcher.chosen = "";
   element("launch-account").replaceChildren(...state.accounts.map((account) => new Option(account, account)));
   element("launch-backend").replaceChildren(...launcher.backends.map(backendOption));
   element("launch-backend").value = defaultBackend(launcher.backends);
   setText(element("launch-hint"), launcherHint());
+  chooseLaunchProject((visibleLaunchProjects()[0] || {}).path || "");
 }
 
 function showLauncher(mode) {
@@ -51,7 +111,7 @@ function showLauncher(mode) {
   element("launch-prompt").value = "";
   showLauncherProblem("");
   dialog.hidden = false;
-  element("launch-prompt").focus();
+  (mode === "start" ? element("launch-project-filter") : element("launch-prompt")).focus();
 }
 
 async function openNewSession() {
@@ -78,13 +138,14 @@ function closeLauncher() {
 function startBody() {
   return {
     account: element("launch-account").value,
-    directory: element("launch-project").value,
+    directory: launcher.chosen,
     backend: element("launch-backend").value,
     prompt: element("launch-prompt").value,
   };
 }
 
 async function submitStart() {
+  if (!launcher.chosen) throw new Error("Pick a project first.");
   const answer = await post("/api/sessions/start", startBody());
   if (!answer.started) throw new Error("The terminal program did not start the session.");
   showMessage("Session started. It shows up here in a moment.");
@@ -122,6 +183,8 @@ function startLauncher() {
   element("launch-go").addEventListener("click", submitLauncher);
   element("launch-cancel").addEventListener("click", closeLauncher);
   element("launch-backdrop").addEventListener("click", closeLauncher);
+  element("launch-project-filter").addEventListener("input", renderLaunchProjects);
+  element("launch-project-filter").addEventListener("keydown", handleLaunchProjectKeys);
   element("launch-backend").addEventListener("change", () => setText(element("launch-hint"), launcherHint()));
   document.addEventListener("keydown", handleLauncherKeys, true);
 }

@@ -3,3 +3,10 @@
 .launch-fields .skill-field:first-child { grid-column: 1 / -1; }
 .launch-prompt { min-height: 120px; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
 #launch-dialog[data-mode="prompt"] #launch-start-fields { display: none; }
+.launch-projects { display: grid; align-content: start; max-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
+.launch-project { display: grid; gap: 1px; padding: 6px 10px; border-radius: 6px; cursor: pointer; min-width: 0; }
+.launch-project:hover { background: var(--accent-soft); }
+.launch-project[aria-selected="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.launch-project strong { color: var(--text); font-size: 14px; }
+.launch-project span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.launch-projects p { margin: 0; padding: 8px 10px; font-size: 13px; }
