@@ -17,6 +17,7 @@ const ide = {
   open: false,
   agentKey: null,
   keepRun: false,
+  fileFilter: "all",
   pick: null,
   composer: null,
   generation: 0,
@@ -245,6 +246,7 @@ function replayHeredoc(workspace, event) {
   const written = event.changes.find((change) => change.source === "heredoc");
   if (event.heredoc.target && written) {
     event.heredocName = written.path;
+    event.heredocWritten = true;
     return;
   }
   workspace.heredocs += 1;
@@ -544,7 +546,7 @@ function focusRow(workspace, rows) {
   if (!current) return null;
   const changed = rows.find((row) => row.classList.contains("is-removed") || row.classList.contains("is-added"));
   if (current.kind === "edit" || current.kind === "command") return changed || (currentChange(current, workspace.active) ? rows[0] : null);
-  if (current.kind === "read") return rows.find((row) => row.querySelector(".ide-number").textContent === String(current.startLine || 1));
+  if (current.kind === "read") return rows.find((row) => row.querySelector(".ide-number")?.textContent === String(current.startLine || 1));
   if (current.kind === "write") return rows[0];
   return null;
 }
@@ -589,7 +591,7 @@ function commandLines(event) {
   if (event.description) lines.push(terminalLine(`# ${event.description}`, "ide-comment"));
   if (event.heredoc) {
     event.heredoc.head.split("\n").forEach((text, index) => lines.push(promptLine(index === 0 ? "$ " : "> ", text)));
-    lines.push(terminalLine(`  ... ${pluralize(event.heredoc.body.split("\n").length, "line")}, shown in the editor as ${event.heredocName}`, "ide-comment"));
+    lines.push(terminalLine(`  ... ${pluralize(event.heredoc.body.split("\n").length, "line")}${event.heredocWritten ? `, written to ${event.heredocName}` : ""}`, "ide-comment"));
     lines.push(promptLine("> ", event.heredoc.marker));
     if (event.heredoc.tail) event.heredoc.tail.split("\n").forEach((text) => lines.push(promptLine("> ", text)));
   } else {
@@ -742,7 +744,7 @@ function codeFileButton(workspace, path, pick) {
   const file = workspace.files.get(path);
   const flag = makeElement("span", `ide-flag flag-${file.flag}`, file.flag);
   flag.title = { R: "read", M: "modified", A: "added", S: "scratch file from a heredoc" }[file.flag] || "";
-  const button = listButton("mono", "pick-file", [makeElement("span", "code-name", path), flag], isPicked(pick, "file", path));
+  const button = listButton("mono", "pick-file", [makeElement("span", "code-name", fileNameOf(path)), flag], isPicked(pick, "file", path));
   button.dataset.path = path;
   button.title = path;
   return button;
@@ -779,10 +781,35 @@ function gitSectionNodes(pick) {
   return { nodes: data.files.map((file) => codeGitButton(file, pick)), empty: "No uncommitted changes.", count: data.files.length };
 }
 
+const FILE_FILTERS = [["M", "Modified"], ["A", "Added"], ["R", "Read"]];
+
+function fileFilterBar(workspace, paths) {
+  const bar = makeElement("div", "code-filters");
+  const options = [["all", "All"], ...FILE_FILTERS.filter(([flag]) => paths.some((path) => workspace.files.get(path).flag === flag))];
+  for (const [value, label] of options) {
+    const button = makeElement("button", "code-filter small", label);
+    button.type = "button";
+    button.dataset.ideAction = "file-filter";
+    button.dataset.filter = value;
+    button.setAttribute("aria-pressed", String(ide.fileFilter === value));
+    bar.append(button);
+  }
+  return bar;
+}
+
+function fileListNodes(workspace, paths, pick) {
+  if (paths.length === 0) return [];
+  const shown = ide.fileFilter === "all" ? paths : paths.filter((path) => workspace.files.get(path).flag === ide.fileFilter);
+  const buttons = shown.map((path) => codeFileButton(workspace, path, pick));
+  return [fileFilterBar(workspace, paths), ...(buttons.length ? buttons : [makeElement("p", "muted small code-empty", "No files match this filter.")])];
+}
+
 function renderCodeLists(workspace, events, index, pick) {
   const sections = ide.parts.sections;
-  const paths = [...workspace.order].sort();
-  fillSection(sections.files, paths.map((path) => codeFileButton(workspace, path, pick)), "No files touched yet.", paths.length);
+  /* Scripts that run from a heredoc are commands, not files: they stay out of this list. */
+  const paths = [...workspace.order].filter((path) => workspace.files.get(path).flag !== "S").sort();
+  if (ide.fileFilter !== "all" && !paths.some((path) => workspace.files.get(path).flag === ide.fileFilter)) ide.fileFilter = "all";
+  fillSection(sections.files, fileListNodes(workspace, paths, pick), "No files touched yet.", paths.length);
   const commands = events.slice(0, index + 1).filter((event) => event.kind === "command").reverse();
   fillSection(sections.commands, commands.map((event) => codeCommandButton(event, pick)), "No commands yet.", commands.length);
   const git = gitSectionNodes(pick);
@@ -812,8 +839,9 @@ function renderCodeHeadParts(target, entry) {
 
 /* ---------- the middle pane ---------- */
 
-function paneTitle(text, actions) {
+function paneTitle(text, actions, hover = "") {
   setText(ide.parts.mainTitle, text);
+  ide.parts.mainTitle.title = hover;
   ide.parts.mainActions.replaceChildren(...actions);
 }
 
@@ -825,7 +853,7 @@ function renderFilePane(workspace, path, isNew) {
   const file = workspace.files.get(path);
   if (!file) return paneMessage("This file is not known yet.");
   const away = path !== workspace.callPath && workspace.callPath;
-  paneTitle(path, away ? [ideButton("ide-follow", "follow-call", "Follow the agent", "Go back to the file of the current call")] : []);
+  paneTitle(fileNameOf(path), away ? [ideButton("ide-follow", "follow-call", "Follow the agent", "Go back to the file of the current call")] : [], path);
   const rows = editorRows(workspace, file);
   const body = ide.parts.mainBody;
   body.replaceChildren(...rows);
@@ -852,7 +880,8 @@ function renderGitPane(path) {
   if (!file) return paneMessage("This file has no uncommitted changes now.");
   const pane = changesDiffPane(file);
   pane.querySelector(".chg-diff-head").remove();
-  paneTitle(file.oldPath && file.status === "R" ? `${file.oldPath} → ${file.path}` : file.path, []);
+  const renamed = file.oldPath && file.status === "R";
+  paneTitle(renamed ? `${fileNameOf(file.oldPath)} → ${fileNameOf(file.path)}` : fileNameOf(file.path), [], renamed ? `${file.oldPath} → ${file.path}` : file.path);
   ide.parts.mainBody.replaceChildren(pane);
   ide.parts.mainBody.dataset.kind = "git";
   ide.parts.mainBody.dataset.path = path;
@@ -972,11 +1001,18 @@ function handleIdeClick(event) {
   const action = target.dataset.ideAction;
   if (action === "live") goLive();
   else if (action === "jump") jumpTo(Number(target.dataset.seq));
+  else if (action === "file-filter") setFileFilter(target.dataset.filter);
   else if (action === "pick-file") pickAndRender(pickItem("file", target.dataset.path));
   else if (action === "pick-command") pickAndRender(pickItem("command", target.dataset.seq));
   else if (action === "pick-git") pickAndRender(pickItem("git", target.dataset.path));
   else if (action === "follow-call") pickAndRender(null);
   else handleCommentAction(action, target);
+}
+
+function setFileFilter(value) {
+  ide.fileFilter = value;
+  ide.shownKey = "";
+  renderIde();
 }
 
 function handleIdeChange(event) {

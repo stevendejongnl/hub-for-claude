@@ -172,13 +172,20 @@ function saveComposer() {
 
 /* ---------- the list of open comments ---------- */
 
+function placeLabel(text, hover) {
+  const label = makeElement("span", "cm-place mono", text);
+  label.title = hover;
+  return label;
+}
+
 function commentListItem(entry) {
   const item = makeElement("div", "cm-item");
   item.dataset.commentId = entry.id;
-  const place = entry.kind === "command" ? `$ ${entry.context.split("\n")[0]}` : `${entry.path}:${entry.line}`;
+  const isCommand = entry.kind === "command";
+  const place = isCommand ? `$ ${entry.context.split("\n")[0]}` : `${fileNameOf(entry.path)}:${entry.line}`;
   const actions = makeElement("span", "cm-actions");
   actions.append(commentButton("resolve", "Done", "Mark this comment as done"), commentButton("remove", "Delete", "Delete this comment"));
-  item.append(makeElement("span", "cm-place mono", place), makeElement("span", "cm-text", entry.text), actions);
+  item.append(placeLabel(place, isCommand ? entry.context : `${entry.path}:${entry.line}`), makeElement("span", "cm-text", entry.text), actions);
   return item;
 }
 

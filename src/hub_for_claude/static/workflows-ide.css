@@ -145,3 +145,6 @@
 .workflows .ide-badge.tool-Bash { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 35%, transparent); }
 .workflows .ide-badge.tool-Read, .workflows .ide-badge.tool-Grep, .workflows .ide-badge.tool-Glob { color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
 
+.workflows .code-filters { display: grid; grid-auto-flow: column; justify-content: start; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.workflows .code-filter { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; color: var(--muted); background: transparent; }
+.workflows .code-filter[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }

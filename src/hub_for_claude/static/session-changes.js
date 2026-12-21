@@ -84,15 +84,19 @@ function changesMessage(text) {
   return makeElement("p", "chg-empty", text);
 }
 
+/* The last part of a path. The full path goes in the hover title. */
+function fileNameOf(path) {
+  return String(path).slice(String(path).lastIndexOf("/") + 1) || String(path);
+}
+
 function changesFileButton(file) {
   const button = makeElement("button", "chg-file");
   button.type = "button";
   button.dataset.path = file.path;
   const status = makeElement("span", `chg-status is-${file.status}`, file.status);
   status.title = CHANGES_STATUS_WORDS[file.status] || "";
-  const slash = file.path.lastIndexOf("/");
-  const name = makeElement("span", "chg-name");
-  name.append(makeElement("span", "chg-folder", slash >= 0 ? file.path.slice(0, slash + 1) : ""), file.path.slice(slash + 1));
+  button.title = file.path;
+  const name = makeElement("span", "chg-name", fileNameOf(file.path));
   const counts = makeElement("span", "chg-counts");
   counts.append(makeElement("span", "chg-plus", file.additions ? `+${file.additions}` : ""), makeElement("span", "chg-minus", file.deletions ? `−${file.deletions}` : ""));
   button.append(status, name, counts);
