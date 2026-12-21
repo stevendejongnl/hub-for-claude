@@ -6,7 +6,6 @@
    when the reader picks it. Uses helpers of app.js and workflows.js. */
 
 const IDE_POLL_MS = 1500;
-const IDE_STORAGE_KEY = "hub-for-claude-ide";
 const IDE_TERMINAL_EVENTS = 80;
 const IDE_ANIMATED_LINES = 40;
 const IDE_LINE_STAGGER_MS = 22;
@@ -16,14 +15,16 @@ const IDE_GOOD_LINE = /\b(\d+ passed|passed|PASS|OK|ok)\b/;
 
 const ide = {
   open: false,
+  agentKey: null,
+  keepRun: false,
+  pick: null,
+  composer: null,
   generation: 0,
   timer: null,
   clock: null,
   cache: new Map(),
   key: null,
   position: null,
-  viewPath: null,
-  hidden: new Set(),
   shownKey: "",
   callKey: "",
   parts: {},
@@ -79,22 +80,21 @@ function appendHighlighted(node, text, family) {
 
 // A click on the agent board opens a run that is not in focus: the agents of a session, or a workflow run.
 function ideRun() {
-  if (workflows.ideRunId !== null && workflows.snapshot) return workflows.snapshot.runs[workflows.ideRunId] || null;
   return currentRun();
 }
 
-function ideAgentKey() {
-  const run = ideRun();
-  if (!run || workflows.agentId === null) return null;
-  return `${run.runId}#${workflows.agentId}`;
-}
-
+// The agent shown in the Code tab: the one picked in the list, else the first agent of the run.
 function ideTarget() {
   const run = ideRun();
-  if (!run || workflows.agentId === null) return null;
-  const agent = findAgent(run, workflows.agentId);
-  if (!agent) return null;
-  return { run, agent, key: `${run.runId}#${workflows.agentId}` };
+  if (!run || run.agents.length === 0) return null;
+  const agent = (ide.agentKey !== null && findAgent(run, ide.agentKey)) || run.agents[0];
+  return { run, agent, key: `${run.runId}#${agentKey(agent)}` };
+}
+
+// The session whose folder the Git changes and the comments belong to.
+function codeSession() {
+  const run = ideRun();
+  return (run && sessionOfRun(run)) || changesSession();
 }
 
 function ideCacheFor(key) {
@@ -398,24 +398,13 @@ function currentIndex(events) {
 
 function jumpTo(seq) {
   ide.position = seq;
-  ide.viewPath = null;
+  ide.pick = null;
   renderIde();
 }
 
 function goLive() {
   ide.position = null;
-  ide.viewPath = null;
-  renderIde();
-}
-
-// Show another file in the editor. The replay position stays; a step, a jump or Live shows the file of the call again.
-function viewFile(path) {
-  ide.viewPath = path;
-  renderIde();
-}
-
-function followCall() {
-  ide.viewPath = null;
+  ide.pick = null;
   renderIde();
 }
 
@@ -436,97 +425,7 @@ function ideButton(className, action, text, title) {
   return button;
 }
 
-function idePane(areaClass, title, bodyTag, bodyClass) {
-  const pane = makeElement("section", `ide-pane ${areaClass}`);
-  const head = makeElement("div", "ide-pane-title");
-  head.append(makeElement("span", null, title), makeElement("span", "ide-pane-info mono"));
-  const body = makeElement(bodyTag, bodyClass);
-  pane.append(head, body);
-  return { pane, head, info: head.lastElementChild, body };
-}
-
-function ideRail(name, label, arrow) {
-  const rail = ideButton("ide-rail", `toggle-${name}`, "", `Show ${label.toLowerCase()} (${name === "tree" ? "[" : "]"})`);
-  rail.append(makeElement("span", "ide-rail-arrow", arrow), makeElement("span", "ide-rail-count"), makeElement("span", "ide-rail-label", label));
-  return rail;
-}
-
-function buildIdeHeader() {
-  const header = makeElement("header", "ide-head");
-  const title = makeElement("div", "ide-title");
-  title.append(makeElement("span", "state-dot"), makeElement("h2", "mono"), makeElement("span", "muted small ide-where"));
-  const tools = makeElement("div", "ide-head-tools");
-  tools.append(
-    makeElement("span", "ide-mode"),
-    ideButton("ghost", "toggle-tree", "Files", "Show or hide the files touched ( [ )"),
-    ideButton("ghost", "toggle-feed", "Tool calls", "Show or hide the tool calls ( ] )"),
-    ideButton("", "close", "Close", "Back to the run (Esc)"),
-  );
-  header.append(title, tools);
-  return header;
-}
-
-function buildIdeFrame() {
-  const root = element("wf-ide");
-  const tree = idePane("ide-area-tree", "Files touched", "div", "ide-tree");
-  tree.pane.prepend(ideRail("tree", "Files touched", ">"));
-  tree.head.append(ideButton("ide-collapse", "toggle-tree", "<", "Hide files touched ( [ )"));
-  const editor = idePane("ide-area-editor", "Editor", "div", "ide-editor");
-  const tabs = makeElement("div", "ide-tabs");
-  editor.pane.insertBefore(tabs, editor.body);
-  const terminal = idePane("ide-area-terminal", "Terminal", "div", "ide-terminal");
-  const feed = idePane("ide-area-feed", "Tool calls, newest first", "ol", "ide-feed");
-  feed.pane.prepend(ideRail("feed", "Tool calls", "<"));
-  feed.head.append(ideButton("ide-collapse", "toggle-feed", ">", "Hide tool calls ( ] )"));
-  const scrub = makeElement("div", "ide-scrub");
-  const workspace = makeElement("div", "ide-workspace");
-  workspace.append(tree.pane, editor.pane, terminal.pane, feed.pane, scrub);
-  const problem = makeElement("p", "wf-problems ide-problem");
-  root.replaceChildren(buildIdeHeader(), problem, workspace);
-  ide.parts = { root, workspace, tree, editor, tabs, terminal, feed, scrub, problem };
-}
-
 /* ---------- rendering ---------- */
-
-function renderIdeHeader(target, workspace, entry) {
-  const header = ide.parts.root.querySelector(".ide-head");
-  header.querySelector(".ide-title").dataset.state = displayState(target.agent);
-  setText(header.querySelector("h2"), target.agent.label || workflows.agentId);
-  const phase = target.agent.phaseTitle ? `Phase ${target.agent.phaseIndex}: ${target.agent.phaseTitle}` : "";
-  const following = workflows.follow ? "Following the newest agent" : "";
-  setText(header.querySelector(".ide-where"), [AGENT_STATE_NAMES[displayState(target.agent)], phase, `${pluralize(entry.total, "tool call")}`, following].filter(Boolean).join(", "));
-  const mode = header.querySelector(".ide-mode");
-  const live = ide.position === null;
-  mode.className = `ide-mode ${live ? "is-live" : "is-replay"}`;
-  mode.replaceChildren();
-  if (live) mode.append(makeElement("span", "ide-live-dot"), document.createTextNode(isLiveRun(target.run) && target.agent.state === "running" ? "Live" : "Latest"));
-  else mode.append(ideButton("ghost small", "live", "Replay: back to latest", "Show the newest call (End)"));
-  for (const name of ["tree", "feed"]) {
-    const button = header.querySelector(`[data-ide-action="toggle-${name}"].ghost`);
-    button.setAttribute("aria-pressed", String(!ide.hidden.has(name)));
-  }
-  ide.parts.workspace.classList.toggle("hide-tree", ide.hidden.has("tree"));
-  ide.parts.workspace.classList.toggle("hide-feed", ide.hidden.has("feed"));
-  ide.parts.tree.pane.querySelector(".ide-rail-count").textContent = String(workspace.order.length);
-  ide.parts.feed.pane.querySelector(".ide-rail-count").textContent = String(entry.total);
-}
-
-function renderTree(workspace) {
-  const groups = new Map();
-  for (const path of workspace.order) {
-    const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : workspace.files.get(path).flag === "S" ? "(scratch)" : ".";
-    if (!groups.has(folder)) groups.set(folder, []);
-    groups.get(folder).push(path);
-  }
-  const nodes = [];
-  for (const [folder, paths] of groups) {
-    nodes.push(makeElement("div", "ide-tree-folder mono", `${folder}/`));
-    for (const path of paths) nodes.push(treeFile(workspace, path));
-  }
-  if (nodes.length === 0) nodes.push(makeElement("p", "muted small ide-empty-line", "No files touched yet."));
-  nodes.push(treeLegend());
-  ide.parts.tree.body.replaceChildren(...nodes);
-}
 
 function fileClasses(workspace, path) {
   if (path === workspace.active) return " is-active";
@@ -544,29 +443,11 @@ function fileButton(workspace, path, className) {
   return button;
 }
 
-function treeFile(workspace, path) {
-  return fileButton(workspace, path, "ide-tree-file");
-}
-
-function treeLegend() {
-  const legend = makeElement("div", "ide-legend small muted");
-  for (const [flag, text] of [["R", "read"], ["M", "modified"], ["A", "added"], ["S", "heredoc scratch"]]) {
-    const item = makeElement("span");
-    item.append(makeElement("b", `ide-flag flag-${flag}`, flag), document.createTextNode(` ${text}`));
-    legend.append(item);
-  }
-  return legend;
-}
-
-function renderTabs(workspace) {
-  const tabs = workspace.order.map((path) => fileButton(workspace, path, "ide-tab"));
-  ide.parts.tabs.replaceChildren(...tabs);
-}
-
 function editorRow(number, text, kind, family) {
   const row = makeElement("div", `ide-row ${kind}`);
   const code = makeElement("span", "ide-code");
   appendHighlighted(code, text, family);
+  if (number !== null && kind !== "is-removed") row.dataset.line = String(number);
   row.append(makeElement("span", "ide-sign"), makeElement("span", "ide-number", number === null ? "" : String(number)), code);
   return row;
 }
@@ -673,33 +554,6 @@ function animateRows(rows, isNew) {
   });
 }
 
-function editorInfo(workspace, file) {
-  const info = ide.parts.editor.info;
-  info.replaceChildren(makeElement("span", "ide-info-path", file ? file.path : ""));
-  if (file && workspace.callPath && file.path !== workspace.callPath) {
-    info.append(ideButton("ghost small ide-follow", "follow-call", "Back to the call", `Show ${workspace.callPath} again`));
-  }
-}
-
-function renderEditor(workspace, isNew) {
-  const file = workspace.active ? workspace.files.get(workspace.active) : null;
-  editorInfo(workspace, file);
-  if (!file) {
-    ide.parts.editor.body.replaceChildren(makeElement("p", "muted ide-empty", "No file opened yet. Reads, edits and writes show here."));
-    return;
-  }
-  const rows = editorRows(workspace, file);
-  ide.parts.editor.body.replaceChildren(...rows);
-  animateRows(rows, isNew);
-  const body = ide.parts.editor.body;
-  if (workspace.active !== workspace.callPath) {
-    body.scrollTop = 0;
-    return;
-  }
-  const target = focusRow(workspace, rows);
-  if (target) body.scrollTop = Math.max(0, target.offsetTop - body.clientHeight / 3);
-}
-
 function terminalLine(text, className) {
   return makeElement("div", `ide-line${className ? ` ${className}` : ""}`, text || " ");
 }
@@ -765,20 +619,6 @@ function terminalBlock(event, isNewest) {
   return block;
 }
 
-function renderIdeTerminal(workspace, isNew) {
-  const events = workspace.terminal;
-  const body = ide.parts.terminal.body;
-  if (events.length === 0) {
-    body.replaceChildren(makeElement("p", "muted ide-empty", "No commands yet."));
-    return;
-  }
-  const newest = events[events.length - 1];
-  body.replaceChildren(...events.map((event) => terminalBlock(event, event === newest)));
-  if (isNew && !REDUCED_MOTION.matches) body.lastElementChild.classList.add("is-arriving");
-  body.scrollTop = body.scrollHeight;
-  ide.parts.terminal.info.textContent = newest.done ? "" : "running";
-}
-
 function toolBadge(tool) {
   return makeElement("span", `ide-badge tool-${tool}`, tool);
 }
@@ -810,106 +650,299 @@ function renderFeed(events, index, cwd) {
   ide.parts.feed.body.replaceChildren(...items);
 }
 
-function tickState(event, current) {
-  if (event === current) return "is-current";
-  if (!event.done) return "is-running";
-  if (event.isError || (event.kind === "command" && event.exitCode)) return "is-bad";
-  return "is-done";
+
+/* ---------- the Code tab: building the frame ---------- */
+
+function codeSection(title, className) {
+  const section = makeElement("section", `code-section ${className}`);
+  const head = makeElement("h3", "code-section-title");
+  const count = makeElement("span", "code-count");
+  head.append(makeElement("span", null, title), count);
+  const body = makeElement("div", "code-section-body");
+  section.append(head, body);
+  return { section, body, count };
 }
 
-function renderScrub(events, index, entry) {
-  const ticks = makeElement("div", "ide-ticks");
-  for (const event of events) {
-    const tick = makeElement("span", `ide-tick ${tickState(event, events[index])}`);
-    tick.dataset.ideAction = "jump";
-    tick.dataset.seq = String(event.seq);
-    tick.title = `${event.tool}: ${event.summary}`;
-    ticks.append(tick);
+function buildCodeHead() {
+  const head = makeElement("div", "code-head");
+  const agent = makeElement("select", "code-agent");
+  agent.setAttribute("aria-label", "Agent");
+  agent.dataset.ideSelect = "agent";
+  const state = makeElement("span", "muted code-state");
+  const problem = makeElement("span", "wf-problems code-problem");
+  problem.hidden = true;
+  const mode = makeElement("span", "ide-mode");
+  head.append(agent, state, problem, mode);
+  return { head, agent, state, problem, mode };
+}
+
+function buildIdeFrame() {
+  const root = element("wf-ide");
+  const top = buildCodeHead();
+  const sections = { files: codeSection("Files", "code-files"), commands: codeSection("Commands", "code-commands"), git: codeSection("Git changes", "code-git"), comments: codeSection("Comments", "code-comments") };
+  const list = makeElement("aside", "code-list");
+  list.append(...Object.values(sections).map((entry) => entry.section));
+  const mainTitle = makeElement("span", "code-main-title mono");
+  const mainActions = makeElement("span", "code-main-actions");
+  const mainBody = makeElement("div", "code-main-body");
+  const mainHead = makeElement("div", "code-main-head");
+  mainHead.append(mainTitle, mainActions);
+  const main = makeElement("section", "code-main");
+  main.append(mainHead, mainBody);
+  const feedInfo = makeElement("span", "code-count");
+  const feedTitle = makeElement("h3", "code-section-title");
+  feedTitle.append(makeElement("span", null, "Tool calls"), feedInfo);
+  const feedBody = makeElement("ol", "ide-feed");
+  const feed = makeElement("aside", "code-feed");
+  feed.append(feedTitle, feedBody);
+  const grid = makeElement("div", "code-grid");
+  grid.append(list, main, feed);
+  root.replaceChildren(top.head, grid);
+  ide.parts = { root, top, sections, mainTitle, mainActions, mainBody, feed: { info: feedInfo, body: feedBody } };
+}
+
+/* ---------- what the middle pane shows ---------- */
+
+// Without a pick the pane follows the agent: the command of the current call, else its file, else the first git change.
+function effectivePick(workspace, events, index) {
+  if (ide.pick) return ide.pick;
+  const current = index >= 0 ? events[index] : null;
+  if (current && current.kind === "command") return { type: "command", seq: current.seq };
+  if (workspace.callPath) return { type: "file", path: workspace.callPath };
+  const files = changes.data ? changes.data.files : [];
+  return files.length ? { type: "git", path: files[0].path } : null;
+}
+
+function pickKey(pick) {
+  return pick ? `${pick.type}:${pick.path || pick.seq}` : "none";
+}
+
+function pickItem(type, value) {
+  return type === "command" ? { type, seq: Number(value) } : { type, path: value };
+}
+
+function isPicked(pick, type, value) {
+  return Boolean(pick) && pick.type === type && (type === "command" ? pick.seq === Number(value) : pick.path === value);
+}
+
+function listButton(className, action, label, picked) {
+  const button = makeElement("button", `code-item ${className}`);
+  button.type = "button";
+  button.dataset.ideAction = action;
+  button.setAttribute("aria-pressed", String(picked));
+  button.append(...label);
+  return button;
+}
+
+function codeFileButton(workspace, path, pick) {
+  const file = workspace.files.get(path);
+  const flag = makeElement("span", `ide-flag flag-${file.flag}`, file.flag);
+  flag.title = { R: "read", M: "modified", A: "added", S: "scratch file from a heredoc" }[file.flag] || "";
+  const button = listButton("mono", "pick-file", [makeElement("span", "code-name", path), flag], isPicked(pick, "file", path));
+  button.dataset.path = path;
+  button.title = path;
+  return button;
+}
+
+function codeCommandButton(event, pick) {
+  const bad = event.done && (event.isError || event.exitCode);
+  const meta = makeElement("span", `ide-meta ${!event.done ? "is-running" : bad ? "is-bad" : "is-good"}`, !event.done ? "running" : `exit ${event.exitCode}`);
+  const text = (event.command || "").split("\n")[0];
+  const button = listButton("mono", "pick-command", [makeElement("span", "code-name", text), meta], isPicked(pick, "command", event.seq));
+  button.dataset.seq = String(event.seq);
+  button.title = event.command || "";
+  return button;
+}
+
+function codeGitButton(file, pick) {
+  const button = changesFileButton(file);
+  button.className = `code-item chg-file`;
+  button.dataset.ideAction = "pick-git";
+  button.setAttribute("aria-pressed", String(isPicked(pick, "git", file.path)));
+  return button;
+}
+
+function fillSection(entry, nodes, empty, count) {
+  entry.body.replaceChildren(...(nodes.length ? nodes : [makeElement("p", "muted small code-empty", empty)]));
+  setText(entry.count, count === null ? "" : String(count));
+}
+
+function gitSectionNodes(pick) {
+  const data = changes.data;
+  if (changes.error) return { nodes: [], empty: changes.error, count: null };
+  if (!data) return { nodes: [], empty: "Loading.", count: null };
+  if (!data.repository) return { nodes: [], empty: "This folder is not a git repository.", count: null };
+  return { nodes: data.files.map((file) => codeGitButton(file, pick)), empty: "No uncommitted changes.", count: data.files.length };
+}
+
+function renderCodeLists(workspace, events, index, pick) {
+  const sections = ide.parts.sections;
+  const paths = [...workspace.order].sort();
+  fillSection(sections.files, paths.map((path) => codeFileButton(workspace, path, pick)), "No files touched yet.", paths.length);
+  const commands = events.slice(0, index + 1).filter((event) => event.kind === "command").reverse();
+  fillSection(sections.commands, commands.map((event) => codeCommandButton(event, pick)), "No commands yet.", commands.length);
+  const git = gitSectionNodes(pick);
+  fillSection(sections.git, git.nodes, git.empty, git.count);
+}
+
+function renderCodeHeadParts(target, entry) {
+  const parts = ide.parts.top;
+  const signature = `${target.run.runId}:${target.run.agents.map(agentKey).join("|")}`;
+  if (parts.agent.dataset.signature !== signature) {
+    parts.agent.dataset.signature = signature;
+    parts.agent.replaceChildren(...target.run.agents.map((agent) => new Option(agent.label, agentKey(agent))));
   }
-  const count = makeElement("span", "muted mono small", events.length ? `${index + 1}/${events.length}` : "0/0");
-  const hint = makeElement("span", "muted small", entry.dropped ? `the first ${entry.dropped} calls are not kept` : "Click a call to replay from there. Left and Right step.");
-  const back = ideButton("ghost small", "previous", "<", "Previous call (Left)");
-  const forward = ideButton("ghost small", "next", ">", "Next call (Right)");
-  ide.parts.scrub.replaceChildren(back, forward, count, ticks, hint);
+  parts.agent.value = agentKey(target.agent);
+  parts.agent.hidden = target.run.agents.length < 2;
+  const phase = target.agent.phaseTitle ? `Phase ${target.agent.phaseIndex}: ${target.agent.phaseTitle}` : "";
+  const label = target.run.agents.length < 2 ? [target.agent.label] : [];
+  setText(parts.state, [...label, AGENT_STATE_NAMES[displayState(target.agent)], phase, pluralize(entry.total, "tool call")].filter(Boolean).join(", "));
+  parts.problem.hidden = !entry.problem;
+  setText(parts.problem, entry.problem);
+  const live = ide.position === null;
+  parts.mode.className = `ide-mode ${live ? "is-live" : "is-replay"}`;
+  parts.mode.replaceChildren();
+  if (live) parts.mode.append(makeElement("span", "ide-live-dot"), document.createTextNode(isLiveRun(target.run) && target.agent.state === "running" ? "Live" : "Latest"));
+  else parts.mode.append(ideButton("ghost small", "live", "Replay: back to latest", "Show the newest call (End)"));
 }
 
-function renderProblem(entry) {
-  ide.parts.problem.hidden = !entry.problem;
-  setText(ide.parts.problem, entry.problem);
+/* ---------- the middle pane ---------- */
+
+function paneTitle(text, actions) {
+  setText(ide.parts.mainTitle, text);
+  ide.parts.mainActions.replaceChildren(...actions);
+}
+
+function paneMessage(text) {
+  ide.parts.mainBody.replaceChildren(makeElement("p", "muted ide-empty", text));
+}
+
+function renderFilePane(workspace, path, isNew) {
+  const file = workspace.files.get(path);
+  if (!file) return paneMessage("This file is not known yet.");
+  const away = path !== workspace.callPath && workspace.callPath;
+  paneTitle(path, away ? [ideButton("ide-follow", "follow-call", "Follow the agent", "Go back to the file of the current call")] : []);
+  const rows = editorRows(workspace, file);
+  const body = ide.parts.mainBody;
+  body.replaceChildren(...rows);
+  body.dataset.kind = "file";
+  body.dataset.path = path;
+  animateRows(rows, isNew);
+  const target = path === workspace.callPath ? focusRow(workspace, rows) : null;
+  body.scrollTop = target ? Math.max(0, target.offsetTop - body.clientHeight / 3) : 0;
+}
+
+function renderCommandPane(events, seq, isNew) {
+  const event = events.find((candidate) => candidate.seq === seq);
+  if (!event) return paneMessage("This command is not known yet.");
+  paneTitle(`$ ${(event.command || "").split("\n")[0]}`, [ideButton("ghost small", "comment-command", "Comment", "Leave a note on this command for the agent")]);
+  const block = terminalBlock(event, true);
+  ide.parts.mainBody.replaceChildren(block);
+  ide.parts.mainBody.dataset.kind = "command";
+  ide.parts.mainBody.dataset.path = "";
+  if (isNew && !REDUCED_MOTION.matches) block.classList.add("is-arriving");
+}
+
+function renderGitPane(path) {
+  const file = changes.data && changes.data.files.find((entry) => entry.path === path);
+  if (!file) return paneMessage("This file has no uncommitted changes now.");
+  const pane = changesDiffPane(file);
+  pane.querySelector(".chg-diff-head").remove();
+  paneTitle(file.oldPath && file.status === "R" ? `${file.oldPath} → ${file.path}` : file.path, []);
+  ide.parts.mainBody.replaceChildren(pane);
+  ide.parts.mainBody.dataset.kind = "git";
+  ide.parts.mainBody.dataset.path = path;
+}
+
+function renderCodePane(workspace, events, pick, isNew) {
+  if (!pick) {
+    paneTitle("", []);
+    return paneMessage("Nothing to show yet. Pick a file or a command, or wait for the agent.");
+  }
+  if (pick.type === "file") renderFilePane(workspace, pick.path, isNew);
+  else if (pick.type === "command") renderCommandPane(events, pick.seq, isNew);
+  else renderGitPane(pick.path);
+  decorateComments();
+}
+
+/* ---------- rendering ---------- */
+
+function changeSignature() {
+  return JSON.stringify([changes.error, changes.data, commentState.version]);
 }
 
 function renderIde() {
   if (!ide.open) return;
   const target = ideTarget();
-  if (!target) return closeIde();
+  if (!target) return renderCodeEmpty();
+  if (!ide.parts.root) buildIdeFrame();
   if (target.key !== ide.key) {
     ide.key = target.key;
     ide.position = null;
-    ide.viewPath = null;
+    ide.pick = null;
     restartActivityPolling();
   }
   const entry = ideCacheFor(target.key);
   const events = entry.events;
   const index = currentIndex(events);
-  const session = sessionOfRun(target.run);
+  const session = codeSession();
   const cwd = session ? session.cwd : "";
   const workspace = replayEvents(events, cwd, index);
   workspace.callPath = workspace.active;
-  if (ide.viewPath !== null && workspace.files.has(ide.viewPath)) workspace.active = ide.viewPath;
+  const pick = effectivePick(workspace, events, index);
+  if (pick && pick.type === "file" && workspace.files.has(pick.path)) workspace.active = pick.path;
   const finished = events.slice(0, index + 1).filter((event) => event.done).length;
   const callKey = `${target.key}#${index >= 0 ? events[index].seq : -1}#${finished}`;
-  const shownKey = `${callKey}#${workspace.active}`;
+  const shownKey = `${callKey}#${pickKey(pick)}#${changeSignature()}`;
   const isNew = callKey !== ide.callKey;
-  const changed = shownKey !== ide.shownKey;
   ide.callKey = callKey;
-  ide.shownKey = shownKey;
-  renderIdeHeader(target, workspace, entry);
-  renderProblem(entry);
-  renderScrub(events, index, entry);
+  renderCodeHeadParts(target, entry);
   renderFeed(events, index, cwd);
-  if (!changed) return;
-  renderTree(workspace);
-  renderTabs(workspace);
-  renderEditor(workspace, isNew);
-  if (isNew) renderIdeTerminal(workspace, isNew);
+  if (shownKey === ide.shownKey || ide.composer) return;
+  ide.shownKey = shownKey;
+  renderCodeLists(workspace, events, index, pick);
+  renderCodePane(workspace, events, pick, isNew);
+  renderCommentList();
+}
+
+function renderCodeEmpty() {
+  if (!ide.parts.root) buildIdeFrame();
+  ide.parts.mainBody.replaceChildren(makeElement("p", "muted ide-empty", "This session has no agent activity to show."));
+  ide.shownKey = "";
 }
 
 /* ---------- opening, closing and input ---------- */
 
-function placeIde() {
-  const top = Math.max(0, element("workflows-view").getBoundingClientRect().top);
-  element("wf-ide").style.top = `${top}px`;
+function isIdeOpen() {
+  return ide.open;
 }
 
 function openIde() {
-  if (!ideTarget()) return;
+  showSessionTab("code");
+}
+
+// Called by the tab strip when the Code tab shows. It follows the run of the selected session.
+function activateIde() {
+  const session = changesSession();
+  const run = session && Object.values(workflows.snapshot.runs).find((candidate) => sessionOfRun(candidate) === session);
+  if (run && !ide.keepRun && run.runId !== workflows.focusRunId) focusRun(run.runId);
+  ide.keepRun = false;
   if (!ide.parts.root) buildIdeFrame();
   ide.open = true;
   ide.shownKey = "";
   ide.callKey = "";
-  placeIde();
-  const root = element("wf-ide");
-  root.hidden = false;
-  element("workflows-view").classList.add("ide-open");
   ide.clock = setInterval(renderRunningClock, 1000);
+  loadComments();
   renderIde();
 }
 
 function closeIde() {
   ide.open = false;
   ide.key = null;
+  ide.composer = null;
   ide.generation += 1;
   clearTimeout(ide.timer);
   clearInterval(ide.clock);
-  element("wf-ide").hidden = true;
-  element("workflows-view").classList.remove("ide-open");
-  if (workflows.ideRunId === null) return;
-  workflows.ideRunId = null;
-  workflows.agentId = null;
-}
-
-function isIdeOpen() {
-  return ide.open;
 }
 
 function renderRunningClock() {
@@ -920,56 +953,43 @@ function renderRunningClock() {
   }
 }
 
-function toggleIdeSidebar(name) {
-  if (ide.hidden.has(name)) ide.hidden.delete(name);
-  else ide.hidden.add(name);
-  localStorage.setItem(IDE_STORAGE_KEY, JSON.stringify({ hidden: [...ide.hidden] }));
-  renderIde();
-}
-
-function restoreIdeChoices() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(IDE_STORAGE_KEY) || "{}");
-    ide.hidden = new Set((saved.hidden || []).filter((name) => name === "tree" || name === "feed"));
-  } catch {
-    ide.hidden = new Set();
-  }
-}
-
 function currentEvents() {
   return ide.key ? ideCacheFor(ide.key).events : [];
 }
 
+function pickAndRender(pick) {
+  ide.pick = pick;
+  renderIde();
+}
+
 function handleIdeClick(event) {
   const target = event.target.closest("[data-ide-action]");
-  if (!target) return;
+  if (!target) return handleLineClick(event);
   const action = target.dataset.ideAction;
-  if (action === "close") closeIde();
-  else if (action === "toggle-tree") toggleIdeSidebar("tree");
-  else if (action === "toggle-feed") toggleIdeSidebar("feed");
-  else if (action === "live") goLive();
-  else if (action === "previous") stepBy(currentEvents(), -1);
-  else if (action === "next") stepBy(currentEvents(), 1);
+  if (action === "live") goLive();
   else if (action === "jump") jumpTo(Number(target.dataset.seq));
-  else if (action === "view-file") viewFile(target.dataset.path);
-  else if (action === "follow-call") followCall();
+  else if (action === "pick-file") pickAndRender(pickItem("file", target.dataset.path));
+  else if (action === "pick-command") pickAndRender(pickItem("command", target.dataset.seq));
+  else if (action === "pick-git") pickAndRender(pickItem("git", target.dataset.path));
+  else if (action === "follow-call") pickAndRender(null);
+  else handleCommentAction(action, target);
+}
+
+function handleIdeChange(event) {
+  if (event.target.dataset.ideSelect !== "agent") return;
+  ide.agentKey = event.target.value;
+  renderIde();
 }
 
 const IDE_KEYS = {
-  "[": () => toggleIdeSidebar("tree"),
-  "]": () => toggleIdeSidebar("feed"),
   ArrowLeft: () => stepBy(currentEvents(), -1),
   ArrowRight: () => stepBy(currentEvents(), 1),
   End: goLive,
 };
 
-// Returns true when the key was for the IDE view. workflows.js asks first, so Escape closes the IDE before the drawer.
+// Returns true when the key was for the Code tab. workflows.js asks first.
 function handleIdeKeys(event) {
   if (!ide.open || isTyping(event)) return false;
-  if (event.key === "Escape") {
-    closeIde();
-    return true;
-  }
   const action = IDE_KEYS[event.key];
   if (!action || event.ctrlKey || event.metaKey || event.altKey) return false;
   event.preventDefault();
@@ -978,9 +998,8 @@ function handleIdeKeys(event) {
 }
 
 function startIde() {
-  restoreIdeChoices();
   element("wf-ide").addEventListener("click", handleIdeClick);
-  window.addEventListener("resize", () => ide.open && placeIde());
+  element("wf-ide").addEventListener("change", handleIdeChange);
 }
 
 startIde();

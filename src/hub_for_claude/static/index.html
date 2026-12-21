@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/static/workflows-ide.css">
   <link rel="stylesheet" href="/static/sessions-board.css">
   <link rel="stylesheet" href="/static/session-changes.css">
+  <link rel="stylesheet" href="/static/session-tabs.css">
   <link rel="stylesheet" href="/static/loading.css">
   <script src="/static/boot.js"></script>
 </head>
@@ -20,33 +21,49 @@
     <div class="splash-bar" aria-hidden="true"><b></b></div>
     <div id="splash-step" class="splash-step">Finding accounts</div>
   </div>
-  <header class="topbar">
+  <div class="frame">
+  <aside class="rail" aria-label="Main">
     <a class="brand" href="#" aria-label="Hub for Claude home">
       <span class="brand-name">Hub for Claude</span>
       <span id="version-label" class="version-label"></span>
     </a>
-    <nav class="view-switch" role="tablist" aria-label="Views">
+    <nav class="rail-nav" aria-label="Views">
+      <div class="rail-group" role="tablist" aria-orientation="vertical" aria-labelledby="rail-live">
+        <h2 id="rail-live" class="rail-title">Live</h2>
+        <button role="tab" id="tab-workflows" aria-selected="false">Sessions</button>
+      </div>
+      <div class="rail-group" role="tablist" aria-orientation="vertical" aria-labelledby="rail-memory">
+        <h2 id="rail-memory" class="rail-title">Memory</h2>
         <button role="tab" id="tab-notes" aria-selected="true">Notes</button>
         <button role="tab" id="tab-projects" aria-selected="false">Projects</button>
+      </div>
+      <div class="rail-group" role="tablist" aria-orientation="vertical" aria-labelledby="rail-setup">
+        <h2 id="rail-setup" class="rail-title">Setup</h2>
         <button role="tab" id="tab-tools" aria-selected="false">Tools</button>
+      </div>
+      <div class="rail-group" role="tablist" aria-orientation="vertical" aria-labelledby="rail-care">
+        <h2 id="rail-care" class="rail-title">Care</h2>
         <button role="tab" id="tab-cleanup" aria-selected="false">Cleanup <span id="cleanup-count" class="badge" hidden></span></button>
         <button role="tab" id="tab-health" aria-selected="false">Health <span id="health-count" class="badge" hidden></span></button>
-        <button role="tab" id="tab-workflows" aria-selected="false">Sessions</button>
+      </div>
     </nav>
+    <div class="rail-actions">
+      <button id="palette-button" type="button" class="ghost" aria-label="Open the search launcher">Search all <kbd>Ctrl K</kbd></button>
+      <button id="sync-button" type="button" class="ghost">Sync now</button>
+      <span class="menu-wrap">
+        <button id="feedback-button" type="button" class="ghost" aria-haspopup="menu" aria-expanded="false">Feedback</button>
+        <ul id="feedback-menu" class="topbar-menu" role="menu" hidden></ul>
+      </span>
+      <button id="theme-button" type="button" class="ghost" aria-label="Switch theme">Auto</button>
+    </div>
+  </aside>
+  <div class="content">
+  <header class="topbar">
     <label class="searchbox">
       <span class="visually-hidden">Search notes</span>
       <input id="search" type="search" placeholder="Search notes by name, description or file" autocomplete="off">
       <kbd class="hint" aria-hidden="true">/</kbd>
     </label>
-    <div class="topbar-actions">
-      <button id="palette-button" type="button" class="ghost" aria-label="Open the search launcher">Search all <kbd>Ctrl K</kbd></button>
-      <span class="menu-wrap">
-        <button id="feedback-button" type="button" class="ghost" aria-haspopup="menu" aria-expanded="false">Feedback</button>
-        <ul id="feedback-menu" class="topbar-menu" role="menu" hidden></ul>
-      </span>
-      <button id="sync-button" type="button" class="ghost">Sync now</button>
-      <button id="theme-button" type="button" class="ghost" aria-label="Switch theme">Auto</button>
-    </div>
   </header>
   <div id="update-bar" class="update-bar" hidden>
     <span id="update-text"></span>
@@ -328,11 +345,16 @@
             <span id="wf-selected-count" class="c-selected-count"></span>
             <button id="wf-clear" type="button" class="ghost">Clear</button>
             <button id="wf-terminal" type="button" hidden title="Bring the tmux pane of this session forward">Terminal</button>
-            <button id="wf-changes" type="button" disabled>Changes</button>
             <button id="wf-watch" type="button" class="primary">Watch</button>
           </div>
           <div id="wf-card-grid" class="c-grid"></div>
         </section>
+
+        <nav id="wf-tabs" class="wf-tabs" role="tablist" aria-label="Session views" hidden>
+          <button type="button" role="tab" id="wf-tab-agents" data-tab="agents" aria-selected="true">Agents</button>
+          <button type="button" role="tab" id="wf-tab-graph" data-tab="graph" aria-selected="false">Graph</button>
+          <button type="button" role="tab" id="wf-tab-code" data-tab="code" aria-selected="false">Code</button>
+        </nav>
 
         <section id="wf-board" class="wf-panel board" aria-labelledby="wf-board-title" hidden>
           <div class="board-bar-top">
@@ -343,20 +365,13 @@
               <span><i data-state="done"></i>Done</span>
               <span><i data-state="failed"></i>Failed</span>
             </div>
-            <span class="muted small">Hover a row for time, tokens and an estimated price. Click an agent for its IDE view.</span>
+            <span class="muted small">Hover a row for time, tokens and an estimated price. Click an agent to see its code.</span>
           </div>
           <p id="wf-board-empty" class="run-empty" hidden>Select one or more sessions above to see their agents.</p>
           <div id="wf-board-list" class="board-list"></div>
         </section>
 
-        <section id="wf-changes-panel" class="wf-panel changes-panel" aria-labelledby="wf-changes-title" hidden>
-          <div class="chg-head">
-            <h2 id="wf-changes-title" class="block-title">Changes</h2>
-            <span id="wf-changes-where" class="muted small"></span>
-            <button id="wf-changes-close" type="button" class="ghost">Close</button>
-          </div>
-          <div id="wf-changes-body" class="chg-body"></div>
-        </section>
+        <section id="wf-ide" class="wf-panel code" aria-label="Code of the agent"></section>
 
         <section id="wf-run-panel" class="wf-panel run-panel" aria-label="Workflow run" hidden>
           <nav id="wf-run-switcher" class="run-picker" aria-label="Runs" hidden></nav>
@@ -398,14 +413,15 @@
       <aside id="wf-drawer" class="drawer" aria-label="Agent details" aria-hidden="true" inert>
         <div class="panel-bar">
           <span class="panel-title">Agent</span>
-          <button type="button" class="ghost" data-action="open-ide" title="Watch this agent's file changes and commands (i)">IDE view</button>
+          <button type="button" class="ghost" data-action="open-ide" title="Watch this agent's file changes and commands (i)">Code</button>
           <button type="button" class="ghost" data-action="close-detail">Close</button>
         </div>
         <div id="wf-drawer-body" class="panel-body"></div>
       </aside>
 
-      <section id="wf-ide" class="ide" aria-label="IDE view of the agent" hidden></section>
     </main>
+  </div>
+  </div>
   </div>
 
   <div id="message" role="status" class="toast" hidden></div>
@@ -456,6 +472,8 @@
   <script src="/static/workflows.js"></script>
   <script src="/static/sessions-board.js"></script>
   <script src="/static/session-changes.js"></script>
+  <script src="/static/session-comments.js"></script>
+  <script src="/static/session-tabs.js"></script>
   <script src="/static/workflows-ide.js"></script>
   <script src="/static/skill_maker.js"></script>
   <script src="/static/editors.js"></script>

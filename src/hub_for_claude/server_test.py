@@ -359,3 +359,31 @@ def test_workflow_terminal_post_brings_the_pane_forward(client, layout):
     answer = client.post("/api/workflows/terminal", json={"account": "work", "session": "alive"}, headers=headers)
     assert answer.json() == {"jumped": True}
     assert ["tmux", "select-pane", "-t", "%4"] in machine.ran
+
+
+def running_work_session(layout, tmp_path):
+    from hub_for_claude.workflows.conftest import write_session
+
+    write_session(layout.account_dir("work"), pid=os.getpid(), sessionId="alive", cwd=str(tmp_path))
+    return {"account": "work", "session": "alive"}
+
+
+def test_a_comment_on_a_running_session_is_saved_listed_and_resolved(client, layout, tmp_path):
+    who = running_work_session(layout, tmp_path)
+    body = {**who, "kind": "diff", "path": "a.py", "line": 3, "context": "+ x = 1", "text": "Use a constant."}
+    saved = client.post("/api/workflows/comments", json=body, headers=HEADERS).json()
+    assert saved["cwd"] == str(tmp_path)
+    assert [entry["text"] for entry in client.get("/api/workflows/comments", params=who).json()] == ["Use a constant."]
+    resolve = {**who, "action": "resolve", "id": saved["id"]}
+    assert client.post("/api/workflows/comments", json=resolve, headers=HEADERS).json()[0]["resolved"] is True
+    remove = {**who, "action": "remove", "id": saved["id"]}
+    assert client.post("/api/workflows/comments", json=remove, headers=HEADERS).json() == []
+
+
+def test_comments_need_a_running_session_and_some_text(client, layout, tmp_path):
+    who = running_work_session(layout, tmp_path)
+    ghost = {"account": "work", "session": "gone", "kind": "diff", "text": "x"}
+    assert client.post("/api/workflows/comments", json=ghost, headers=HEADERS).status_code == 404
+    assert client.get("/api/workflows/comments", params={"account": "work", "session": "gone"}).status_code == 404
+    empty = {**who, "kind": "diff", "text": ""}
+    assert client.post("/api/workflows/comments", json=empty, headers=HEADERS).status_code == 400

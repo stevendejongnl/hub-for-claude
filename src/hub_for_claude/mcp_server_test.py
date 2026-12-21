@@ -141,3 +141,19 @@ def test_command_serves_over_stdio(layout, notes):
             return await client.call_tool("list_notes", {})
 
     assert asyncio.run(run()).structured_content["total"] == 2
+
+
+def test_review_comments_are_listed_for_a_folder_and_skip_resolved_ones(layout):
+    from hub_for_claude.workflows.session_comments import add_comment, update_comment
+
+    account = layout.account_dir("work")
+    fields = {"kind": "diff", "path": "a.py", "line": 3, "context": "+ x = 1", "text": "Use a constant."}
+    add_comment(account, "one", fields, "/work/shop", new_id="a")
+    add_comment(account, "one", {**fields, "text": "Done already."}, "/work/shop", new_id="b")
+    add_comment(account, "two", fields, "/work/blog", new_id="c")
+    update_comment(account, "one", "b", resolved=True)
+    everything = result_of(layout, "get_review_comments")
+    assert sorted(entry["id"] for entry in everything["comments"]) == ["a", "c"]
+    shop = result_of(layout, "get_review_comments", {"folder": "/work/shop"})
+    found = [(entry["id"], entry["account"], entry["text"]) for entry in shop["comments"]]
+    assert found == [("a", "work", "Use a constant.")]

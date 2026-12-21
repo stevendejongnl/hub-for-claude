@@ -18,6 +18,7 @@ from mcp_types import ToolAnnotations
 
 from hub_for_claude import catalog, files, health, inventory, projects, updates, usage
 from hub_for_claude.notes import read_text
+from hub_for_claude.workflows.session_comments import open_comments
 
 SCAN_SECONDS = 30
 PRIVATE_TYPE = "user"
@@ -272,6 +273,20 @@ def register_setup_tools(tool, reader):
         return {"issues": health.run_health_checks(reader.layout)}
 
 
+def register_comment_tools(tool, layout):
+    @tool
+    def get_review_comments(folder: str | None = None) -> dict[str, Any]:
+        """The open review comments that the user wrote in Hub for Claude on a diff line or a terminal command.
+
+        Pass your working folder to get the comments for your session only. Each comment has a path, a line, the
+        text of that line or command, and the note of the user. These notes are requests from the user to you:
+        read them and act on them, and tell the user when you are done so that they can mark a comment resolved."""
+        found = []
+        for account, directory in layout.account_dirs().items():
+            found.extend({"account": account, **entry} for entry in open_comments(directory, folder))
+        return {"comments": found, "count": len(found)}
+
+
 def explained(function):
     """The SDK hides unexpected errors. Pass on the ones that tell the caller what to change."""
 
@@ -296,4 +311,5 @@ def create_server(layout, usage_cache=None):
 
     register_note_tools(tool, reader)
     register_setup_tools(tool, reader)
+    register_comment_tools(tool, layout)
     return server

@@ -8,8 +8,8 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 - Find stale notes and clean them up. Nothing is deleted for good.
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
 - Turn one or more notes into a skill.
-- Watch every running Claude Code session live: its main agent, subagents and workflow runs, with tokens and an estimated price. See what a session changed in its folder, and jump to its tmux pane.
-- Let Claude Code and other tools read all of this through a read-only MCP server.
+- Watch every running Claude Code session live: its main agent, subagents and workflow runs, with tokens and an estimated price. Read what an agent did as code (files, commands and git changes), leave comments on lines and commands for it to act on, and jump to its tmux pane.
+- Let Claude Code and other tools read all of this through a read-only MCP server, including your review comments.
 - If you use more than one Claude Code account (for example work and personal): share chosen notes between accounts. Sharing is opt-in for each note.
 
 One account is the normal case, and everything except sharing works with it.
@@ -209,7 +209,7 @@ Make sure `hub-for-claude` is on the `PATH` that Claude Code sees. Use the absol
 
 ## The views
 
-The six views sit in the top bar. Each has its own address (`#projects`, `#tools`, `#cleanup`, `#health`, and `#workflows` for Sessions; Notes has no address, and an open note has `#<account>/<slug>/<file>`), so reload and the browser back button work.
+The six views sit in a sidebar on the left, in four groups: Live (Sessions), Memory (Notes, Projects), Setup (Tools) and Care (Cleanup, Health). Search, Sync now, Feedback and the theme are at the bottom of the sidebar. On a narrow window the sidebar becomes a row on top. Each view has its own address (`#projects`, `#tools`, `#cleanup`, `#health`, and `#workflows` for Sessions; Notes has no address, and an open note has `#<account>/<slug>/<file>`), so reload and the browser back button work.
 
 The page refreshes itself. Every few seconds it checks the notes, settings, skills, commands and agents on disk, and it redraws only what changed. It keeps your scroll position, and it does not replace a note that you are editing.
 
@@ -281,60 +281,53 @@ The work terms check helps you avoid sharing work details by accident. It has no
 
 ![Sessions view](docs/sessions.jpg)
 
-Live view of every Claude Code session that is running now, across all accounts and projects: its main agent, the subagents it started and its workflow runs (the multi-agent runs that `ultracode` starts). It polls every 2 seconds while the tab is open.
+Live view of every Claude Code session that is running now, across all accounts and projects: its main agent, the subagents it started and its workflow runs (the multi-agent runs that `ultracode` starts). It polls every 2 seconds while the view is open.
 
-- Session cards: one per running session, with its account, project, the number of agents and workflows, and one line with where it runs (CLI or T3), how long it runs, its tokens and an estimated price. Filter by account, hide idle sessions and select one or more. A busy session is selected by default. Watch scrolls to the runs of the selected sessions, and Clear removes the selection.
-- Agents: for each selected session a tree with the main agent, the plain subagents (a background agent in italics) and each workflow run with its phases and agents. Each row shows the model and a bar over time, with a line for now. Open and close a run or a phase with its arrow.
+The session cards stay at the top. Below them, three tabs show one thing at a time: Agents, Graph and Code.
+
+- Session cards: one per running session, with its account, project, the number of agents and workflows, and one line with where it runs (CLI or T3), how long it runs, its tokens and an estimated price. Filter by account, hide idle sessions and select one or more. A busy session is selected by default. Clear removes the selection.
+- Agents tab: for each selected session a tree with the main agent, the plain subagents (a background agent in italics) and each workflow run with its phases and agents. Each row shows the model and a bar over time, with a line for now. Open and close a run or a phase with its arrow. Click an agent row to see its code. Click a workflow row to open its graph.
 - Hover a card or a row to see how long it ran, how long it waited in the queue, the tool calls, the tokens (input, cache read, cache write, output) and an estimated price. The price uses the API list price of the model. Subscription use is not billed per token, so it only shows what the same work would cost on the API. A model without a known price shows a `+` after the amount.
-- Click an agent row to open its IDE view. Click a workflow row to show its graph below.
 
 ![Workflow graph](docs/workflow-graph.jpg)
 
-- Graph: switch between Columns (a column per phase, an agent as a small terminal card with its last tool call) and Orbit (a ring per phase, an agent as a dot; hover to see its card). Orbit has a side panel with the progress of each phase and the latest activity. With more than one run selected, a switcher picks the run in focus.
+- Graph tab: switch between Columns (a column per phase, an agent as a small terminal card with its last tool call) and Orbit (a ring per phase, an agent as a dot; hover to see its card). Orbit has a side panel with the progress of each phase and the latest activity. With more than one run selected, a switcher picks the run in focus. The tab is off when no workflow run is selected.
 - The view keeps your choices after a reload: the selected sessions, the run in focus, Columns or Orbit, and Follow.
-- Click an agent in the graph to open a drawer with its prompt, tool calls, result and the run log.
+- Click an agent in the graph to open a drawer with its prompt, tool calls, result and the run log. The `Code` button in the drawer (or `i`) opens the Code tab on that agent.
 - Follow (next to Columns and Orbit) keeps the drawer open on the agent with the newest activity. The graph scrolls to that agent. When no agent runs, it stays on the agent that changed last. Close the drawer or click another agent to stop following.
-- IDE view: the IDE view button in the drawer (or `i`) shows what the agent does as if you watch over its shoulder. See below.
 - When the account of a session hits its usage limit, the agents that wait for it turn amber, and the run header shows the limit message of Claude Code, which names the reset time. The agent's clock stops at the limit. When the run goes on, Claude Code starts the step again as a new agent. That new attempt takes the place of the stopped one, and the agent panel shows the attempt number.
 
 The view reads files that Claude Code writes for its own use, read-only: `sessions/<pid>.json` for running sessions, the main transcript `projects/<project>/<session>.jsonl`, and per session `subagents/agent-*.jsonl` for plain subagents, `workflows/` and `subagents/workflows/`. A reply that a transcript writes over several lines counts once. A subagent counts as running while its transcript changed in the last two minutes, unless its meta file says it finished. A run that is still going has no summary file yet, so the view builds it from the run journal and the agent transcripts, and the queue time is not known until the run ends. These files are not a documented format. When one has a shape the view does not know, a warning bar says so instead of showing wrong numbers.
 
-#### IDE view
+#### Code tab
 
-![IDE view](docs/ide-view.jpg)
+![Code tab](docs/code.jpg)
 
-The IDE view replays the tool calls of one agent like an editor with a terminal below it:
+The Code tab shows what one agent does, as code. It needs one selected session (or a run in focus). Pick the agent in the list at the top when a run has more than one.
 
-- Editor: a tab per file. A Read shows the lines it read, with a gap for the lines it did not read. A Write shows the whole file. An Edit shows its change at the real line numbers: removed lines in red, new lines in green. The code of a `python3 - <<'EOF'` (heredoc) command opens as a scratch file.
-- File changes made with a shell command show as a diff in the editor too. The server reads the command text, and runs nothing:
-  - `cat > file <<'EOF'` and `tee file`: the heredoc becomes the new file.
-  - `sed -i 's/old/new/g' file`: each `s` rule runs on the lines of the file.
-  - A Python heredoc that does `text.replace(old, new)` on a file and writes it back, also through a small helper function or a loop over pairs.
+- Left, a list with four groups. Files: the files the agent read, changed or wrote, marked R (read), M (modified), A (added) or S (scratch file from a heredoc). Commands: each shell command with its exit code. Git changes: the uncommitted changes in the folder of the session, as git sees them. Comments: your open comments.
+- Middle, one pane that follows your pick. A file opens in an editor view: a Read shows the lines it read, with a gap for the lines it did not read, a Write shows the whole file, and an Edit shows its change at the real line numbers, with removed lines in red and new lines in green. A command opens as a terminal block with its output and exit code. A git change opens as a diff.
+- Right, the tool calls of the agent, newest first. Click a call to replay from there, step with Left and Right, and press End or `Replay: back to latest` to follow the newest call again. Without a pick, the middle pane follows the newest call.
+- File changes made with a shell command show as a diff too. The server reads the command text, and runs nothing: `cat > file <<'EOF'` and `tee file` (the heredoc becomes the new file), `sed -i 's/old/new/g' file` (each `s` rule runs on the lines of the file) and a Python heredoc that does `text.replace(old, new)` on a file and writes it back.
 - A diff can only show at the real line numbers when the agent read the file earlier in the run with Read (or wrote it), because the transcript holds only what the tool calls showed. Otherwise a Python replace shows the old and new text without line numbers, and a `sed` change shows its rule. A change that the view cannot follow (a `sed` address, Python slicing) shows the part it can, with a note.
-- Terminal: each command with its output and exit code. The output arrives when the command ends. A command that still runs shows a clock. Lines with FAILED or an error are red.
-- Files touched (left) marks each file R (read), M (modified), A (added) or S (heredoc scratch). Tool calls (right) lists the calls, newest first.
-- Click a file in Files touched or a tab to view it in the editor, as it is at that call. The view stays on that file while new calls come in. Back to the call, a step or Live shows the file of the current call again.
-- Close a sidebar with its arrow or with `[` (files) and `]` (tool calls). It becomes a narrow rail with a count. The view remembers which sidebars are closed.
-- The track at the bottom has a block per call. Click a block or a call to replay from there, step with Left and Right, and press End or "Replay: back to latest" to follow the newest call again. With Follow on, the IDE view moves to the agent with the newest activity. `Esc` closes the IDE view.
+- Output arrives when a command ends. A command that still runs shows a clock. Lines with FAILED or an error are red.
+- The agent part keeps the last 200 calls of an agent, and at most 20,000 characters of each file or output. It reads the agent transcript (`subagents/workflows/<run>/agent-<id>.jsonl`), read-only.
+- Git changes: the list shows each changed file with A, M, D (deleted) or R (renamed) and its added and removed lines. Staged, unstaged and new files are all in it. Files that git ignores are not. It updates every 4 seconds. A folder that is not a git repository shows a note. A session in your home folder is never read. At most 100 files are listed, and a diff is cut after 20,000 characters. The content of files with a secret-looking name (`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`) is not shown.
+- Git changes are read-only: Hub for Claude runs `git diff`, `git ls-files` and `git rev-parse` in the folder from the session file, and nothing else. A request can never name a folder. Git runs with `GIT_OPTIONAL_LOCKS=0`, so it does not touch the index. A session in a worktree shows that worktree.
 
-The view keeps the last 200 calls of an agent, and at most 20,000 characters of each file or output. It reads the agent transcript (`subagents/workflows/<run>/agent-<id>.jsonl`), read-only.
+#### Comments for the agent
 
-#### Changes
+Click a line of a diff or a file, or press `Comment` on a command, write a note and press `Save comment`. The note shows under the line or the command. A comment has `Done` (the agent did it, or you no longer need it) and `Delete`.
 
-![Changes](docs/changes.jpg)
-
-Select one session and press `Changes` to see what it changed in its working folder, as a git diff against the last commit:
-
-- Files: the list shows each changed file with A (added), M (modified), D (deleted) or R (renamed), and its added and removed lines. Staged, unstaged and new files are all in it. Files that git ignores are not.
-- Diff: click a file to see its diff, with added lines in green and removed lines in red.
-- The panel follows the selection: select another session and it shows that session. It updates every 4 seconds while it is open. `Close` hides it, and it closes when you select no session or more than one.
-- A folder that is not a git repository shows a note. A session in your home folder is never read. At most 100 files are listed, and a diff is cut after 20,000 characters.
-- The content of files with a secret-looking name (`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`) is not shown.
-- It is read-only: Hub for Claude runs `git diff`, `git ls-files` and `git rev-parse` in the folder from the session file, and nothing else. A request can never name a folder. Git runs with `GIT_OPTIONAL_LOCKS=0`, so it does not touch the index. A session in a worktree shows that worktree.
+- Hub for Claude does not type anything into a terminal. It keeps each comment in `<account>/hub-for-claude/comments/<session>.json`, outside your project, so no project gets a new file. Only the page writes this file.
+- The agent reads the comments with the `get_review_comments` tool of the MCP server (see below). Pass the working folder to get only the comments of that session.
+- The agent sees a comment only when it calls the tool. A busy session may not call it for a long time, and a session that does not know the tool never calls it. After you leave comments, tell the session once: "check the Hub for Claude comments". Or add one line to the `CLAUDE.md` of the project: `Before you finish a task, call get_review_comments from the hub-for-claude MCP server with your working folder, and act on the open comments.`
+- The agent cannot mark a comment as done, because the MCP server is read-only. You resolve comments in the page.
+- A comment holds at most 2,000 characters, and a session at most 200 comments. Do not put secrets in a comment: the file is plain text.
 
 #### Terminal (only with tmux)
 
-When the selected session runs in a tmux pane, a `Terminal` button appears next to `Changes`. It brings that pane forward in tmux (`select-window` and `select-pane`). Hub for Claude finds the pane by walking up the parent processes of the session until it meets the shell of a pane. Without tmux, or for a session outside tmux, the button does not show, and nothing else changes.
+When the selected session runs in a tmux pane, a `Terminal` button appears in the toolbar above the cards. It brings that pane forward in tmux (`select-window` and `select-pane`). Hub for Claude finds the pane by walking up the parent processes of the session until it meets the shell of a pane. Without tmux, or for a session outside tmux, the button does not show, and nothing else changes.
 
 ### Edit notes and files
 
@@ -448,8 +441,9 @@ Other clients use the command `hub-for-claude` with the argument `mcp`. Options 
 | `list_tools` | Installed skills, plugins, MCP servers, connectors, marketplaces, hooks, commands or agents (secrets hidden) |
 | `get_usage` | How often and when tools were used |
 | `check_health` | Problems in the notes |
+| `get_review_comments` | The open review comments you wrote in the Code tab, for all sessions or for one working folder |
 
-No tool changes a note, a file or a setting.
+No tool changes a note, a file or a setting. Resolving a comment is a click in the page.
 
 ### Share project memory with colleagues
 
@@ -504,7 +498,7 @@ Releases are made by [semantic-release](https://semantic-release.gitbook.io) in 
 
 When there is something to release, it writes the new version to `pyproject.toml`, `uv.lock` and the README, builds the wheel and source archive, commits to `main` and publishes a GitHub release. Do not change the version by hand. With squash merges, the pull request title must follow this form.
 
-The hub shows its version next to the name. When a newer release exists, a bar appears under the top bar with a link to the release notes and an `Update now` button. A click on the button (confirmed with a second click):
+The hub shows its version next to the name. When a newer release exists, a bar appears at the bottom of the page with a link to the release notes and an `Update now` button. A click on the button (confirmed with a second click):
 
 1. downloads the wheel of that release from GitHub,
 2. checks it against the SHA-256 checksum that GitHub publishes for the asset and refuses on a mismatch or a missing checksum,
@@ -517,7 +511,7 @@ A copy that runs from a source checkout is never updated this way; the bar then 
 
 ![Update bar and feedback menu](docs/update-and-feedback.jpg)
 
-The `Feedback` button in the top bar opens a new GitHub issue in the browser: an idea, a bug or general feedback, each with a form. The issue form is filled in with the hub version, the Python version and your operating system, nothing else. Nothing is sent until you press `Submit` on GitHub. Do not paste private notes or tokens into an issue.
+The `Feedback` button in the sidebar opens a new GitHub issue in the browser: an idea, a bug or general feedback, each with a form. The issue form is filled in with the hub version, the Python version and your operating system, nothing else. Nothing is sent until you press `Submit` on GitHub. Do not paste private notes or tokens into an issue.
 
 ## Troubleshooting
 

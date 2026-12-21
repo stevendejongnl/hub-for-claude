@@ -487,7 +487,7 @@ function toggleBoardRow(key) {
 
 function openBoardRun(runId) {
   focusRun(runId);
-  element("wf-run-panel").scrollIntoView({ behavior: REDUCED_MOTION.matches ? "auto" : "smooth", block: "start" });
+  showSessionTab("graph");
 }
 
 function openBoardAgent(runId, key) {
@@ -495,8 +495,9 @@ function openBoardAgent(runId, key) {
   if (!run || !findAgent(run, key)) return;
   hideHoverCard();
   closeAgentDrawer();
-  workflows.ideRunId = runId;
-  workflows.agentId = key;
+  focusRun(runId);
+  ide.agentKey = key;
+  ide.keepRun = true;
   openIde();
 }
 

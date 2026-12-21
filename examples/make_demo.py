@@ -670,6 +670,19 @@ def write_demo_changes(home):
     (folder / "app" / "tax.py").unlink()
 
 
+def write_demo_comments(home, root, session_id, now):
+    """Two review comments on the busy session, one on a diff line and one on a command, for the Code tab."""
+    folder = str(home / "projects" / "shop")
+    base = {"cwd": folder, "agent": "Shop audit", "resolved": False}
+    comments = [
+        {**base, "id": "c1a2b3c4", "kind": "diff", "path": "app/orders.py", "line": 2, "createdAt": int(now.timestamp()) - 300,
+         "context": "return round(sum(line.price for line in lines), 2)", "text": "Round half up here, the shop never rounds to even."},
+        {**base, "id": "d5e6f7a8", "kind": "command", "path": "", "line": None, "createdAt": int(now.timestamp()) - 120,
+         "context": "uv run pytest -q", "text": "Run only the accounts tests first, the full suite takes ten minutes."},
+    ]
+    write_text(root / "accounts" / "work" / "hub-for-claude" / "comments" / f"{session_id}.json", json.dumps(comments, indent=2))
+
+
 def write_workflows(home, root):
     """A busy work session with plain agents, a live and a finished run, and an idle personal session."""
     now = datetime.now(timezone.utc)
@@ -677,6 +690,7 @@ def write_workflows(home, root):
         root / "accounts" / "work", home, "5e55a0d1-0000-4000-8000-000000000001", "shop", "Shop audit", "busy", now, 50
     )
     write_demo_changes(home)
+    write_demo_comments(home, root, "5e55a0d1-0000-4000-8000-000000000001", now)
     write_main_agent(work, now, 50, 9, "claude-opus-5-5", "Audit the shop and fix what you find.")
     write_plain_agents(work, now)
     write_live_run(work, now)

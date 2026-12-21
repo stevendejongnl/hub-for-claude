@@ -1,4 +1,4 @@
-/* IDE view of one workflow agent: files touched, editor, terminal, tool calls and a replay track. */
+/* The Code tab: files, commands and git changes on the left, one pane in the middle, tool calls on the right. */
 
 :root {
   --syn-keyword: #8a3fb0;
@@ -27,72 +27,68 @@
   }
 }
 
-.workflows .ide { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; padding: 12px 20px 16px; background: var(--background); }
-.workflows .ide[hidden] { display: none; }
-.workflows.ide-open .wf-page { visibility: hidden; }
-
-.workflows .ide-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-.workflows .ide-title { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; }
-.workflows .ide-title h2 { margin: 0; font-size: 15px; font-weight: 650; }
-.workflows .ide-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workflows .ide-head-tools { display: grid; grid-auto-flow: column; gap: 6px; align-items: center; }
+.workflows .code { grid-template-rows: auto minmax(0, 1fr); gap: 10px; padding: 12px; }
+.workflows .code-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
+.workflows .code-head select { max-width: 280px; }
+.workflows .code-state { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.workflows .code-problem[hidden], .workflows .code-head select[hidden] { display: none; }
 .workflows .ide-mode { display: inline-grid; grid-auto-flow: column; gap: 6px; align-items: center; font-size: 12px; font-weight: 650; }
 .workflows .ide-mode.is-replay button { border-color: var(--warning); color: var(--warning); }
 .workflows .ide-mode.is-live { padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .workflows .ide-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-.workflows .ide-problem[hidden] { display: none; }
 
-.workflows .ide-workspace { display: grid; grid-template-columns: 230px minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr) minmax(0, 36%) auto; grid-template-areas: "tree editor feed" "tree terminal feed" "scrub scrub scrub"; gap: 10px; min-height: 0; transition: grid-template-columns 0.2s ease; }
-.workflows .ide-workspace.hide-tree { grid-template-columns: 34px minmax(0, 1fr) 320px; }
-.workflows .ide-workspace.hide-feed { grid-template-columns: 230px minmax(0, 1fr) 34px; }
-.workflows .ide-workspace.hide-tree.hide-feed { grid-template-columns: 34px minmax(0, 1fr) 34px; }
-.workflows .ide-area-tree { grid-area: tree; }
-.workflows .ide-area-editor { grid-area: editor; }
-.workflows .ide-area-terminal { grid-area: terminal; }
-.workflows .ide-area-feed { grid-area: feed; }
-
-.workflows .ide-pane { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
-.workflows .ide-pane.ide-area-editor { grid-template-rows: auto auto minmax(0, 1fr); }
-.workflows .ide-pane-title { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--border); background: var(--surface-raised); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.workflows .ide-info-path { overflow: hidden; text-overflow: ellipsis; }
+.workflows .code-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 10px; height: min(72vh, 760px); min-height: 420px; }
+.workflows .code-list, .workflows .code-main, .workflows .code-feed { min-width: 0; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.workflows .code-list { overflow: auto; }
+.workflows .code-main { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.workflows .code-feed { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.workflows .code-section-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--surface-raised); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.workflows .code-count { font-weight: 600; letter-spacing: 0; }
+.workflows .code-section-body { display: grid; align-content: start; gap: 1px; padding: 4px; max-height: 200px; overflow: auto; }
+.workflows .code-empty { margin: 0; padding: 4px 8px; }
+.workflows .code-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; padding: 3px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.workflows .code-item:hover { background: var(--surface-raised); }
+.workflows .code-item[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.workflows .code-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .code-item.chg-file { grid-template-columns: 16px minmax(0, 1fr) auto; }
+.workflows .code-main-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 34px; padding: 4px 10px; border-bottom: 1px solid var(--border); background: var(--surface-raised); font-size: 12.5px; }
+.workflows .code-main-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .code-main-body { min-height: 0; overflow: auto; }
 .workflows .ide-follow { padding: 1px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--accent); font-size: 11px; cursor: pointer; }
 .workflows .ide-follow:hover { border-color: var(--accent); }
-.workflows .ide-pane-title > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workflows .ide-pane-info { display: grid; grid-auto-flow: column; align-items: center; gap: 8px; max-width: 560px; overflow: hidden; white-space: nowrap; font-weight: 500; letter-spacing: 0; text-transform: none; }
-.workflows .ide-collapse { padding: 0 6px; border: 0; background: transparent; color: var(--muted); font: 700 13px var(--font-mono); line-height: 1.4; }
-.workflows .ide-collapse:hover { color: var(--accent); }
+.workflows .code-main-body .chg-diff { border: 0; border-radius: 0; display: block; }
+.workflows .code-main-body .chg-lines { max-height: none; overflow: visible; }
+.workflows .code-main-body [data-line] { cursor: cell; }
+.workflows .code-main-body [data-line]:hover { background: var(--accent-soft); }
 
-/* A closed sidebar becomes a 34px rail with its name and a count, so nothing hides silently. */
-.workflows .ide-rail { display: none; }
-.workflows .hide-tree .ide-area-tree > :not(.ide-rail), .workflows .hide-feed .ide-area-feed > :not(.ide-rail) { display: none; }
-.workflows .hide-tree .ide-area-tree, .workflows .hide-feed .ide-area-feed { grid-template-rows: minmax(0, 1fr); }
-.workflows .hide-tree .ide-area-tree .ide-rail, .workflows .hide-feed .ide-area-feed .ide-rail { display: grid; grid-template-rows: auto auto minmax(0, 1fr); justify-items: center; gap: 10px; padding: 8px 0; border: 0; border-radius: 0; background: var(--surface-raised); color: var(--muted); cursor: pointer; }
-.workflows .ide-rail:hover { color: var(--accent); }
-.workflows .ide-rail-arrow { font: 700 13px var(--font-mono); }
-.workflows .ide-rail-count { padding: 1px 5px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 700 11px var(--font-mono); }
-.workflows .ide-rail-label { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.workflows .ide-area-feed .ide-rail-label { transform: rotate(180deg); }
-
-.workflows .ide-tree { overflow: auto; padding: 8px 0; font: 12.5px/1.7 var(--font-mono); }
-.workflows .ide-tree-folder { padding: 4px 12px 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workflows .ide-tree-file { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 0 12px 0 26px; }
-.workflows .ide-tree-file > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workflows .ide-tree-file.is-active { background: var(--accent-soft); color: var(--accent); }
-.workflows .ide-tree-file:hover, .workflows .ide-tab:hover { background: var(--accent-soft); color: var(--text); }
-.workflows .ide-tree-file.is-current, .workflows .ide-tab.is-current { color: var(--accent); }
-.workflows .ide-legend { display: grid; gap: 2px; margin: 14px 12px 0; padding-top: 10px; border-top: 1px solid var(--border); font-family: var(--font-body); }
-.workflows .ide-empty-line { padding: 4px 12px; font-family: var(--font-body); }
 .workflows .ide-flag { font-size: 11px; font-weight: 700; }
 .workflows .flag-M { color: var(--warning); }
 .workflows .flag-A { color: var(--personal); }
 .workflows .flag-S { color: var(--shared); }
 .workflows .flag-R { color: var(--muted); }
 
-.workflows .ide-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; border-bottom: 1px solid var(--border); background: var(--surface-raised); font-size: 12.5px; scrollbar-width: thin; }
-.workflows .ide-tab { border: 0; border-right: 1px solid var(--border); background: none; font: inherit; cursor: pointer; display: grid; grid-auto-flow: column; gap: 6px; align-items: center; padding: 6px 14px; border-right: 1px solid var(--border); color: var(--muted); }
-.workflows .ide-tab.is-active { background: var(--surface); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); }
+/* Comments: a note under a line or a command, and a box to write one. */
+.workflows .cm-note, .workflows .cm-compose { display: grid; gap: 8px; margin: 4px 12px 6px 60px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); font: 13px/1.45 var(--font-body); white-space: normal; }
+.workflows .cm-note { grid-template-columns: minmax(0, 1fr) auto; align-items: start; background: var(--accent-soft); }
+.workflows .cm-text { overflow-wrap: anywhere; }
+.workflows .cm-actions { display: grid; grid-auto-flow: column; gap: 6px; }
+.workflows .cm-compose { grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; }
+.workflows .cm-compose textarea { resize: vertical; min-height: 44px; font: inherit; }
+.workflows .cm-item { display: grid; gap: 4px; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; }
+.workflows .cm-item:hover { background: var(--surface-raised); }
+.workflows .cm-place { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.workflows .ide-editor { position: relative; min-height: 0; overflow: auto; padding: 6px 0 40px; font: 13px/1.6 var(--font-mono); }
+@media (prefers-reduced-motion: reduce) {
+  .workflows .ide-row.is-arriving, .workflows .ide-block.is-arriving { animation: none; }
+}
+
+@media (max-width: 900px) {
+  .workflows .code-grid { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .workflows .code-main { min-height: 360px; }
+  .workflows .code-feed { max-height: 260px; }
+}
+
+.workflows .code-main-body[data-kind="file"] { position: relative; min-height: 0; overflow: auto; padding: 6px 0 40px; font: 13px/1.6 var(--font-mono); }
 .workflows .ide-row { display: grid; grid-template-columns: 4px 46px minmax(0, 1fr); column-gap: 10px; white-space: pre; }
 .workflows .ide-sign { align-self: stretch; }
 .workflows .ide-number { text-align: right; color: var(--muted); opacity: 0.7; user-select: none; }
@@ -115,7 +111,7 @@
 .workflows .syn-number { color: var(--syn-number); }
 .workflows .syn-decorator { color: var(--syn-decorator); }
 
-.workflows .ide-terminal { min-height: 0; overflow: auto; padding: 8px 12px 12px; font: 12.5px/1.55 var(--font-mono); background: var(--term-background); white-space: pre-wrap; word-break: break-word; }
+.workflows .code-main-body[data-kind="command"] { min-height: 0; overflow: auto; padding: 8px 12px 12px; font: 12.5px/1.55 var(--font-mono); background: var(--term-background); white-space: pre-wrap; word-break: break-word; }
 .workflows .ide-block { padding-bottom: 8px; }
 .workflows .ide-block.is-arriving { animation: ide-arrive 0.35s ease-out both; }
 .workflows .ide-line { min-height: 1.55em; }
@@ -145,22 +141,3 @@
 .workflows .ide-badge.tool-Bash { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 35%, transparent); }
 .workflows .ide-badge.tool-Read, .workflows .ide-badge.tool-Grep, .workflows .ide-badge.tool-Glob { color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
 
-.workflows .ide-scrub { grid-area: scrub; display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.workflows .ide-ticks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(2px, 1fr); gap: 2px; min-width: 0; overflow: hidden; }
-.workflows .ide-tick { height: 20px; border-radius: 4px; background: var(--border); cursor: pointer; }
-.workflows .ide-tick:hover { outline: 2px solid var(--accent); }
-.workflows .ide-tick.is-done { background: color-mix(in srgb, var(--info) 45%, var(--surface)); }
-.workflows .ide-tick.is-bad { background: color-mix(in srgb, var(--danger) 60%, var(--surface)); }
-.workflows .ide-tick.is-running { background: color-mix(in srgb, var(--warning) 60%, var(--surface)); }
-.workflows .ide-tick.is-current { background: var(--accent); }
-
-@media (prefers-reduced-motion: reduce) {
-  .workflows .ide-workspace { transition: none; }
-  .workflows .ide-row.is-arriving, .workflows .ide-block.is-arriving { animation: none; }
-}
-
-@media (max-width: 900px) {
-  .workflows .ide { padding: 10px; }
-  .workflows .ide-workspace, .workflows .ide-workspace.hide-tree, .workflows .ide-workspace.hide-feed, .workflows .ide-workspace.hide-tree.hide-feed { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 36%) auto; grid-template-areas: "editor" "terminal" "scrub"; }
-  .workflows .ide-area-tree, .workflows .ide-area-feed { display: none; }
-}

@@ -31,6 +31,7 @@ from hub_for_claude import (
     usage,
 )
 from hub_for_claude.workflows.activity import ActivityReader, transcript_path
+from hub_for_claude.workflows.session_comments import add_comment, read_comments, update_comment
 from hub_for_claude.workflows.session_changes import find_running_session, find_session_folder, read_changes
 from hub_for_claude.workflows.session_terminal import find_pane, jump_to_pane, run_command
 from hub_for_claude.workflows.sessions import process_is_alive
@@ -438,6 +439,36 @@ async def post_workflow_terminal(request):
     return JSONResponse({"jumped": jumped})
 
 
+async def get_workflow_comments(request):
+    query = request.query_params
+    document = running_session_of(request, query.get("account"), query.get("session"))
+    if document is None:
+        return error_response("no such session", 404)
+    account_directory = request.app.state.layout.account_dirs()[query.get("account")]
+    return JSONResponse(read_comments(account_directory, document["sessionId"]))
+
+
+async def post_workflow_comment(request):
+    body = await request.json()
+    document = running_session_of(request, body.get("account"), body.get("session"))
+    if document is None:
+        return error_response("no such session", 404)
+    account_directory = request.app.state.layout.account_dirs()[body["account"]]
+    session_id = document["sessionId"]
+    if body.get("action") in ("resolve", "reopen", "remove"):
+        action = body["action"]
+        done = update_comment(
+            account_directory, session_id, body.get("id"), resolved=action == "resolve", remove=action == "remove"
+        )
+        if not done:
+            return error_response("no such comment", 404)
+        return JSONResponse(read_comments(account_directory, session_id))
+    comment = add_comment(account_directory, session_id, body, document.get("cwd"))
+    if comment is None:
+        return error_response("this comment is empty or too long, or there are too many comments", 400)
+    return JSONResponse(comment)
+
+
 async def get_accounts(request):
     return JSONResponse(request.app.state.layout.account_names())
 
@@ -447,6 +478,8 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
     routes = [
         Route("/", index_page),
         Route("/api/accounts", get_accounts),
+        Route("/api/workflows/comments", get_workflow_comments),
+        Route("/api/workflows/comments", post_workflow_comment, methods=["POST"]),
         Route("/api/revision", get_revision),
         Route("/api/editors", get_editors),
         Route("/api/open-external", post_open_external, methods=["POST"]),

@@ -4,7 +4,7 @@ const CHANGES_POLL_MS = 4000;
 const CHANGES_STATUS_WORDS = { A: "added", M: "modified", D: "deleted", R: "renamed" };
 
 const terminal = { key: "" };
-const changes = { open: false, key: "", data: null, error: "", path: "", signature: "" };
+const changes = { open: false, key: "", data: null, error: "" };
 
 function changesSession() {
   if (!workflows.snapshot || workflows.selected.size !== 1) return null;
@@ -12,16 +12,21 @@ function changesSession() {
   return workflows.snapshot.sessions.find((session) => sessionKey(session) === key) || null;
 }
 
-/* Called after every card update: the button follows the selection, and an open panel follows it too. */
+function hasCodeTarget() {
+  return Boolean(changesSession() || currentRun());
+}
+
+/* Called after every card update: the Code tab needs a selected session or a focused run. */
 function updateChangesButton() {
   const session = changesSession();
-  const button = element("wf-changes");
-  button.disabled = !session;
-  button.title = session ? "Show what this session changed in its folder" : "Select one session to see what it changed";
+  const button = element("wf-tab-code");
+  button.disabled = !hasCodeTarget();
+  button.title = hasCodeTarget() ? "Files, commands and git changes of the agent, with comments for it" : "Select one session to see its code";
+  if (!hasCodeTarget() && changes.open) showSessionTab("agents");
   updateTerminalButton(session);
   if (!changes.open) return;
-  if (!session) return closeChanges();
-  if (sessionKey(session) !== changes.key) loadChanges();
+  const shown = codeSession();
+  if (shown && sessionKey(shown) !== changes.key) loadChanges();
 }
 
 /* The optional Terminal button: shown only when the session runs in a tmux pane. */
@@ -58,10 +63,10 @@ function changesQuery(session) {
 }
 
 async function loadChanges() {
-  const session = changesSession();
-  if (!session) return closeChanges();
+  const session = codeSession();
+  if (!session) return;
   const key = sessionKey(session);
-  if (key !== changes.key) Object.assign(changes, { key, data: null, error: "", path: "", signature: "" });
+  if (key !== changes.key) Object.assign(changes, { key, data: null, error: "" });
   let result = { data: null, error: "" };
   try {
     result.data = await api(`/api/workflows/changes?${changesQuery(session)}`);
@@ -70,13 +75,7 @@ async function loadChanges() {
   }
   if (!changes.open || changes.key !== key) return;
   Object.assign(changes, result);
-  renderChanges(session);
-}
-
-function changesTotals(files) {
-  const added = files.reduce((sum, file) => sum + file.additions, 0);
-  const removed = files.reduce((sum, file) => sum + file.deletions, 0);
-  return { added, removed };
+  renderIde();
 }
 
 function changesMessage(text) {
@@ -87,7 +86,6 @@ function changesFileButton(file) {
   const button = makeElement("button", "chg-file");
   button.type = "button";
   button.dataset.path = file.path;
-  button.setAttribute("aria-pressed", String(file.path === changes.path));
   const status = makeElement("span", `chg-status is-${file.status}`, file.status);
   status.title = CHANGES_STATUS_WORDS[file.status] || "";
   const slash = file.path.lastIndexOf("/");
@@ -99,16 +97,26 @@ function changesFileButton(file) {
   return button;
 }
 
-function changesDiffLine(text) {
+function changesDiffLine(text, number) {
   const kind = text.startsWith("+") ? "add" : text.startsWith("-") ? "del" : text.startsWith("@@") ? "hunk" : "ctx";
-  return makeElement("div", `chg-line is-${kind}`, text || " ");
+  const line = makeElement("div", `chg-line is-${kind}`, text || " ");
+  if (number !== null && kind !== "del" && kind !== "hunk") line.dataset.line = String(number);
+  return line;
 }
 
+/* The line of the new file that a diff line stands for: the hunk header gives the start, deleted lines do not count. */
 function changesDiffLines(file) {
   const lines = file.diff.split("\n");
   const first = lines.findIndex((line) => line.startsWith("@@"));
   if (first < 0) return [];
-  return lines.slice(first).filter((line, index, all) => line !== "" || index < all.length - 1).map(changesDiffLine);
+  let number = 0;
+  return lines.slice(first).filter((line, index, all) => line !== "" || index < all.length - 1).map((text) => {
+    const header = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(text);
+    if (header) number = Number(header[1]);
+    const shown = changesDiffLine(text, header || text.startsWith("-") ? null : number);
+    if (!header && !text.startsWith("-")) number += 1;
+    return shown;
+  });
 }
 
 function changesDiffNote(file) {
@@ -131,76 +139,24 @@ function changesDiffPane(file) {
   return pane;
 }
 
-function changesHeadText(data, session) {
-  const { added, removed } = changesTotals(data.files);
-  const where = [session.project, data.branch].filter(Boolean).join(" · ");
-  const total = data.files.length ? ` · ${pluralize(data.files.length + data.omitted, "file")}, +${added} −${removed}` : "";
-  return where + total;
-}
-
-function chooseChangesFile() {
-  const files = changes.data ? changes.data.files : [];
-  if (files.length && !files.some((file) => file.path === changes.path)) changes.path = files[0].path;
-}
-
-function changesBody(data, session) {
-  if (!data.repository) return [changesMessage("This folder is not a git repository, so there is nothing to compare with.")];
-  if (!data.files.length) return [changesMessage("No uncommitted changes in this folder.")];
-  const file = data.files.find((entry) => entry.path === changes.path);
-  const list = makeElement("div", "chg-list");
-  list.append(...data.files.map(changesFileButton));
-  if (data.omitted) list.append(changesMessage(`${pluralize(data.omitted, "more file")} not shown.`));
-  return [list, changesDiffPane(file)];
-}
-
-function renderChanges(session) {
-  chooseChangesFile();
-  const signature = JSON.stringify([changes.error, changes.data, changes.path, session.project]);
-  if (signature === changes.signature) return;
-  changes.signature = signature;
-  const panel = element("wf-changes-panel");
-  panel.hidden = false;
-  setText(element("wf-changes-where"), changes.data ? changesHeadText(changes.data, session) : "");
-  const body = element("wf-changes-body");
-  const keep = body.querySelector(".chg-lines");
-  const scroll = keep ? keep.scrollTop : 0;
-  body.replaceChildren(...(changes.error ? [changesMessage(changes.error)] : changes.data ? changesBody(changes.data, session) : []));
-  const lines = body.querySelector(".chg-lines");
-  if (lines) lines.scrollTop = scroll;
-}
-
 function openChanges() {
-  if (!changesSession()) return;
   changes.open = true;
   loadChanges();
-  element("wf-changes-panel").hidden = false;
-  element("wf-changes-panel").scrollIntoView({ behavior: REDUCED_MOTION.matches ? "auto" : "smooth", block: "start" });
 }
 
 function closeChanges() {
   changes.open = false;
   changes.key = "";
-  changes.signature = "";
-  element("wf-changes-panel").hidden = true;
-}
-
-function onChangesBodyClick(event) {
-  const button = event.target.closest(".chg-file");
-  if (!button) return;
-  changes.path = button.dataset.path;
-  const session = changesSession();
-  if (session) renderChanges(session);
 }
 
 function pollChanges() {
-  if (changes.open && !document.hidden && !element("workflows-view").hidden) loadChanges();
+  if (!changes.open || document.hidden || element("workflows-view").hidden) return;
+  loadChanges();
+  loadComments();
 }
 
 function startChanges() {
-  element("wf-changes").addEventListener("click", openChanges);
   element("wf-terminal").addEventListener("click", onTerminalClick);
-  element("wf-changes-close").addEventListener("click", closeChanges);
-  element("wf-changes-body").addEventListener("click", onChangesBodyClick);
   setInterval(pollChanges, CHANGES_POLL_MS);
 }
 

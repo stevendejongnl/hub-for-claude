@@ -42,7 +42,6 @@ const workflows = {
   focusRunId: null,
   view: "columns",
   follow: false,
-  ideRunId: null,
   followedKey: null,
   agentId: null,
   hoverAgentId: null,
@@ -678,6 +677,7 @@ function updateSessionCards() {
   setText(watch, runCount ? `Watch ${runCount}` : "Watch");
   watch.disabled = runCount === 0;
   updateChangesButton();
+  updateSessionTabs();
   element("wf-hide-idle").setAttribute("aria-pressed", String(workflows.hideIdle));
 }
 
@@ -760,7 +760,7 @@ function onClearClick() {
 }
 
 function onWatchClick() {
-  element("wf-run-panel").scrollIntoView({ behavior: REDUCED_MOTION.matches ? "auto" : "smooth", block: "start" });
+  showSessionTab("graph");
 }
 
 /* ---------- run list and run switcher ---------- */
@@ -895,7 +895,7 @@ function routeRunChanges(run, changes) {
 }
 
 function updateOpenDrawer(run) {
-  if (workflows.agentId === null || workflows.ideRunId !== null) return;
+  if (workflows.agentId === null) return;
   if (!findAgent(run, workflows.agentId)) return closeAgentDrawer();
   updateDetailBody(workflowParts.detail, run, workflows.agentId);
 }
@@ -1779,7 +1779,14 @@ function closeAgentDrawer() {
   drawer.inert = true;
   workflows.agentId = null;
   markSelection();
-  if (isIdeOpen()) closeIde();
+}
+
+// The Code tab shows the agent of the open drawer, and the drawer makes room for it.
+function openIdeOfDrawer() {
+  ide.agentKey = workflows.agentId;
+  ide.keepRun = true;
+  closeAgentDrawer();
+  openIde();
 }
 
 function markSelection() {
@@ -1897,7 +1904,7 @@ function handleWorkflowClick(event) {
   const action = target.dataset.action;
   if (action === "open-agent") openAgentByHand(target.dataset.agent);
   else if (action === "close-detail") closeAgentDrawerByHand();
-  else if (action === "open-ide") openIde();
+  else if (action === "open-ide") openIdeOfDrawer();
   else if (action === "toggle-follow") setFollow(!workflows.follow);
   else if (action === "pick-run") focusRun(target.dataset.run);
   else if (action === "set-view") chooseWorkflowView(target.dataset.view);
@@ -1913,7 +1920,7 @@ function handleWorkflowKeys(event) {
   }
   if (event.key === "i" && workflows.agentId !== null && !isTyping(event) && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.stopPropagation();
-    openIde();
+    openIdeOfDrawer();
     return;
   }
   if (event.key === "Escape" && workflows.agentId !== null) {
