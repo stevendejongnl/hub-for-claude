@@ -27,7 +27,7 @@ REMOTE_SCRIPT = f"""screen_of() {{
   while [ "$walk" -gt 1 ] && [ "$steps" -lt 8 ]; do
     case "$(ps -o comm= -p "$walk" 2>/dev/null)" in
       SCREEN|screen)
-        screen -ls 2>/dev/null | sed -n "s/^[[:space:]]*$walk\\.\\([^[:space:]]*\\).*/\\1/p" | head -n 1
+        screen -ls 2>/dev/null | sed -n "s/^[[:space:]]*\\($walk\\.[^[:space:]]*\\).*/\\1/p" | head -n 1
         return ;;
     esac
     walk=$(ps -o ppid= -p "$walk" 2>/dev/null | tr -d ' ')
