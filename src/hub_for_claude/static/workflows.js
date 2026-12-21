@@ -163,12 +163,6 @@ function restartAnimation(node, className) {
   node.classList.add(className);
 }
 
-function makeCheckMark() {
-  const svg = makeSvg("svg", { viewBox: "0 0 10 10", "aria-hidden": "true" });
-  svg.appendChild(makeSvg("path", { d: "M1.5 5.2 L4 7.5 L8.5 2.5" }));
-  return svg;
-}
-
 function makeStateGlyph() {
   const svg = makeSvg("svg", { class: "mark-svg glyph", viewBox: "0 0 24 24", "aria-hidden": "true" });
   svg.style.setProperty("--ring-length", "56.55");
@@ -512,7 +506,7 @@ function hasLiveRun(session) {
 }
 
 function selectionIsGone(sessions) {
-  if (workflows.selected.size === 0) return false;
+  if (workflows.selected.size !== 1) return true;
   return !sessions.some((session) => workflows.selected.has(sessionKey(session)));
 }
 
@@ -524,13 +518,13 @@ function newestSession(sessions) {
   return sessions.reduce((newest, session) => ((session.updatedAt || 0) > (newest.updatedAt || 0) ? session : newest));
 }
 
-// Until the user picks sessions, every busy session is selected, or else the one that changed last.
+// Exactly one session is shown at a time. Until the user picks a tab, it is the busy session that changed last, or else the newest one.
 function applyDefaultSelection(sessions) {
-  if (workflows.userChose && !selectionIsGone(sessions)) return;
+  if (!selectionIsGone(sessions)) return;
   workflows.userChose = false;
+  if (!sessions.length) return void (workflows.selected = new Set());
   const busy = sessions.filter(isBusySession);
-  const chosen = busy.length || !sessions.length ? busy : [newestSession(sessions)];
-  workflows.selected = new Set(chosen.map(sessionKey));
+  workflows.selected = new Set([sessionKey(newestSession(busy.length ? busy : sessions))]);
 }
 
 function chooseSelection(selected) {
@@ -621,13 +615,11 @@ function syncSessionCards(sessions) {
 
 function makeCardTop(session) {
   const top = makeElement("span", "c-top");
-  const check = makeElement("span", "check");
-  check.appendChild(makeCheckMark());
   const status = makeElement("span", "c-status");
   const pulse = makeElement("span", "pulse");
   const statusText = makeElement("span", "c-status-text");
   status.append(pulse, statusText);
-  top.append(check, chip(capitalize(session.account), accountClass(session.account)), makeElement("span"), status);
+  top.append(chip(capitalize(session.account), accountClass(session.account)), makeElement("span"), status);
   return { top, pulse, statusText };
 }
 
@@ -637,6 +629,7 @@ function createSessionCard(session) {
   card.dataset.session = sessionKey(session);
   card.dataset.hover = `session:${sessionKey(session)}`;
   card.setAttribute("aria-pressed", "false");
+  card.setAttribute("role", "tab");
   const top = makeCardTop(session);
   const refs = {
     card, pulse: top.pulse, statusText: top.statusText, name: makeElement("span", "c-name"), project: makeElement("span", "c-project"),
@@ -670,12 +663,6 @@ function updateSessionCards() {
     const refs = workflowCards.get(sessionKey(session));
     if (refs) updateSessionCard(session, refs, summarizeSession(session));
   }
-  const count = workflows.selected.size;
-  const runCount = selectedRunIds().length;
-  setText(element("wf-selected-count"), count ? `${pluralize(count, "session")}, ${pluralize(runCount, "run")}` : "Nothing selected");
-  const watch = element("wf-watch");
-  setText(watch, runCount ? `Watch ${runCount}` : "Watch");
-  watch.disabled = runCount === 0;
   updateChangesButton();
   updateSessionTabs();
   element("wf-hide-idle").setAttribute("aria-pressed", String(workflows.hideIdle));
@@ -711,7 +698,9 @@ function updateCardChips(node, session, summary) {
 }
 
 function updateSessionCard(session, refs, summary) {
-  refs.card.setAttribute("aria-pressed", String(workflows.selected.has(sessionKey(session))));
+  const chosen = workflows.selected.has(sessionKey(session));
+  refs.card.setAttribute("aria-pressed", String(chosen));
+  refs.card.setAttribute("aria-selected", String(chosen));
   refs.card.hidden = !isCardVisible(session, summary);
   refs.pulse.classList.toggle("live", summary.isBusy);
   setText(refs.statusText, session.status || (summary.isBusy ? "busy" : "idle"));
@@ -735,10 +724,7 @@ function playCardChanges(changes) {
 function onCardGridClick(event) {
   const card = event.target.closest(".c-card");
   if (!card) return;
-  const selected = new Set(workflows.selected);
-  if (selected.has(card.dataset.session)) selected.delete(card.dataset.session);
-  else selected.add(card.dataset.session);
-  chooseSelection(selected);
+  chooseSelection(new Set([card.dataset.session]));
 }
 
 function onAccountFilterClick(event) {
@@ -753,14 +739,6 @@ function onAccountFilterClick(event) {
 function onHideIdleClick() {
   workflows.hideIdle = !workflows.hideIdle;
   updateSessionCards();
-}
-
-function onClearClick() {
-  chooseSelection(new Set());
-}
-
-function onWatchClick() {
-  showSessionTab("graph");
 }
 
 /* ---------- run list and run switcher ---------- */
@@ -846,8 +824,7 @@ function updateSwitcherButton(button, run) {
 function updateRunEmpty(runIds) {
   const empty = element("wf-run-empty");
   empty.hidden = runIds.length > 0;
-  if (workflows.selected.size === 0) setText(empty, "Select one or more sessions above to see their workflow runs.");
-  else setText(empty, "The selected sessions have no workflow runs yet.");
+  setText(empty, "This session has no workflow runs yet.");
 }
 
 /* ---------- focused run ---------- */
@@ -1949,8 +1926,6 @@ function wireWorkflowEvents() {
   element("wf-card-grid").addEventListener("click", onCardGridClick);
   element("wf-account-filter").addEventListener("click", onAccountFilterClick);
   element("wf-hide-idle").addEventListener("click", onHideIdleClick);
-  element("wf-clear").addEventListener("click", onClearClick);
-  element("wf-watch").addEventListener("click", onWatchClick);
   element("search").addEventListener("input", onWorkflowSearch);
   window.addEventListener("keydown", handleWorkflowKeys, true);
   window.addEventListener("resize", onWorkflowResize);

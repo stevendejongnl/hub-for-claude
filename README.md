@@ -16,16 +16,6 @@ One account is the normal case, and everything except sharing works with it.
 
 ![Notes view](docs/notes.jpg)
 
-## Renamed from Claude Hub
-
-This project was called Claude Hub, in the GitHub repository `claude-hub`. GitHub redirects the old address. An existing install keeps working:
-
-- **Update now** in an install from the release wheel or from git installs the new version. The package manager still lists it as `claude-hub`. Each release has a second wheel under that name for this.
-- The command `claude-hub` still works next to `hub-for-claude`, so scripts, launcher entries and MCP settings need no change.
-- On the first start, the folders `claude-hub` in `~/.config`, `~/.local/share`, `~/.local/state` and `~/.cache` get the name `hub-for-claude`.
-- The environment variables that start with `CLAUDE_HUB_` still count.
-- If you upgrade a git install with `uv tool upgrade` or `pipx upgrade`, the package name no longer matches. Remove it and install again: `uv tool uninstall claude-hub`, then the install command below.
-
 ## Requirements
 
 - Python 3.10 or newer
@@ -285,14 +275,14 @@ Live view of every Claude Code session that is running now, across all accounts 
 
 The session cards stay at the top. Below them, three tabs show one thing at a time: Agents, Graph and Code.
 
-- Session cards: one per running session, with its account, project, the number of agents and workflows, and one line with where it runs (CLI or T3), how long it runs, its tokens and an estimated price. Filter by account, hide idle sessions and select one or more. A busy session is selected by default. Clear removes the selection.
-- Agents tab: for each selected session a tree with the main agent, the plain subagents (a background agent in italics) and each workflow run with its phases and agents. Each row shows the model and a bar over time, with a line for now. Open and close a run or a phase with its arrow. Click an agent row to see its code. Click a workflow row to open its graph.
+- Session cards: one per running session, with its account, project, the number of agents and workflows, and one line with where it runs (CLI or T3), how long it runs, its tokens and an estimated price. Filter by account and hide idle sessions. The cards work as tabs: exactly one session is selected, and a click on another card switches to it. The busy session that changed last is selected by default.
+- Agents tab: for the selected session a tree with the main agent, the plain subagents (a background agent in italics) and each workflow run with its phases and agents. Each row shows the model and a bar over time, with a line for now. Open and close a run or a phase with its arrow. Click an agent row to see its code. Click a workflow row to open its graph.
 - Hover a card or a row to see how long it ran, how long it waited in the queue, the tool calls, the tokens (input, cache read, cache write, output) and an estimated price. The price uses the API list price of the model. Subscription use is not billed per token, so it only shows what the same work would cost on the API. A model without a known price shows a `+` after the amount.
 
 ![Workflow graph](docs/workflow-graph.jpg)
 
-- Graph tab: switch between Columns (a column per phase, an agent as a small terminal card with its last tool call) and Orbit (a ring per phase, an agent as a dot; hover to see its card). Orbit has a side panel with the progress of each phase and the latest activity. With more than one run selected, a switcher picks the run in focus. The tab is off when no workflow run is selected.
-- The view keeps your choices after a reload: the selected sessions, the run in focus, Columns or Orbit, and Follow.
+- Graph tab: switch between Columns (a column per phase, an agent as a small terminal card with its last tool call) and Orbit (a ring per phase, an agent as a dot; hover to see its card). Orbit has a side panel with the progress of each phase and the latest activity. When the session has more than one run, a switcher picks the run in focus. The tab is off when the session has no workflow run.
+- The view keeps your choices after a reload: the selected session, the run in focus, Columns or Orbit, and Follow.
 - Click an agent in the graph to open a drawer with its prompt, tool calls, result and the run log. The `Code` button in the drawer (or `i`) opens the Code tab on that agent.
 - Follow (next to Columns and Orbit) keeps the drawer open on the agent with the newest activity. The graph scrolls to that agent. When no agent runs, it stays on the agent that changed last. Close the drawer or click another agent to stop following.
 - When the account of a session hits its usage limit, the agents that wait for it turn amber, and the run header shows the limit message of Claude Code, which names the reset time. The agent's clock stops at the limit. When the run goes on, Claude Code starts the step again as a new agent. That new attempt takes the place of the stopped one, and the agent panel shows the attempt number.
@@ -324,6 +314,17 @@ Click a line of a diff or a file, or press `Comment` on a command, write a note 
 - The agent sees a comment only when it calls the tool. A busy session may not call it for a long time, and a session that does not know the tool never calls it. After you leave comments, tell the session once: "check the Hub for Claude comments". Or add one line to the `CLAUDE.md` of the project: `Before you finish a task, call get_review_comments from the hub-for-claude MCP server with your working folder, and act on the open comments.`
 - The agent cannot mark a comment as done, because the MCP server is read-only. You resolve comments in the page.
 - A comment holds at most 2,000 characters, and a session at most 200 comments. Do not put secrets in a comment: the file is plain text.
+
+#### Tasks: queued runs in parallel
+
+Add task (top of the Sessions tab) queues a piece of work. Each task gets its own git worktree on its own branch (`hub/<id>-<words of the prompt>`, made from the current commit of the project) and its own Claude Code session, so tasks do not touch each other or your working folder.
+
+- A task asks for a project, an account, a terminal program and a prompt. The prompt is required. The project must be a git repository.
+- At most 3 tasks run at once. The others wait in the queue. A task starts when a slot is free, in the order you added them.
+- A task is done when its session worked and is idle again. It fails when the session does not appear within 2 minutes or when git or the terminal program cannot start it. The error shows on the card.
+- Changes shows the diff of the task against the commit it started from, so also what the session committed. Cancel takes a queued task out of the queue. Remove forgets a finished task and leaves the branch and the worktree. Remove and delete worktree also deletes the worktree folder, but only when git agrees: a worktree with uncommitted changes stays.
+- Hub for claude never merges a branch. Review the branch and merge it yourself.
+- Hub for claude stays running while a task is queued or running, also when the idle timeout would stop it. The queue is in `tasks.json` in the state folder, and the worktrees are in `worktrees/` in the data folder.
 
 #### Terminals: bring forward, send a prompt, start a session
 

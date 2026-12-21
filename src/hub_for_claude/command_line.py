@@ -12,12 +12,14 @@ from pathlib import Path
 import uvicorn
 
 from hub_for_claude import external, health, legacy, server, sync, updates
+from hub_for_claude.workflows import task_board
 
 DEFAULT_PORT = 8791
 HOST = "127.0.0.1"
 # The second title is a server from before the rename that still runs.
 PAGE_TITLES = (b"<title>Hub for Claude</title>", b"<title>Claude Hub</title>")
 IDLE_MINUTES_WHEN_OPENED = 30
+TASK_TICK_SECONDS = 5
 IDLE_CHECK_SECONDS = 30
 STARTUP_WAIT_SECONDS = 10
 CHROMIUM_COMMANDS = (
@@ -88,7 +90,7 @@ def stop_when_idle(app, uvicorn_server, limit_seconds):
     interval = min(IDLE_CHECK_SECONDS, limit_seconds / 2)
     while not uvicorn_server.should_exit:
         time.sleep(interval)
-        if is_idle(app.state.last_request, time.monotonic(), limit_seconds):
+        if is_idle(app.state.last_request, time.monotonic(), limit_seconds) and not app.state.tasks.has_work():
             uvicorn_server.should_exit = True
 
 
@@ -214,6 +216,7 @@ def run_serve(layout, port, open_browser, idle_minutes):
     uvicorn_server = uvicorn.Server(uvicorn.Config(app, host=HOST, port=port, log_level="warning"))
     if open_browser:
         threading.Timer(1.0, webbrowser.open, args=[f"http://{HOST}:{port}/"]).start()
+    threading.Thread(target=task_board.tick_forever, args=(app.state.tasks, TASK_TICK_SECONDS), daemon=True).start()
     if idle_minutes > 0:
         watcher = threading.Thread(target=stop_when_idle, args=(app, uvicorn_server, idle_minutes * 60), daemon=True)
         watcher.start()

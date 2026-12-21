@@ -6,7 +6,7 @@ const CHANGES_STATUS_WORDS = { A: "added", M: "modified", D: "deleted", R: "rena
 const terminal = { key: "" };
 const changes = { open: false, key: "", data: null, error: "" };
 
-/* One selected session is the target. With several selected, or none, the one that changed last. */
+/* The selected session is the target. With none selected, the one that changed last. */
 function changesSession() {
   if (!workflows.snapshot) return null;
   const chosen = workflows.snapshot.sessions.filter((session) => workflows.selected.has(sessionKey(session)));

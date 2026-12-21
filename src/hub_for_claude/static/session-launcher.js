@@ -101,27 +101,41 @@ function fillStartFields() {
   chooseLaunchProject((visibleLaunchProjects()[0] || {}).path || "");
 }
 
+const LAUNCHER_WORDS = {
+  start: { title: "New session", prompt: "First prompt (optional)", go: "Start" },
+  prompt: { title: "Send prompt", prompt: "Prompt", go: "Send" },
+  task: { title: "Add task", prompt: "What should Claude do? (the task runs in its own git worktree)", go: "Add" },
+};
+
 function showLauncher(mode) {
   launcher.mode = mode;
   const dialog = element("launch-dialog");
   dialog.dataset.mode = mode;
-  setText(element("launch-title"), mode === "start" ? "New session" : "Send prompt");
-  setText(element("launch-prompt-label"), mode === "start" ? "First prompt (optional)" : "Prompt");
-  setText(element("launch-go"), mode === "start" ? "Start" : "Send");
+  setText(element("launch-title"), LAUNCHER_WORDS[mode].title);
+  setText(element("launch-prompt-label"), LAUNCHER_WORDS[mode].prompt);
+  setText(element("launch-go"), LAUNCHER_WORDS[mode].go);
   element("launch-prompt").value = "";
   showLauncherProblem("");
   dialog.hidden = false;
   (mode === "start" ? element("launch-project-filter") : element("launch-prompt")).focus();
 }
 
-async function openNewSession() {
+async function openLauncherWithProjects(mode) {
   try {
     [launcher.backends, launcher.projects] = await Promise.all([api("/api/terminals"), api("/api/projects")]);
   } catch (problem) {
     return showMessage(problem.message, true);
   }
   fillStartFields();
-  showLauncher("start");
+  showLauncher(mode);
+}
+
+function openNewSession() {
+  return openLauncherWithProjects("start");
+}
+
+function openAddTask() {
+  return openLauncherWithProjects("task");
 }
 
 function openSendPrompt() {
@@ -151,6 +165,15 @@ async function submitStart() {
   showMessage("Session started. It shows up here in a moment.");
 }
 
+async function submitTask() {
+  if (!launcher.chosen) throw new Error("Pick a project first.");
+  const body = startBody();
+  if (!body.prompt.trim()) throw new Error("A task needs a prompt.");
+  await post("/api/tasks", body);
+  showMessage("Task added.");
+  await refreshTasks();
+}
+
 async function submitPrompt() {
   const session = launcher.session;
   const body = { account: session.account, session: session.sessionId, text: element("launch-prompt").value };
@@ -161,7 +184,7 @@ async function submitPrompt() {
 
 async function submitLauncher() {
   try {
-    await (launcher.mode === "start" ? submitStart() : submitPrompt());
+    await { start: submitStart, task: submitTask, prompt: submitPrompt }[launcher.mode]();
     closeLauncher();
   } catch (problem) {
     showLauncherProblem(problem.message);
@@ -179,6 +202,7 @@ function handleLauncherKeys(event) {
 
 function startLauncher() {
   element("wf-new").addEventListener("click", openNewSession);
+  element("wf-add-task").addEventListener("click", openAddTask);
   element("wf-prompt").addEventListener("click", openSendPrompt);
   element("launch-go").addEventListener("click", submitLauncher);
   element("launch-cancel").addEventListener("click", closeLauncher);

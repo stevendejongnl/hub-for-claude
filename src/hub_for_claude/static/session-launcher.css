@@ -1,4 +1,4 @@
-.wf-launchbar { margin-bottom: 8px; }
+.wf-launchbar { margin-bottom: 8px; grid-template-columns: minmax(0, 1fr) auto auto; }
 .launch-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .launch-fields .skill-field:first-child { grid-column: 1 / -1; }
 .launch-prompt { min-height: 120px; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }

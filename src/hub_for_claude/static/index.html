@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/static/workflows-ide.css">
   <link rel="stylesheet" href="/static/sessions-board.css">
   <link rel="stylesheet" href="/static/session-launcher.css">
+  <link rel="stylesheet" href="/static/task-board.css">
   <link rel="stylesheet" href="/static/session-changes.css">
   <link rel="stylesheet" href="/static/session-tabs.css">
   <link rel="stylesheet" href="/static/loading.css">
@@ -329,8 +330,13 @@
       <div class="wf-page">
         <div class="c-toolbar wf-launchbar">
           <span></span>
+          <button id="wf-add-task" type="button" title="Queue a task: it gets its own git worktree and session">Add task</button>
           <button id="wf-new" type="button" class="primary" title="Start a Claude Code session in a terminal program">New session</button>
         </div>
+        <section id="wf-tasks" class="wf-panel task-board" aria-labelledby="wf-tasks-title" hidden>
+          <h2 id="wf-tasks-title" class="block-title">Tasks <span id="wf-tasks-count" class="muted small"></span></h2>
+          <div id="wf-task-list" class="task-list"></div>
+        </section>
         <div id="wf-problems" class="wf-problems" hidden>
           <p>Claude Code wrote a file in a shape this view does not know, so some numbers can be missing.</p>
           <details>
@@ -347,13 +353,10 @@
             <nav id="wf-account-filter" class="view-switch" aria-label="Account"></nav>
             <button id="wf-hide-idle" type="button" class="ghost" aria-pressed="false">Hide idle</button>
             <span></span>
-            <span id="wf-selected-count" class="c-selected-count"></span>
-            <button id="wf-clear" type="button" class="ghost">Clear</button>
             <button id="wf-terminal" type="button" hidden title="Bring the terminal of this session forward">Terminal</button>
             <button id="wf-prompt" type="button" hidden title="Type a prompt into this session">Send prompt</button>
-            <button id="wf-watch" type="button" class="primary">Watch</button>
           </div>
-          <div id="wf-card-grid" class="c-grid"></div>
+          <div id="wf-card-grid" class="c-grid" role="tablist" aria-label="Sessions"></div>
         </section>
 
         <nav id="wf-tabs" class="wf-tabs" role="tablist" aria-label="Session views" hidden>
@@ -507,6 +510,7 @@
   <script src="/static/session-changes.js"></script>
   <script src="/static/session-comments.js"></script>
   <script src="/static/session-launcher.js"></script>
+  <script src="/static/task-board.js"></script>
   <script src="/static/session-tabs.js"></script>
   <script src="/static/workflows-ide.js"></script>
   <script src="/static/skill_maker.js"></script>

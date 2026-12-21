@@ -440,3 +440,45 @@ def test_comments_need_a_running_session_and_some_text(client, layout, tmp_path)
     assert client.get("/api/workflows/comments", params={"account": "work", "session": "gone"}).status_code == 404
     empty = {**who, "kind": "diff", "text": ""}
     assert client.post("/api/workflows/comments", json=empty, headers=HEADERS).status_code == 400
+
+
+def board_in(client, tmp_path, live=None):
+    from hub_for_claude.workflows.task_board import TaskBoard
+
+    def git(folder, arguments):
+        if arguments[:2] == ["rev-parse", "--show-toplevel"]:
+            return 0, f"{folder}\n"
+        return 0, "abc123\n" if arguments[0] == "rev-parse" else ""
+
+    board = TaskBoard(tmp_path / "tasks.json", tmp_path / "trees", lambda: live or [], lambda task: True, git)
+    client.app.state.tasks = board
+    client.app.state.git = git
+    return board
+
+
+def test_a_task_is_added_listed_started_and_cancelled_through_the_api(client, layout, tmp_path):
+    from hub_for_claude.workflows.session_terminal_test import Machine
+
+    client.app.state.terminal_run = Machine({}, {}).run
+    board_in(client, tmp_path)
+    project = tmp_path / "project"
+    project.mkdir()
+    body = {"account": "work", "directory": str(project), "prompt": "fix it", "backend": "tmux"}
+    assert client.post("/api/tasks", json=body, headers=HEADERS).status_code == 200
+    queued = client.post("/api/tasks", json={**body, "prompt": "second"}, headers=HEADERS).json()["task"]
+    assert client.post("/api/tasks", json={**body, "prompt": " "}, headers=HEADERS).status_code == 400
+    assert client.post("/api/tasks", json={**body, "account": "nobody"}, headers=HEADERS).status_code == 400
+    assert client.post("/api/tasks", json={**body, "backend": "herdr"}, headers=HEADERS).status_code == 409
+    listed = client.get("/api/tasks").json()
+    assert [task["status"] for task in listed["tasks"]] == ["running", "running"] and listed["limit"] == 3
+    assert client.post("/api/tasks/action", json={"id": queued["id"], "action": "cancel"}, headers=HEADERS).json() == {"done": False}
+    assert client.post("/api/tasks/action", json={"id": queued["id"], "action": "explode"}, headers=HEADERS).status_code == 400
+
+
+def test_task_changes_come_from_the_stored_folder_only(client, layout, tmp_path):
+    board = board_in(client, tmp_path)
+    assert client.get("/api/tasks/changes", params={"id": "nope"}).status_code == 404
+    project = tmp_path / "project"
+    project.mkdir()
+    task = board.add("work", project, "p", "tmux")
+    assert client.get("/api/tasks/changes", params={"id": task["id"]}).status_code == 404

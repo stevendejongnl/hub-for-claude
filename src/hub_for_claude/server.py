@@ -37,7 +37,10 @@ from hub_for_claude.workflows.session_terminal import run_command
 from hub_for_claude.workflows.terminal_background import start_detached
 from hub_for_claude.workflows.terminal_environment import read_environment
 from hub_for_claude.workflows.terminals import build_backends, choose, describe, locate, session_command
-from hub_for_claude.workflows.sessions import process_is_alive
+from hub_for_claude.workflows.problems import Problems
+from hub_for_claude.workflows.session_changes import repository_root, run_git
+from hub_for_claude.workflows.sessions import process_is_alive, running_sessions
+from hub_for_claude.workflows.task_board import TaskBoard
 from hub_for_claude.workflows.snapshot import workflow_snapshot
 from hub_for_claude.workflows.transcripts import TranscriptReader
 
@@ -424,7 +427,11 @@ def running_session_of(request, account, session_id):
 
 
 def terminal_backends(request):
-    state = request.app.state
+    return app_backends(request.app)
+
+
+def app_backends(app):
+    state = app.state
     return build_backends(
         state.layout.config_directory, state.terminal_log_directory, state.terminal_run, state.environment_of, state.start_process
     )
@@ -487,6 +494,66 @@ async def post_session_start(request):
     command = session_command(account_directory, prompt, backend.headless)
     started = await run_in_threadpool(backend.launch, command, directory)
     return JSONResponse({"started": started})
+
+
+def live_sessions(app):
+    """Every running session of every account, with its folder resolved, for the task board."""
+    found = []
+    for account, directory in app.state.layout.account_dirs().items():
+        for document in running_sessions(directory, process_is_alive, Problems()):
+            cwd = document.get("cwd") or ""
+            folder = str(Path(cwd).resolve()) if cwd else ""
+            found.append({"account": account, "cwd": folder, "sessionId": document["sessionId"], "status": document.get("status", "")})
+    return found
+
+
+def launch_task(app, task):
+    backend = choose(app_backends(app), task["backend"])
+    account_directory = app.state.layout.account_dirs().get(task["account"])
+    if backend is None or account_directory is None:
+        return False
+    return backend.launch(session_command(account_directory, task["prompt"], backend.headless), Path(task["worktree"]))
+
+
+async def get_tasks(request):
+    board = request.app.state.tasks
+    tasks = await run_in_threadpool(board.tick)
+    return JSONResponse({"tasks": tasks, "limit": board.limit})
+
+
+async def post_task(request):
+    body = await request.json()
+    accounts = request.app.state.layout.account_dirs()
+    directory = Path(str(body.get("directory", "")))
+    prompt = str(body.get("prompt", "")).strip()
+    if body.get("account") not in accounts or not directory.is_dir() or not prompt:
+        return error_response("a task needs an account, a project folder and a prompt", 400)
+    if choose(app_backends(request.app), body.get("backend")) is None:
+        return error_response("that terminal program is not available", 409)
+    if await run_in_threadpool(repository_root, directory, request.app.state.git) is None:
+        return error_response("this project is not a git repository", 400)
+    task = request.app.state.tasks.add(body["account"], directory, prompt, body["backend"])
+    return JSONResponse({"task": task})
+
+
+async def post_task_action(request):
+    body = await request.json()
+    board, task_id, action = request.app.state.tasks, str(body.get("id", "")), body.get("action")
+    if action == "cancel":
+        done = board.cancel(task_id)
+    elif action in ("remove", "remove-worktree"):
+        done = await run_in_threadpool(board.forget, task_id, action == "remove-worktree")
+    else:
+        return error_response("unknown action", 400)
+    return JSONResponse({"done": done})
+
+
+async def get_task_changes(request):
+    """The changes of one task against its base commit. The folder comes from the stored task, never from the request."""
+    task = request.app.state.tasks.find(request.query_params.get("id", ""))
+    if task is None or not task["worktree"] or not Path(task["worktree"]).is_dir():
+        return error_response("no such task folder", 404)
+    return JSONResponse(await run_in_threadpool(read_changes, task["worktree"], request.app.state.git, task["base"]))
 
 
 async def get_workflow_comments(request):
@@ -555,6 +622,10 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
         Route("/api/workflows/terminal", post_workflow_terminal, methods=["POST"]),
         Route("/api/workflows/prompt", post_workflow_prompt, methods=["POST"]),
         Route("/api/terminals", get_terminals),
+        Route("/api/tasks", get_tasks),
+        Route("/api/tasks", post_task, methods=["POST"]),
+        Route("/api/tasks/action", post_task_action, methods=["POST"]),
+        Route("/api/tasks/changes", get_task_changes),
         Route("/api/sessions/start", post_session_start, methods=["POST"]),
         Route("/api/tools/remove", post_remove_tool, methods=["POST"]),
         Route("/api/about", get_about),
@@ -582,5 +653,12 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
     app.state.environment_of = read_environment
     app.state.start_process = start_detached
     app.state.terminal_log_directory = legacy.folder("STATE") / "sessions"
+    app.state.git = run_git
+    app.state.tasks = TaskBoard(
+        legacy.folder("STATE") / "tasks.json",
+        legacy.folder("DATA") / "worktrees",
+        lambda: live_sessions(app),
+        lambda task: launch_task(app, task),
+    )
     app.state.usage = usage.UsageIndex(layout, usage_cache)
     return app

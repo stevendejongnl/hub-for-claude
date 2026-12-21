@@ -143,8 +143,10 @@ def untracked_paths(root, git):
     return [path for path in text.split("\0") if path]
 
 
-def tracked_diff_arguments(root, git):
-    """Against the last commit. Without a commit, the staged files are the only tracked ones."""
+def tracked_diff_arguments(root, git, base=None):
+    """Against the base commit when there is one, else the last commit. Without a commit, only staged files count."""
+    if base:
+        return ["diff", base]
     code, _ = git(root, ["rev-parse", "--verify", "-q", "HEAD"])
     return ["diff", "HEAD"] if code == 0 else ["diff", "--cached"]
 
@@ -161,12 +163,12 @@ def repository_root(folder, git):
     return text.strip() if code == 0 and text.strip() else None
 
 
-def read_changes(folder, git=run_git):
-    """The files that differ from the last commit: staged, unstaged and new, at most MAXIMUM_FILES of them."""
+def read_changes(folder, git=run_git, base=None):
+    """The files that differ from the last commit (or the base commit): staged, unstaged and new, at most MAXIMUM_FILES."""
     root = repository_root(folder, git)
     if root is None:
         return dict(NOT_A_REPOSITORY)
-    _, text = git(root, [*tracked_diff_arguments(root, git), "-M", *DIFF_OPTIONS, "--"])
+    _, text = git(root, [*tracked_diff_arguments(root, git, base), "-M", *DIFF_OPTIONS, "--"])
     files = [file_entry(chunk) for chunk in split_files(text)]
     paths = untracked_paths(root, git)
     room = max(MAXIMUM_FILES - len(files), 0)
