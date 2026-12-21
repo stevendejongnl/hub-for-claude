@@ -627,3 +627,46 @@ def test_a_session_link_on_claude_ai_can_be_opened(layout, tmp_path):
     assert client.post("/api/open-url", json={"url": url}, headers=HEADERS).status_code == 200
     assert client.post("/api/open-url", json={"url": "https://claude.ai/settings/profile"}, headers=HEADERS).status_code == 400
     assert opened == [url]
+
+
+def ssh_board_in(client, layout, tmp_path, sent):
+    from hub_for_claude import remotes
+    from hub_for_claude.remotes_test import NOW
+    from hub_for_claude.ssh_remotes_test import FakeSsh, record, write_config
+
+    write_config(layout, [{"name": "VM", "host": "vm.lan"}])
+    run = FakeSsh(record(5, screen="claude") + record(6))
+    board = remotes.RemoteBoard(layout, tmp_path / "remotes.json", lambda *_: (200, '{"data": []}'), lambda: NOW, ssh_run=run)
+    client.app.state.remotes = board
+    return run
+
+
+def test_a_terminal_for_an_ssh_session_attaches_to_its_screen_session(client, layout, tmp_path):
+    ssh_board_in(client, layout, tmp_path, [])
+    calls = []
+    client.app.state.terminal_run = lambda command: calls.append(command) or (0, "")
+    body = {"machineId": "ssh:VM", "sessionId": "id-5"}
+
+    answer = client.post("/api/remotes/terminal", json=body, headers=HEADERS)
+
+    assert answer.status_code == 200 and answer.json()["opened"] is True
+    launched = [command for command in calls if command[:2] == ["tmux", "new-window"]]
+    assert launched and "ssh -t -- vm.lan screen -U -x claude" in launched[0][-1]
+
+
+def test_a_session_without_a_screen_session_has_no_terminal_and_no_prompt(client, layout, tmp_path):
+    ssh_board_in(client, layout, tmp_path, [])
+    body = {"machineId": "ssh:VM", "sessionId": "id-6", "text": "hi"}
+
+    assert client.post("/api/remotes/terminal", json=body, headers=HEADERS).status_code == 404
+    assert client.post("/api/remotes/prompt", json=body, headers=HEADERS).status_code == 404
+
+
+def test_a_prompt_for_an_ssh_session_goes_over_ssh(client, layout, tmp_path):
+    run = ssh_board_in(client, layout, tmp_path, [])
+    body = {"machineId": "ssh:VM", "sessionId": "id-5", "text": "run the tests"}
+
+    answer = client.post("/api/remotes/prompt", json=body, headers=HEADERS)
+
+    assert answer.json() == {"sent": True}
+    assert run.calls[-1][1] == "run the tests"

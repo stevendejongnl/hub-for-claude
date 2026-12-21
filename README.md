@@ -9,7 +9,7 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
 - Turn one or more notes into a skill.
 - Watch every running Claude Code session live: its main agent, subagents and workflow runs, with tokens and an estimated price. Read what an agent did as code (files, commands and git changes), leave comments on lines and commands for it to act on, jump to its terminal (tmux, Zellij, Herdr or your own), send it a prompt, and start new sessions.
-- See the Claude Code sessions on other computers (for example a VM) that have Remote Control on, grouped by machine, and open them on claude.ai.
+- See the Claude Code sessions on other computers (for example a VM) that have Remote Control on, grouped by machine, and open them on claude.ai. Or list computers that you reach with ssh, and see their live sessions without Remote Control.
 - Let Claude Code and other tools read all of this through a read-only MCP server, including your review comments.
 - If you use more than one Claude Code account (for example work and personal): share chosen notes between accounts. Sharing is opt-in for each note.
 
@@ -376,7 +376,50 @@ The **Remotes** tab (under Live in the left rail) lists Claude Code sessions on 
 - claude.ai does not tell the host name of a machine. It gives each machine an id, so a new machine shows as `Unnamed machine <id>`. Use **Name** to give it a name you recognise, such as `Proxmox VM`. **Hide** keeps the machine but hides its sessions, and **Forget** removes the name. The names are in `remotes.json` in the state folder (`~/.local/state/hub-for-claude`).
 - Sessions on this machine are left out, and so are archived sessions. The answer is kept for 20 seconds, and **Refresh** asks again.
 - This view reads status only. It does not show cost or transcripts of remote sessions, and it cannot send a prompt to them.
-- `HUB_FOR_CLAUDE_NO_REMOTES=1` turns the panel off, so the hub never contacts claude.ai for it.
+- `HUB_FOR_CLAUDE_NO_REMOTES=1` turns the panel off, so the hub never contacts claude.ai or an ssh remote for it.
+
+#### SSH remotes
+
+![SSH remotes](docs/ssh-remotes.jpg)
+
+Remote Control is not needed for a computer that you can reach with ssh. List it in `ssh-remotes.json` in the config folder (`~/.config/hub-for-claude`, or `$XDG_CONFIG_HOME/hub-for-claude`), next to `editors.json`:
+
+```json
+[
+  { "name": "Proxmox VM", "host": "claude-vm" },
+  {
+    "name": "Build server",
+    "host": "steven@build.example.com",
+    "directories": ["~/.claude", "~/.claude-work"],
+    "options": ["-p", "2222", "-i", "~/.ssh/build_ed25519"]
+  },
+  { "name": "Old laptop", "host": "laptop.lan", "enabled": false }
+]
+```
+
+| Key | Needed | Meaning |
+|---|---|---|
+| `host` | yes | What you give to `ssh`: `user@server`, an address, or a name from `~/.ssh/config`. It cannot start with `-` or hold a space. |
+| `name` | no | The title of the machine on the Remotes tab. The default is the host. A name can be used once. |
+| `directories` | no | The Claude Code config folders on that computer. The default is `["~/.claude"]`. Give each account folder when the computer has more than one, for example `~/.claude/accounts/work`. A `~` is the home folder of the remote user. |
+| `options` | no | More words for the `ssh` command, one word per item: a port, a key, a jump host (`-J`). Settings in `~/.ssh/config` work too, and are the easier way. |
+| `enabled` | no | `false` keeps the machine on the tab but never contacts it. The default is `true`. |
+
+How it works:
+
+- Per remote, the hub runs one command, `ssh -o BatchMode=yes -o ConnectTimeout=8 <options> -- <host> sh -s -- <directories>`, and sends a short shell script on its input. The script lists `<directory>/sessions/*.json`, the files that Claude Code writes for each running session, and checks with `kill -0` which process is still alive. Nothing is installed on the remote computer. It only needs `sh`, `cat` and `basename`, so every Linux and macOS computer has it.
+- The listing only reads. To work in a session, see **Interact with a session** below.
+- **BatchMode** means that ssh never asks for a password or a passphrase, because the hub runs without a terminal. Use a key without a passphrase, a key in a running agent (`ssh-agent`, or the agent of your password manager), or an ssh config entry that does one of these. Test it first: `ssh -o BatchMode=yes <host> true` must work with no question. The host key must be known too, so connect once by hand.
+- Each session shows its name, its folder and its status (Working or Idle). Sessions of ended processes are left out. A session that also has Remote Control on gets an **Open** button for claude.ai. There is no cost, context or transcript for a remote session.
+- The answers of all remotes are asked at the same time and kept for 20 seconds. A remote that does not answer within 20 seconds, or that refuses, shows an error line with the first line that ssh printed, and the other machines still show. A mistake in the config file shows as an error line too, for example `ssh-remotes.json entry 2 needs a host`, and the rest of the file is used.
+- **Interact with a session.** When a session runs inside a GNU `screen` session on the remote computer, its row gets a **Terminal** button and a prompt box. The hub finds the screen session by walking up the parent processes of the Claude Code process, so it also works when one computer has several screen sessions. A session that does not run in screen (a plain ssh login, tmux, a service) has neither, and can only be looked at.
+  - **Terminal** opens a window of your local terminal program (the first of tmux, zellij or herdr that is running, like **New session**) that runs `ssh -t <options> <host> screen -U -x <name>`. The `-x` shares the screen session, so another terminal that is attached stays attached. Press `Ctrl-a d` to leave the session without ending it. This is the one place where ssh may ask a question, because it has a terminal.
+  - **Send** types the text of the prompt box into the screen session and presses Enter, over ssh with BatchMode, without a terminal. The text goes to the running Claude Code as if you typed it, so it only works while Claude waits for input. Line breaks become spaces, because a line break would send the prompt early. A prompt is at most 8000 characters.
+  - Starting Claude Code inside screen on the remote computer is up to you. For example `screen -U -dRR claude claude --continue`, or a small wrapper script that runs this, such as `claude-attach`.
+- To speed this up for a slow link, add `ControlMaster auto`, `ControlPath ~/.ssh/cm-%C` and `ControlPersist 10m` for the host in `~/.ssh/config`. Then ssh keeps one connection open.
+- A computer with Remote Control on and an ssh entry shows twice, once for each source. Use **Hide** on the claude.ai one.
+- The hub does not edit `ssh-remotes.json`. Change the file and press **Refresh**.
+- Troubleshooting: `Permission denied (publickey)` means the key is not offered, so add it to the agent or give `-i` in `options`. `Host key verification failed` means you did not connect by hand yet. A timeout means a wrong host or a blocked port. Run the command above in a terminal to see the full message.
 
 ### Edit notes and files
 

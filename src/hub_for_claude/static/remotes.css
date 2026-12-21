@@ -7,3 +7,5 @@
 .remote-name-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .task-status.is-blocked { color: var(--danger, #b3261e); border-color: var(--danger, #b3261e); }
 .task-status.is-working { color: var(--accent); border-color: var(--accent); }
+.remote-prompt-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.remote-session-head { grid-template-columns: minmax(0, 1fr) auto auto auto; }

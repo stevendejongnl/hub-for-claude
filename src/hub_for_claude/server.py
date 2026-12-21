@@ -27,6 +27,7 @@ from hub_for_claude import (
     removal,
     revision,
     skills,
+    ssh_remotes,
     sync,
     updates,
     usage,
@@ -660,6 +661,36 @@ async def post_remote(request):
     return JSONResponse(await run_in_threadpool(request.app.state.remotes.listing))
 
 
+def remote_target(request, body):
+    board = request.app.state.remotes
+    return board.ssh_target(str(body.get("machineId", "")), str(body.get("sessionId", "")))
+
+
+async def post_remote_terminal(request):
+    """Open a local terminal that attaches to the screen session of a session on an ssh remote."""
+    body = await request.json()
+    target = await run_in_threadpool(remote_target, request, body)
+    if target is None:
+        return error_response("this session is not on an ssh remote, or it does not run in a screen session", 404)
+    backends = [backend for backend in terminal_backends(request) if backend.available() and not backend.headless]
+    if not backends:
+        return error_response("no terminal program is available to open the session in", 409)
+    entry, screen = target
+    opened = await run_in_threadpool(backends[0].launch, ssh_remotes.attach_command(entry, screen), Path.home())
+    return JSONResponse({"opened": opened, "terminal": backends[0].label})
+
+
+async def post_remote_prompt(request):
+    """Type a prompt into a session on an ssh remote, through its screen session."""
+    body = await request.json()
+    target = await run_in_threadpool(remote_target, request, body)
+    if target is None:
+        return error_response("this session is not on an ssh remote, or it does not run in a screen session", 404)
+    entry, screen = target
+    sent = await run_in_threadpool(ssh_remotes.send_prompt, entry, screen, body.get("text", ""), request.app.state.remotes.ssh_run)
+    return JSONResponse({"sent": sent})
+
+
 async def post_remote_forget(request):
     body = await request.json()
     request.app.state.remotes.forget_remote(str(body.get("machineId", "")))
@@ -708,6 +739,8 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
         Route("/api/remotes", get_remotes),
         Route("/api/remotes", post_remote, methods=["POST"]),
         Route("/api/remotes/forget", post_remote_forget, methods=["POST"]),
+        Route("/api/remotes/terminal", post_remote_terminal, methods=["POST"]),
+        Route("/api/remotes/prompt", post_remote_prompt, methods=["POST"]),
         Route("/api/tasks", get_tasks),
         Route("/api/tasks", post_task, methods=["POST"]),
         Route("/api/tasks/action", post_task_action, methods=["POST"]),

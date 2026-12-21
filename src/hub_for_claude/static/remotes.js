@@ -34,21 +34,51 @@ function remoteSessionDetails(session) {
   return parts.filter(Boolean).join("  ");
 }
 
-function remoteSessionRow(session) {
+function remotePromptForm(machineId, session) {
+  const form = makeElement("form", "remote-prompt-form");
+  const input = makeElement("input");
+  input.placeholder = "Type a prompt into this session";
+  input.setAttribute("aria-label", "Prompt for this session");
+  input.maxLength = 8000;
+  const send = makeElement("button", "ghost", "Send");
+  send.type = "submit";
+  form.dataset.machine = machineId;
+  form.dataset.session = session.id;
+  form.append(input, send);
+  return form;
+}
+
+function remoteTerminalButton(machineId, session) {
+  const button = makeElement("button", "ghost", "Terminal");
+  button.type = "button";
+  button.title = `Open a terminal on this computer that attaches to screen session ${session.screen} over ssh`;
+  button.dataset.action = "terminal";
+  button.dataset.machine = machineId;
+  button.dataset.session = session.id;
+  return button;
+}
+
+function remoteSessionRow(session, machineId) {
   const row = makeElement("div", "remote-session");
   const word = REMOTE_BUCKET_WORDS[session.bucket] || session.bucket;
   const head = makeElement("div", "remote-session-head");
   head.append(makeElement("strong", "remote-session-title", session.title), makeElement("span", `task-status is-${session.bucket}`, session.connected ? word : "Offline"));
+  if (session.screen) head.append(remoteTerminalButton(machineId, session));
+  if (session.url) head.append(remoteOpenButton(session.url));
+  row.append(head);
+  if (session.statusLine) row.append(makeElement("p", "remote-status-line", session.statusLine));
+  row.append(makeElement("span", "task-meta mono", remoteSessionDetails(session)));
+  if (session.screen) row.append(remotePromptForm(machineId, session));
+  return row;
+}
+
+function remoteOpenButton(url) {
   const open = makeElement("button", "ghost", "Open");
   open.type = "button";
   open.title = "Open this session on claude.ai";
   open.dataset.action = "open";
-  open.dataset.url = session.url;
-  head.append(open);
-  row.append(head);
-  if (session.statusLine) row.append(makeElement("p", "remote-status-line", session.statusLine));
-  row.append(makeElement("span", "task-meta mono", remoteSessionDetails(session)));
-  return row;
+  open.dataset.url = url;
+  return open;
 }
 
 function remoteButton(text, action, machine, title) {
@@ -75,7 +105,7 @@ function remoteNameForm(machine) {
 }
 
 function remoteButtons(machine) {
-  if (!machine.known) return [];
+  if (!machine.known || machine.kind === "ssh") return [];
   const rename = machine.label ? "Rename" : "Name";
   const buttons = [remoteButton(rename, "name", machine, "Give this machine a name you recognise")];
   buttons.push(remoteButton(machine.enabled ? "Hide" : "Show", "toggle", machine, "Hide or show the sessions of this machine"));
@@ -87,11 +117,12 @@ function remoteCard(machine) {
   const card = makeElement("div", "task-card remote-card");
   const head = makeElement("div", "task-head");
   const count = `${machine.sessionCount} session${machine.sessionCount === 1 ? "" : "s"}`;
-  head.append(makeElement("strong", machine.label ? "task-title" : "task-title muted", remoteName(machine)), makeElement("span", "muted small", machine.enabled ? count : `${count}, hidden`));
+  const where = machine.kind === "ssh" ? `ssh ${machine.host}, ` : "";
+  head.append(makeElement("strong", machine.label ? "task-title" : "task-title muted", remoteName(machine)), makeElement("span", "muted small", `${where}${machine.enabled ? count : `${count}, hidden`}`));
   head.append(...remoteButtons(machine));
   card.append(head);
   if (remoteUi.editing === machine.machineId || !machine.known) card.append(remoteNameForm(machine));
-  card.append(...machine.sessions.map(remoteSessionRow));
+  card.append(...machine.sessions.map((session) => remoteSessionRow(session, machine.machineId)));
   return card;
 }
 
@@ -139,9 +170,10 @@ async function forgetRemote(machineId) {
 }
 
 async function runRemoteAction(button) {
-  const { action, machine, url } = button.dataset;
+  const { action, machine, url, session } = button.dataset;
   const found = remoteUi.machines.find((item) => item.machineId === machine);
   if (action === "open") return openRemoteSession(url);
+  if (action === "terminal") return openRemoteTerminal(machine, session);
   if (action === "name") {
     remoteUi.editing = machine;
     return renderRemotes();
@@ -160,8 +192,30 @@ async function onRemoteClick(event) {
   }
 }
 
+async function openRemoteTerminal(machineId, sessionId) {
+  const answer = await post("/api/remotes/terminal", { machineId, sessionId });
+  showMessage(answer.opened ? `Opened in ${answer.terminal}` : "The terminal program did not open the session", !answer.opened);
+}
+
+async function sendRemotePrompt(form) {
+  const input = form.querySelector("input");
+  const text = input.value.trim();
+  if (!text) return;
+  const answer = await post("/api/remotes/prompt", { machineId: form.dataset.machine, sessionId: form.dataset.session, text });
+  if (answer.sent) input.value = "";
+  showMessage(answer.sent ? "Prompt sent" : "The prompt could not be sent over ssh", !answer.sent);
+}
+
 async function onRemoteSubmit(event) {
   event.preventDefault();
+  if (event.target.classList.contains("remote-prompt-form")) {
+    try {
+      await sendRemotePrompt(event.target);
+    } catch (problem) {
+      showMessage(problem.message, true);
+    }
+    return;
+  }
   const input = event.target.querySelector("input");
   const found = remoteUi.machines.find((item) => item.machineId === input.dataset.machine);
   try {

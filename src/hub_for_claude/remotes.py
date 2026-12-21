@@ -12,6 +12,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from hub_for_claude import ssh_remotes
+
 SESSIONS_URL = "https://api.anthropic.com/v1/code/sessions"
 BETA_HEADER = "ccr-byoc-2025-07-29"
 SESSION_LINK = "https://claude.ai/code/session_"
@@ -208,6 +210,11 @@ def build_listing(remotes, groups, errors):
     return {"machines": machines, "errors": errors}
 
 
+def screen_of_session(machines, machine_id, session_id):
+    sessions = [session for machine in machines if machine["machineId"] == machine_id for session in machine["sessions"]]
+    return next((item["screen"] for item in sessions if item["id"] == session_id and item.get("screen")), "")
+
+
 def clean_label(value):
     return " ".join(str(value).split())[:LABEL_LIMIT]
 
@@ -215,8 +222,9 @@ def clean_label(value):
 class RemoteBoard:
     """The saved remotes and a short-lived copy of what claude.ai answered."""
 
-    def __init__(self, layout, state_path, get=http_get, clock=time.time, enabled=True):
+    def __init__(self, layout, state_path, get=http_get, clock=time.time, enabled=True, ssh_run=ssh_remotes.run_ssh):
         self.layout, self.state_path, self.get, self.clock = layout, Path(state_path), get, clock
+        self.ssh_run = ssh_run
         self.enabled = enabled
         self.cached = None
 
@@ -237,20 +245,32 @@ class RemoteBoard:
     def fetch_all(self):
         errors = []
         by_account = {account: self.account_sessions(account, errors) for account in self.layout.account_names()}
-        return by_account, errors
+        entries, problems = ssh_remotes.load_entries(self.layout.config_directory)
+        machines, ssh_errors = ssh_remotes.fetch_all(entries, self.ssh_run)
+        errors += [{"account": "config", "message": problem} for problem in problems] + ssh_errors
+        return by_account, errors, machines
 
     def fetched(self, refresh):
         now = self.clock()
         if refresh or self.cached is None or now - self.cached[0] > CACHE_SECONDS:
             self.cached = (now, *self.fetch_all())
-        return self.cached[1], self.cached[2]
+        return self.cached[1:]
 
     def listing(self, refresh=False):
         if not self.enabled:
             return {"machines": [], "errors": []}
-        by_account, errors = self.fetched(refresh)
+        by_account, errors, ssh_machines = self.fetched(refresh)
         groups = group_by_machine(by_account, self.local_ids())
-        return build_listing(load_remotes(self.state_path), groups, errors)
+        listing = build_listing(load_remotes(self.state_path), groups, errors)
+        return {**listing, "machines": ssh_machines + listing["machines"]}
+
+    def ssh_target(self, machine_id, session_id):
+        """The config entry and the screen session of a session that the listing showed, or None."""
+        entries, _ = ssh_remotes.load_entries(self.layout.config_directory)
+        _, _, machines = self.fetched(False)
+        entry = next((item for item in entries if ssh_remotes.MACHINE_PREFIX + item["name"] == machine_id), None)
+        screen = screen_of_session(machines, machine_id, session_id)
+        return (entry, screen) if entry and screen else None
 
     def save_remote(self, machine_id, label, enabled):
         remotes = [item for item in load_remotes(self.state_path) if item["machineId"] != machine_id]
