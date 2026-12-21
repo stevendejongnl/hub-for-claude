@@ -204,7 +204,7 @@ The seven views sit in a sidebar on the left, in four groups: Live (Sessions, Me
 
 The page refreshes itself. Every few seconds it checks the notes, settings, skills, commands and agents on disk, and it redraws only what changed. It keeps your scroll position, and it does not replace a note that you are editing.
 
-A new window starts with a short splash screen. While content loads, placeholders in the shape of the content fade in one by one under a thin progress line. The real content then fades in without moving the page. This holds for every view, also the first load of Sessions, Tasks, Remotes, Media and the Files tab. A reload skips the splash screen. If your system asks for reduced motion, the animations are off.
+A new window starts with a short splash screen. Opening a file shows placeholders at once, until the text arrives. While content loads, placeholders in the shape of the content fade in one by one under a thin progress line. The real content then fades in without moving the page. This holds for every view, also the first load of Sessions, Tasks, Remotes, Media and the Files tab. A reload skips the splash screen. If your system asks for reduced motion, the animations are off.
 
 ![Splash screen and placeholders](docs/loading.jpg)
 
@@ -333,6 +333,8 @@ Add task (top of the Tasks tab, under Live in the left rail) queues a piece of w
 
 The Files tab, next to Code, lists the files that belong to the selected sessions: pasted images, screenshots, files the session created and files it downloaded. It uses the same index and the same preview as the Media view, limited to the selected sessions. The tab label shows the count, for example `Files (3)`. Click a card to open the preview.
 
+![Files tab](docs/session-files.jpg)
+
 #### Terminals: bring forward, send a prompt, start a session
 
 Hub for Claude works with the terminal program you use. Each one is a backend:
@@ -447,6 +449,10 @@ The Media view is a gallery of the files that were shared with Claude, or that C
 The chips at the top filter by origin and show a count. A list filters by kind (images, PDFs, text, other). With more than one account, a list filters by account. The search box at the bottom of the sidebar filters by file name and project. A click on a card opens a preview. Esc closes it, and the left and right arrow keys go to the previous and next file. Images fit the window, and a click zooms to full size. The preview has Download, Copy path, Open session (jumps to that session in Sessions) and Open folder. At most the newest 2000 files are listed. The page says how many older files it leaves out.
 
 ![Media view](docs/media.jpg)
+
+The preview:
+
+![Media preview](docs/media-preview.jpg)
 
 ### Keys
 

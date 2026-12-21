@@ -1180,14 +1180,21 @@ function renderFile(record) {
 }
 
 async function openFile(path, backTab) {
+  const alreadyOpen = !element("file-view").hidden;
+  if (!alreadyOpen) {
+    state.fileReturn = backTab;
+    showFileSkeleton();
+  }
   try {
     state.file = await api(`/api/file?path=${encodeURIComponent(path)}`);
   } catch (problem) {
+    hideFileSkeleton();
+    if (!alreadyOpen) selectTab(backTab);
     showMessage(problem.message, true);
     return;
   }
   state.fileReturn = backTab;
-  selectTab("file");
+  hideFileSkeleton();
   renderFile(state.file);
 }
 

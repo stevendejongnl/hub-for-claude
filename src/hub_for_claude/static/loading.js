@@ -205,6 +205,22 @@ function hideDetailSkeleton(kind) {
   fadeIn(document.getElementById(kind === "note" ? "detail" : "project-detail"));
 }
 
+// The file view opens at once. Bars stand in for the text until the file arrives.
+function showFileSkeleton() {
+  element("file-name").replaceChildren(line("span", "", "middle"));
+  element("file-meta").replaceChildren(line("span", "", "wide"));
+  element("file-chips").replaceChildren();
+  element("file-readonly").hidden = true;
+  const bars = SKELETON_WIDTHS.map((width) => line("p", "", width));
+  element("file-rendered").replaceChildren(...bars);
+  element("file-rendered").classList.add("skeleton");
+  selectTab("file");
+}
+
+function hideFileSkeleton() {
+  element("file-rendered").classList.remove("skeleton");
+}
+
 /* ---------- busy buttons ---------- */
 
 // A spinner covers the label. The button keeps its width, so its neighbours stay where they are.

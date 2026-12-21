@@ -119,6 +119,22 @@ def shoot_code(shooter):
     shooter.save(page, "code.jpg")
 
 
+def shoot_files(shooter):
+    page = shooter.open(MAIN + "#workflows", "light")
+    page.click("#wf-tab-files")
+    page.wait_for_selector("#wf-files-list .media-tile, #wf-files-list .media-card", timeout=15000)
+    page.wait_for_timeout(1200)
+    shooter.save(page, "session-files.jpg")
+
+
+def shoot_media_preview(shooter):
+    page = shooter.open(MAIN + "#media", "light", {"width": 1100, "height": 720})
+    page.wait_for_selector("#media-gallery button", timeout=15000)
+    page.click("#media-gallery button >> nth=2")
+    page.wait_for_timeout(1000)
+    shooter.save(page, "media-preview.jpg")
+
+
 def shoot_tasks(shooter):
     page = shooter.open(MAIN + "#tasks", "light")
     view(page, "tasks")
@@ -214,7 +230,7 @@ def main():
         "tools": lambda s: shoot_simple(s, "tools", "tools.jpg", "dark"),
         "cleanup": lambda s: shoot_simple(s, "cleanup", "cleanup.jpg", "dark"),
         "health": lambda s: shoot_simple(s, "health", "health.jpg", "dark"),
-        "sessions": shoot_sessions, "graph": shoot_graph, "code": shoot_code, "tasks": shoot_tasks,
+        "sessions": shoot_sessions, "graph": shoot_graph, "code": shoot_code, "tasks": shoot_tasks, "files": shoot_files, "media-preview": shoot_media_preview,
         "remotes": shoot_remotes, "media": shoot_media, "new-session": shoot_new_session, "launcher": shoot_launcher,
         "editor": shoot_editor, "skill": shoot_skill, "feedback": shoot_feedback, "app-window": shoot_app_window,
         "loading": shoot_loading,
