@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/static/task-board.css">
   <link rel="stylesheet" href="/static/session-changes.css">
   <link rel="stylesheet" href="/static/session-tabs.css">
+  <link rel="stylesheet" href="/static/media.css">
   <link rel="stylesheet" href="/static/loading.css">
   <script src="/static/boot.js"></script>
 </head>
@@ -33,6 +34,7 @@
       <div class="rail-group" role="tablist" aria-orientation="vertical" aria-labelledby="rail-live">
         <h2 id="rail-live" class="rail-title">Live</h2>
         <button role="tab" id="tab-workflows" aria-selected="false">Sessions</button>
+        <button role="tab" id="tab-media" aria-selected="false">Media</button>
       </div>
       <div class="rail-group" role="tablist" aria-orientation="vertical" aria-labelledby="rail-memory">
         <h2 id="rail-memory" class="rail-title">Memory</h2>
@@ -326,6 +328,20 @@
       <p id="cleanup-empty" class="empty-text" hidden>No notes match. Nothing to clean up.</p>
       <ul id="cleanup-list" class="health-list"></ul>
     </main>
+    <main id="media-view" class="media" hidden>
+      <div class="media-bar">
+        <h2 class="block-title">Media</h2>
+        <nav id="media-origins" class="view-switch" role="tablist" aria-label="Where the file came from"></nav>
+        <span class="media-selects">
+          <select id="media-kind" aria-label="Kind of file"></select>
+          <select id="media-account" aria-label="Account" hidden></select>
+        </span>
+        <span></span>
+      </div>
+      <p id="media-note" class="media-note" hidden></p>
+      <p id="media-empty" class="empty-text">Loading the media.</p>
+      <div id="media-gallery" class="media-gallery"></div>
+    </main>
     <main id="workflows-view" class="workflows" hidden>
       <div class="wf-page">
         <div class="c-toolbar wf-launchbar">
@@ -503,6 +519,25 @@
       </div>
     </div>
   </div>
+  <div id="media-dialog" class="palette" hidden>
+    <div id="media-backdrop" class="palette-backdrop"></div>
+    <div class="palette-box media-box" role="dialog" aria-modal="true" aria-labelledby="media-preview-title">
+      <div class="media-head">
+        <h2 id="media-preview-title"></h2>
+        <button id="media-prev" type="button" aria-label="Previous file">Prev</button>
+        <button id="media-next" type="button" aria-label="Next file">Next</button>
+        <button id="media-close" type="button" aria-label="Close preview">Close</button>
+      </div>
+      <p id="media-preview-facts" class="media-facts-line"></p>
+      <div id="media-preview-body" class="media-preview-body"></div>
+      <div class="media-actions">
+        <button id="media-download" type="button" class="primary">Download</button>
+        <button id="media-copy" type="button">Copy path</button>
+        <button id="media-session" type="button">Open session</button>
+        <button id="media-folder" type="button">Open folder</button>
+      </div>
+    </div>
+  </div>
   <script src="/static/loading.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/workflows.js"></script>
@@ -511,6 +546,7 @@
   <script src="/static/session-comments.js"></script>
   <script src="/static/session-launcher.js"></script>
   <script src="/static/task-board.js"></script>
+  <script src="/static/media.js"></script>
   <script src="/static/session-tabs.js"></script>
   <script src="/static/workflows-ide.js"></script>
   <script src="/static/skill_maker.js"></script>

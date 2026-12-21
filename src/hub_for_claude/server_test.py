@@ -482,3 +482,110 @@ def test_task_changes_come_from_the_stored_folder_only(client, layout, tmp_path)
     project.mkdir()
     task = board.add("work", project, "p", "tmux")
     assert client.get("/api/tasks/changes", params={"id": task["id"]}).status_code == 404
+
+
+TINY_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63fccfc050cf00040585018084a98c210000000049454e44ae426082"
+)
+
+
+@pytest.fixture
+def media_upload(layout):
+    folder = layout.account_dir("work") / "uploads" / "sess-1"
+    folder.mkdir(parents=True)
+    (folder / "shot.png").write_bytes(TINY_PNG)
+    (folder / "page.html").write_text("<script>alert(1)</script>", encoding="utf-8")
+    return folder
+
+
+def media_items(client, **params):
+    return {item["name"]: item for item in client.get("/api/media", params=params).json()["items"]}
+
+
+def test_media_lists_items_with_the_contract_fields(client, media_upload):
+    body = client.get("/api/media").json()
+    assert set(body) == {"items", "omitted", "accounts"}
+    item = media_items(client)["shot.png"]
+    assert set(item) == {"id", "name", "kind", "origin", "account", "project", "session", "path", "mime", "size", "at"}
+    assert (item["origin"], item["kind"], item["account"], item["session"]) == ("shared", "image", "work", "sess-1")
+
+
+def test_media_account_filter_and_unknown_account(client, media_upload):
+    assert "shot.png" in media_items(client, account="work")
+    assert media_items(client, account="personal") == {}
+    assert client.get("/api/media", params={"account": "ghost"}).status_code == 404
+
+
+def test_media_file_is_served_with_safe_headers(client, media_upload):
+    item = media_items(client)["shot.png"]
+    response = client.get("/api/media/file", params={"id": item["id"]})
+    assert response.content == TINY_PNG
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["cache-control"] == "private, max-age=60"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert "content-disposition" not in response.headers
+
+
+def test_media_html_is_sandboxed_and_download_is_an_attachment(client, media_upload):
+    item = media_items(client)["page.html"]
+    response = client.get("/api/media/file", params={"id": item["id"], "download": "1"})
+    assert response.headers["content-security-policy"].startswith("sandbox;")
+    assert response.headers["content-disposition"].startswith("attachment;")
+
+
+def test_media_file_rejects_unknown_and_path_ids(client, media_upload):
+    for forged in ("nope", "/etc/passwd", "../../etc/passwd", str(media_upload / "shot.png"), ""):
+        assert client.get("/api/media/file", params={"id": forged}).status_code == 404
+    assert client.get("/api/media/file").status_code == 404
+
+
+def test_media_file_is_refused_when_the_file_became_a_link(client, media_upload, tmp_path):
+    item = media_items(client)["shot.png"]
+    (media_upload / "shot.png").unlink()
+    (media_upload / "shot.png").symlink_to(tmp_path)
+    assert client.get("/api/media/file", params={"id": item["id"]}).status_code == 404
+
+
+def test_media_pasted_image_is_decoded_from_the_transcript(client, layout):
+    import base64
+    import json
+
+    block = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(TINY_PNG).decode()}}
+    entry = {"type": "user", "cwd": "/home/a/shop", "timestamp": "2026-12-01T10:00:00.000Z", "message": {"content": [block]}}
+    folder = layout.account_dir("work") / "projects" / "-home-a-shop"
+    folder.mkdir(parents=True)
+    (folder / "sess-2.jsonl").write_text(json.dumps(entry) + "\n", encoding="utf-8")
+    item = next(iter(media_items(client).values()))
+    assert (item["origin"], item["path"], item["project"]) == ("pasted", "", "shop")
+    assert client.get("/api/media/file", params={"id": item["id"]}).content == TINY_PNG
+
+
+def test_media_open_uses_the_desktop_and_refuses_other_actions(layout, tmp_path, media_upload):
+    launched = []
+    desktop = Desktop(which=lambda name: "/usr/bin/" + name, launch=launched.append, platform="linux")
+    client = TestClient(create_app(layout, tmp_path / "trash", {"testserver"}, desktop=desktop))
+    item = media_items(client)["shot.png"]
+    opened = client.post("/api/media/open", json={"id": item["id"], "action": "folder"}, headers=HEADERS)
+    assert opened.status_code == 200
+    assert launched == [["xdg-open", str(media_upload)]]
+    bad = client.post("/api/media/open", json={"id": item["id"], "action": "delete"}, headers=HEADERS)
+    assert bad.status_code == 400
+    missing = client.post("/api/media/open", json={"id": "nope", "action": "folder"}, headers=HEADERS)
+    assert missing.status_code == 404
+    assert client.post("/api/media/open", json={"id": item["id"], "action": "folder"}).status_code == 403
+
+
+def test_page_policy_lets_the_preview_frame_and_play_files(client):
+    policy = client.get("/").headers["Content-Security-Policy"]
+    assert "frame-src 'self'" in policy
+    assert "media-src 'self'" in policy
+
+
+def test_media_editor_action_refuses_scripts_and_programs(layout, tmp_path, media_upload):
+    launched = []
+    desktop = Desktop(which=lambda name: "/usr/bin/" + name, launch=launched.append, platform="linux")
+    client = TestClient(create_app(layout, tmp_path / "trash", {"testserver"}, desktop=desktop))
+    page = media_items(client)["page.html"]
+    body = {"id": page["id"], "action": "editor", "editor": "default"}
+    assert client.post("/api/media/open", json=body, headers=HEADERS).status_code == 400
+    assert launched == []

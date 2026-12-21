@@ -166,3 +166,11 @@ def open_in_editor(editor_id, path, config_directory, desktop):
             desktop.launch(item["build"](path))
             return item["label"]
     raise ValueError(f"unknown editor: {editor_id}")
+
+
+def open_folder(folder, desktop):
+    command = default_app_command(Path(folder), desktop)
+    if command is None or not Path(folder).is_dir():
+        raise ValueError("no default app found to open a folder")
+    desktop.launch(command)
+    return "Default app"

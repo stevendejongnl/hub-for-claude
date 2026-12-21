@@ -583,8 +583,9 @@ const SEARCH_HINTS = {
   cleanup: "Search notes by name, description or file",
   health: "Search notes by name, description or file",
   workflows: "Search sessions by name, project or workflow",
+  media: "Search files by name or project",
 };
-const VIEWS = ["notes", "projects", "tools", "cleanup", "health", "workflows", "file"];
+const VIEWS = ["notes", "projects", "tools", "cleanup", "health", "workflows", "media", "file"];
 
 function showView(name) {
   for (const view of VIEWS) {
@@ -605,7 +606,7 @@ function selectTab(name) {
   showView(name);
   const wanted = name === "notes" ? state.selectedKey || "notes" : name;
   if (name !== "file" && decodeURIComponent(location.hash.slice(1)) !== wanted) location.hash = wanted;
-  const loaders = { cleanup: loadCleanup, projects: loadProjects, tools: loadInventory };
+  const loaders = { cleanup: loadCleanup, projects: loadProjects, tools: loadInventory, media: loadMedia };
   if (loaders[name]) loaders[name]().catch(reportLoadProblem);
 }
 
@@ -1293,7 +1294,7 @@ function handleKeys(event) {
     event.preventDefault();
     element("search").focus();
   }
-  const tabNumber = VIEWS.indexOf(["notes", "projects", "tools", "cleanup", "health", "workflows"][Number(event.key) - 1]);
+  const tabNumber = VIEWS.indexOf(["notes", "projects", "tools", "cleanup", "health", "workflows", "media"][Number(event.key) - 1]);
   if (tabNumber >= 0) selectTab(VIEWS[tabNumber]);
   if (event.key === "j") moveSelection(1);
   if (event.key === "k") moveSelection(-1);

@@ -60,6 +60,7 @@ async function refreshOpenFile() {
 
 async function refreshCurrentView() {
   if (viewName() === "tools") await loadInventory();
+  if (viewName() === "media") await loadMedia();
   if (viewName() !== "projects") return;
   await loadProjects();
   await refreshOpenProject();

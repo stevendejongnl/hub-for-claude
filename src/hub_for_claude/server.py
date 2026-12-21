@@ -10,7 +10,7 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import FileResponse, JSONResponse, PlainTextResponse
+from starlette.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -30,6 +30,7 @@ from hub_for_claude import (
     updates,
     usage,
 )
+from hub_for_claude import media
 from hub_for_claude.workflows.activity import ActivityReader, transcript_path
 from hub_for_claude.workflows.session_comments import add_comment, read_comments, update_comment
 from hub_for_claude.workflows.session_changes import find_running_session, find_session_folder, read_changes
@@ -53,7 +54,8 @@ HEADER_VALUES = (legacy.NAME, legacy.OLD_NAME)
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-        "img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        "img-src 'self' data:; frame-src 'self'; media-src 'self'; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -75,7 +77,8 @@ class LocalOnlyMiddleware(BaseHTTPMiddleware):
         if request.method not in SAFE_METHODS and request.headers.get(REQUIRED_HEADER) not in HEADER_VALUES:
             return PlainTextResponse("missing request header", status_code=403)
         response = await call_next(request)
-        response.headers.update(SECURITY_HEADERS)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
         return response
 
 
@@ -377,6 +380,61 @@ async def post_open_external(request):
     return JSONResponse({"opened_with": label})
 
 
+async def get_media(request):
+    account = request.query_params.get("account")
+    if account and account not in request.app.state.layout.account_dirs():
+        return error_response("unknown account", 404)
+    return JSONResponse(await run_in_threadpool(request.app.state.media.listing, account))
+
+
+def media_response(item, source, account_directory, download):
+    headers = media.response_headers(item, download)
+    if source["type"] == "pasted":
+        return Response(media.read_pasted(source), media_type=item["mime"], headers=headers)
+    path = media.file_path_for(item, source, account_directory)
+    return FileResponse(path, media_type=media.served_type(item), headers=headers)
+
+
+async def get_media_file(request):
+    query = request.query_params
+    found = await run_in_threadpool(request.app.state.media.find, query.get("id", ""))
+    if found is None:
+        return error_response("unknown item", 404)
+    try:
+        return await run_in_threadpool(media_response, *found, query.get("download") == "1")
+    except media.MediaError as problem:
+        return error_response(str(problem), 404)
+
+
+def media_target(item, source, account_directory, action):
+    if source["type"] != "file":
+        raise ValueError("this item has no file on disk")
+    path = media.file_path_for(item, source, account_directory)
+    if action not in ("folder", "editor"):
+        raise ValueError("unknown action")
+    if action == "editor" and not media.safe_to_open(item, path):
+        raise ValueError("this file type is not opened with an editor")
+    return path
+
+
+async def post_media_open(request):
+    body = await request.json()
+    state = request.app.state
+    found = await run_in_threadpool(state.media.find, str(body.get("id", "")))
+    if found is None:
+        return error_response("unknown item", 404)
+    try:
+        path = media_target(*found, body.get("action"))
+        if body["action"] == "editor":
+            editor = body.get("editor", "default")
+            label = external.open_in_editor(editor, path, state.layout.config_directory, state.desktop)
+        else:
+            label = external.open_folder(path.parent, state.desktop)
+    except (ValueError, OSError) as problem:
+        return error_response(str(problem), 400)
+    return JSONResponse({"opened_with": label})
+
+
 async def post_open_url(request):
     body = await request.json()
     url = str(body.get("url", ""))
@@ -601,6 +659,9 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
         Route("/api/editors", get_editors),
         Route("/api/open-external", post_open_external, methods=["POST"]),
         Route("/api/open-url", post_open_url, methods=["POST"]),
+        Route("/api/media", get_media),
+        Route("/api/media/file", get_media_file),
+        Route("/api/media/open", post_media_open, methods=["POST"]),
         Route("/api/notes", list_notes),
         Route("/api/note", get_note),
         Route("/api/note", put_note, methods=["PUT"]),
@@ -648,6 +709,7 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
     app.state.updater = updater or updates.offline()
     app.state.desktop = desktop or external.Desktop()
     app.state.transcripts = TranscriptReader()
+    app.state.media = media.MediaIndex(layout)
     app.state.activity = ActivityReader()
     app.state.terminal_run = run_command
     app.state.environment_of = read_environment

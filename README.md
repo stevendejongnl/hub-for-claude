@@ -199,7 +199,7 @@ Make sure `hub-for-claude` is on the `PATH` that Claude Code sees. Use the absol
 
 ## The views
 
-The six views sit in a sidebar on the left, in four groups: Live (Sessions), Memory (Notes, Projects), Setup (Tools) and Care (Cleanup, Health). Search, Sync now, Feedback and the theme are at the bottom of the sidebar. On a narrow window the sidebar becomes a row on top. Each view has its own address (`#projects`, `#tools`, `#cleanup`, `#health`, and `#workflows` for Sessions; Notes has no address, and an open note has `#<account>/<slug>/<file>`), so reload and the browser back button work.
+The seven views sit in a sidebar on the left, in four groups: Live (Sessions, Media), Memory (Notes, Projects), Setup (Tools) and Care (Cleanup, Health). Search, Sync now, Feedback and the theme are at the bottom of the sidebar. On a narrow window the sidebar becomes a row on top. Each view has its own address (`#projects`, `#tools`, `#cleanup`, `#health`, `#workflows` for Sessions, and `#media`; Notes has no address, and an open note has `#<account>/<slug>/<file>`), so reload and the browser back button work.
 
 The page refreshes itself. Every few seconds it checks the notes, settings, skills, commands and agents on disk, and it redraws only what changed. It keeps your scroll position, and it does not replace a note that you are editing.
 
@@ -416,11 +416,25 @@ Two things to know:
 
 `Ctrl+K` (or the "Search all" button) opens one fuzzy search over views, actions, notes, projects, instruction files, skills, commands, agents, plugins, MCP servers and hooks. Type several words to narrow, move with the arrow keys, `Enter` opens, `Esc` closes. The search runs in your browser and sends nothing anywhere.
 
+### Media
+
+The Media view is a gallery of the files that were shared with Claude, or that Claude made or downloaded, across all accounts. Files are grouped by day, newest first. Each card shows a thumbnail, the file name, the project, where the file came from, its age and its size.
+
+- **Shared**: files in the upload and paste folders of an account.
+- **Pasted**: images pasted into a message. They are read from the transcript when you open them.
+- **Screenshots**: images from the Playwright folder or with a screenshot name.
+- **Created**: files that Claude wrote with the Write tool, if they still exist. Source code and secret files are left out.
+- **Downloaded**: files that Claude fetched with `curl`, `wget` and similar commands, if they still exist.
+
+The chips at the top filter by origin and show a count. A list filters by kind (images, PDFs, text, other). With more than one account, a list filters by account. The search box at the bottom of the sidebar filters by file name and project. A click on a card opens a preview. Esc closes it, and the left and right arrow keys go to the previous and next file. Images fit the window, and a click zooms to full size. The preview has Download, Copy path, Open session (jumps to that session in Sessions) and Open folder. At most the newest 2000 files are listed. The page says how many older files it leaves out.
+
+![Media view](docs/media.jpg)
+
 ### Keys
 
 | Key | Action |
 |---|---|
-| `1` to `6` | Switch view |
+| `1` to `7` | Switch view |
 | `Ctrl+K` | Launcher |
 | `/` | Search |
 | `j` / `k` | Move through the list |

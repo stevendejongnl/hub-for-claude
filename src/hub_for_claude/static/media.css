@@ -1,0 +1,47 @@
+/* Media view: gallery of shared, created and downloaded files. */
+
+.media { min-height: 0; overflow: auto; padding: 0 0 40px; }
+.media-bar { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 12px clamp(16px, 3vw, 32px); border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--background); z-index: 2; }
+.media-bar .view-switch { display: grid; grid-auto-flow: column; }
+.media-bar .view-switch button { padding: 3px 10px; font-size: 13px; }
+.media-note { margin: 10px clamp(16px, 3vw, 32px) 0; color: var(--muted); font-size: 13px; }
+.media-gallery { display: grid; gap: 22px; padding: 16px clamp(16px, 3vw, 32px); }
+.media-day-title { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+.media-card { display: grid; grid-template-rows: auto auto auto auto; align-content: start; gap: 4px; padding: 8px; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); min-width: 0; cursor: pointer; }
+.media-card:hover { border-color: var(--accent); }
+.media-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.media-thumb { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 6px; background: var(--surface-raised); border: 1px solid var(--border); }
+.media-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.media-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.media-project { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-facts { display: grid; grid-auto-flow: column; justify-content: start; align-items: center; gap: 6px; min-width: 0; }
+.media-origin-shared { background: var(--shared-soft); color: var(--shared); }
+.media-origin-pasted { background: var(--info-soft); color: var(--info); }
+.media-origin-screenshot { background: var(--accent-soft); color: var(--accent); }
+.media-origin-created { background: var(--personal-soft); color: var(--personal); }
+.media-origin-downloaded { background: var(--work-soft); color: var(--work); }
+.media-tile { position: relative; display: grid; place-items: center; width: 52px; height: 64px; }
+.media-tile-sheet { position: absolute; inset: 0; border: 2px solid var(--border-strong); border-radius: 4px 14px 4px 4px; background: var(--surface); }
+.media-tile-label { position: relative; font-size: 11px; font-weight: 700; color: var(--muted); }
+.media-tile[data-kind="pdf"] .media-tile-sheet { border-color: var(--danger); }
+.media-tile[data-kind="pdf"] .media-tile-label { color: var(--danger); }
+.media-tile[data-kind="text"] .media-tile-sheet { border-color: var(--info); }
+.media-tile[data-kind="video"] .media-tile-sheet, .media-tile[data-kind="audio"] .media-tile-sheet { border-color: var(--shared); }
+
+.media-box { width: min(1000px, 94vw); max-height: 88vh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 8px; padding: 14px; }
+.media-box h2 { margin: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; }
+.media-facts-line { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-preview-body { display: grid; place-items: center; min-height: 200px; max-height: 64vh; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); }
+.media-zoom { max-width: 100%; max-height: 64vh; object-fit: contain; cursor: zoom-in; }
+.media-zoom.is-full { max-width: none; max-height: none; cursor: zoom-out; }
+.media-frame { width: 100%; height: 64vh; border: 0; }
+.media-player { width: 100%; max-height: 64vh; }
+.media-text { width: 100%; margin: 0; padding: 12px; align-self: start; font-family: var(--font-mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
+.media-actions { display: grid; grid-auto-flow: column; justify-content: start; gap: 8px; }
+
+@media (max-width: 760px) {
+  .media-bar { grid-template-columns: 1fr; }
+  .media-actions { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+}
