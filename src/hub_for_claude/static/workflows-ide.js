@@ -79,8 +79,12 @@ function appendHighlighted(node, text, family) {
 /* ---------- which agent, and fetching its calls ---------- */
 
 // A click on the agent board opens a run that is not in focus: the agents of a session, or a workflow run.
+/* The focused run, else the agents of the session itself: its main thread and plain subagents. */
 function ideRun() {
-  return currentRun();
+  const run = currentRun();
+  if (run) return run;
+  const session = changesSession();
+  return (session && workflows.snapshot.runs[agentRunKey(session)]) || null;
 }
 
 // The agent shown in the Code tab: the one picked in the list, else the first agent of the run.
@@ -924,8 +928,8 @@ function openIde() {
 // Called by the tab strip when the Code tab shows. It follows the run of the selected session.
 function activateIde() {
   const session = changesSession();
-  const run = session && Object.values(workflows.snapshot.runs).find((candidate) => sessionOfRun(candidate) === session);
-  if (run && !ide.keepRun && run.runId !== workflows.focusRunId) focusRun(run.runId);
+  const run = session && Object.values(workflows.snapshot.runs).find((candidate) => !isAgentRun(candidate.runId) && sessionOfRun(candidate) === session);
+  if (run && !isAgentRun(run.runId) && !ide.keepRun && run.runId !== workflows.focusRunId) focusRun(run.runId);
   ide.keepRun = false;
   if (!ide.parts.root) buildIdeFrame();
   ide.open = true;
