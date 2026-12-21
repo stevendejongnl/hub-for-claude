@@ -1,0 +1,26 @@
+.workflows .changes-panel { display: grid; gap: 10px; padding: 12px; }
+.workflows .chg-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.workflows .chg-body { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 10px; min-height: 0; align-items: start; }
+.workflows .chg-list { display: grid; gap: 2px; max-height: 60vh; overflow: auto; }
+.workflows .chg-file { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; }
+.workflows .chg-file:hover { background: var(--surface-raised); }
+.workflows .chg-file[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.workflows .chg-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.workflows .chg-folder { color: var(--muted); }
+.workflows .chg-status { font: 700 11px var(--font-mono); text-align: center; }
+.workflows .chg-status.is-A { color: var(--personal); }
+.workflows .chg-status.is-D { color: var(--danger); }
+.workflows .chg-status.is-M, .workflows .chg-status.is-R { color: var(--warning); }
+.workflows .chg-counts { display: grid; grid-auto-flow: column; gap: 6px; font: 11px var(--font-mono); }
+.workflows .chg-plus { color: var(--personal); }
+.workflows .chg-minus { color: var(--danger); }
+.workflows .chg-diff { min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.workflows .chg-diff-head { padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--surface-raised); font: 12px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .chg-lines { max-height: 60vh; overflow: auto; font: 12px/1.55 var(--font-mono); }
+.workflows .chg-line { padding: 0 10px; white-space: pre; min-width: max-content; }
+.workflows .chg-line.is-add { background: var(--personal-soft); color: var(--personal); }
+.workflows .chg-line.is-del { background: var(--danger-soft); color: var(--danger); }
+.workflows .chg-line.is-hunk { color: var(--info); background: var(--info-soft); }
+.workflows .chg-empty { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.workflows .chg-body > .chg-empty:only-child { grid-column: 1 / -1; }
+@media (max-width: 760px) { .workflows .chg-body { grid-template-columns: minmax(0, 1fr); } }

@@ -8,7 +8,7 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 - Find stale notes and clean them up. Nothing is deleted for good.
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
 - Turn one or more notes into a skill.
-- Watch every running Claude Code session live: its main agent, subagents and workflow runs, with tokens and an estimated price.
+- Watch every running Claude Code session live: its main agent, subagents and workflow runs, with tokens and an estimated price. See what a session changed in its folder, and jump to its tmux pane.
 - Let Claude Code and other tools read all of this through a read-only MCP server.
 - If you use more than one Claude Code account (for example work and personal): share chosen notes between accounts. Sharing is opt-in for each note.
 
@@ -318,6 +318,23 @@ The IDE view replays the tool calls of one agent like an editor with a terminal 
 - The track at the bottom has a block per call. Click a block or a call to replay from there, step with Left and Right, and press End or "Replay: back to latest" to follow the newest call again. With Follow on, the IDE view moves to the agent with the newest activity. `Esc` closes the IDE view.
 
 The view keeps the last 200 calls of an agent, and at most 20,000 characters of each file or output. It reads the agent transcript (`subagents/workflows/<run>/agent-<id>.jsonl`), read-only.
+
+#### Changes
+
+![Changes](docs/changes.jpg)
+
+Select one session and press `Changes` to see what it changed in its working folder, as a git diff against the last commit:
+
+- Files: the list shows each changed file with A (added), M (modified), D (deleted) or R (renamed), and its added and removed lines. Staged, unstaged and new files are all in it. Files that git ignores are not.
+- Diff: click a file to see its diff, with added lines in green and removed lines in red.
+- The panel follows the selection: select another session and it shows that session. It updates every 4 seconds while it is open. `Close` hides it, and it closes when you select no session or more than one.
+- A folder that is not a git repository shows a note. A session in your home folder is never read. At most 100 files are listed, and a diff is cut after 20,000 characters.
+- The content of files with a secret-looking name (`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`) is not shown.
+- It is read-only: Hub for Claude runs `git diff`, `git ls-files` and `git rev-parse` in the folder from the session file, and nothing else. A request can never name a folder. Git runs with `GIT_OPTIONAL_LOCKS=0`, so it does not touch the index. A session in a worktree shows that worktree.
+
+#### Terminal (only with tmux)
+
+When the selected session runs in a tmux pane, a `Terminal` button appears next to `Changes`. It brings that pane forward in tmux (`select-window` and `select-pane`). Hub for Claude finds the pane by walking up the parent processes of the session until it meets the shell of a pane. Without tmux, or for a session outside tmux, the button does not show, and nothing else changes.
 
 ### Edit notes and files
 

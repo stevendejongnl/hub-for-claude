@@ -71,7 +71,7 @@
 
 /* ---------- 1C: session cards ---------- */
 
-.workflows .c-toolbar { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.workflows .c-toolbar { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto auto auto; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
 .workflows .c-toolbar .block-title { padding-right: 6px; }
 .workflows .c-toolbar .view-switch button { padding: 3px 10px; font-size: 13px; }
 .workflows .c-selected-count { font-size: 13px; color: var(--muted); }

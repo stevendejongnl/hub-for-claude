@@ -677,6 +677,7 @@ function updateSessionCards() {
   const watch = element("wf-watch");
   setText(watch, runCount ? `Watch ${runCount}` : "Watch");
   watch.disabled = runCount === 0;
+  updateChangesButton();
   element("wf-hide-idle").setAttribute("aria-pressed", String(workflows.hideIdle));
 }
 

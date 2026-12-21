@@ -308,3 +308,54 @@ def test_workflow_activity_returns_the_tool_calls_of_one_agent(client, layout):
 def test_workflow_activity_refuses_a_path_outside_the_run(client):
     query = {"account": "work", "session": "x", "run": "../../secrets", "agent": "a"}
     assert client.get("/api/workflows/activity", params=query).status_code == 404
+
+
+def test_workflow_changes_lists_the_edits_in_the_folder_of_a_session(client, layout, tmp_path):
+    import subprocess
+
+    from hub_for_claude.workflows.conftest import write_session
+
+    folder = tmp_path / "shop"
+    folder.mkdir()
+    (folder / "a.txt").write_text("a\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=folder, check=True)
+    write_session(layout.account_dir("work"), pid=os.getpid(), sessionId="alive", cwd=str(folder))
+    answer = client.get("/api/workflows/changes", params={"account": "work", "session": "alive"}).json()
+    assert answer["repository"] is True
+    assert [entry["path"] for entry in answer["files"]] == ["a.txt"]
+
+
+def test_workflow_changes_never_takes_a_folder_from_the_request(client, layout, tmp_path):
+    from hub_for_claude.workflows.conftest import write_session
+
+    write_session(layout.account_dir("work"), pid=os.getpid(), sessionId="alive", cwd=str(tmp_path))
+    query = {"account": "work", "session": "alive", "cwd": "/etc"}
+    assert client.get("/api/workflows/changes", params=query).json()["repository"] is False
+    assert client.get("/api/workflows/changes", params={"account": "work", "session": "gone"}).status_code == 404
+    assert client.get("/api/workflows/changes", params={"account": "nobody", "session": "alive"}).status_code == 404
+
+
+def test_workflow_terminal_is_available_only_for_a_session_in_a_tmux_pane(client, layout):
+    from hub_for_claude.workflows.conftest import write_session
+    from hub_for_claude.workflows.session_terminal_test import Machine
+
+    write_session(layout.account_dir("work"), pid=os.getpid(), sessionId="alive")
+    query = {"account": "work", "session": "alive"}
+    client.app.state.terminal_run = Machine({os.getpid(): 300}, {300: "%4"}).run
+    assert client.get("/api/workflows/terminal", params=query).json() == {"available": True}
+    client.app.state.terminal_run = Machine({os.getpid(): 1}, {300: "%4"}).run
+    assert client.get("/api/workflows/terminal", params=query).json() == {"available": False}
+    assert client.get("/api/workflows/terminal", params={**query, "session": "gone"}).status_code == 404
+
+
+def test_workflow_terminal_post_brings_the_pane_forward(client, layout):
+    from hub_for_claude.workflows.conftest import write_session
+    from hub_for_claude.workflows.session_terminal_test import Machine
+
+    write_session(layout.account_dir("work"), pid=os.getpid(), sessionId="alive")
+    machine = Machine({os.getpid(): 300}, {300: "%4"})
+    client.app.state.terminal_run = machine.run
+    headers = {"X-Requested-With": "hub-for-claude"}
+    answer = client.post("/api/workflows/terminal", json={"account": "work", "session": "alive"}, headers=headers)
+    assert answer.json() == {"jumped": True}
+    assert ["tmux", "select-pane", "-t", "%4"] in machine.ran

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/workflows.css">
   <link rel="stylesheet" href="/static/workflows-ide.css">
   <link rel="stylesheet" href="/static/sessions-board.css">
+  <link rel="stylesheet" href="/static/session-changes.css">
   <link rel="stylesheet" href="/static/loading.css">
   <script src="/static/boot.js"></script>
 </head>
@@ -326,6 +327,8 @@
             <span></span>
             <span id="wf-selected-count" class="c-selected-count"></span>
             <button id="wf-clear" type="button" class="ghost">Clear</button>
+            <button id="wf-terminal" type="button" hidden title="Bring the tmux pane of this session forward">Terminal</button>
+            <button id="wf-changes" type="button" disabled>Changes</button>
             <button id="wf-watch" type="button" class="primary">Watch</button>
           </div>
           <div id="wf-card-grid" class="c-grid"></div>
@@ -344,6 +347,15 @@
           </div>
           <p id="wf-board-empty" class="run-empty" hidden>Select one or more sessions above to see their agents.</p>
           <div id="wf-board-list" class="board-list"></div>
+        </section>
+
+        <section id="wf-changes-panel" class="wf-panel changes-panel" aria-labelledby="wf-changes-title" hidden>
+          <div class="chg-head">
+            <h2 id="wf-changes-title" class="block-title">Changes</h2>
+            <span id="wf-changes-where" class="muted small"></span>
+            <button id="wf-changes-close" type="button" class="ghost">Close</button>
+          </div>
+          <div id="wf-changes-body" class="chg-body"></div>
         </section>
 
         <section id="wf-run-panel" class="wf-panel run-panel" aria-label="Workflow run" hidden>
@@ -443,6 +455,7 @@
   <script src="/static/app.js"></script>
   <script src="/static/workflows.js"></script>
   <script src="/static/sessions-board.js"></script>
+  <script src="/static/session-changes.js"></script>
   <script src="/static/workflows-ide.js"></script>
   <script src="/static/skill_maker.js"></script>
   <script src="/static/editors.js"></script>

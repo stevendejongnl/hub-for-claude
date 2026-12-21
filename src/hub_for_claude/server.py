@@ -31,6 +31,9 @@ from hub_for_claude import (
     usage,
 )
 from hub_for_claude.workflows.activity import ActivityReader, transcript_path
+from hub_for_claude.workflows.session_changes import find_running_session, find_session_folder, read_changes
+from hub_for_claude.workflows.session_terminal import find_pane, jump_to_pane, run_command
+from hub_for_claude.workflows.sessions import process_is_alive
 from hub_for_claude.workflows.snapshot import workflow_snapshot
 from hub_for_claude.workflows.transcripts import TranscriptReader
 
@@ -397,6 +400,44 @@ async def get_workflow_activity(request):
     return JSONResponse(await run_in_threadpool(request.app.state.activity.read, path, since))
 
 
+async def get_workflow_changes(request):
+    """The uncommitted changes in the folder of one running session. The folder comes from the session file."""
+    query = request.query_params
+    accounts = request.app.state.layout.account_dirs()
+    if query.get("account") not in accounts:
+        return error_response("no such session", 404)
+    folder = find_session_folder(accounts[query["account"]], query.get("session"), process_is_alive)
+    if folder is None:
+        return error_response("no such session", 404)
+    return JSONResponse(await run_in_threadpool(read_changes, folder))
+
+
+def running_session_of(request, account, session_id):
+    accounts = request.app.state.layout.account_dirs()
+    if account not in accounts:
+        return None
+    return find_running_session(accounts[account], session_id, process_is_alive)
+
+
+async def get_workflow_terminal(request):
+    """Whether the session lives in a tmux pane, so the page can show or hide its Terminal button."""
+    query = request.query_params
+    document = running_session_of(request, query.get("account"), query.get("session"))
+    if document is None:
+        return error_response("no such session", 404)
+    run = request.app.state.terminal_run
+    return JSONResponse({"available": await run_in_threadpool(find_pane, document["pid"], run) is not None})
+
+
+async def post_workflow_terminal(request):
+    body = await request.json()
+    document = running_session_of(request, body.get("account"), body.get("session"))
+    if document is None:
+        return error_response("no such session", 404)
+    jumped = await run_in_threadpool(jump_to_pane, document["pid"], request.app.state.terminal_run)
+    return JSONResponse({"jumped": jumped})
+
+
 async def get_accounts(request):
     return JSONResponse(request.app.state.layout.account_names())
 
@@ -426,6 +467,9 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
         Route("/api/usage", get_usage),
         Route("/api/workflows", get_workflows),
         Route("/api/workflows/activity", get_workflow_activity),
+        Route("/api/workflows/changes", get_workflow_changes),
+        Route("/api/workflows/terminal", get_workflow_terminal),
+        Route("/api/workflows/terminal", post_workflow_terminal, methods=["POST"]),
         Route("/api/tools/remove", post_remove_tool, methods=["POST"]),
         Route("/api/about", get_about),
         Route("/api/update", post_update, methods=["POST"]),
@@ -448,5 +492,6 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
     app.state.desktop = desktop or external.Desktop()
     app.state.transcripts = TranscriptReader()
     app.state.activity = ActivityReader()
+    app.state.terminal_run = run_command
     app.state.usage = usage.UsageIndex(layout, usage_cache)
     return app

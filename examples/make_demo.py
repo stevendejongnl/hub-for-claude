@@ -13,6 +13,8 @@ Nothing here touches your real ~/.claude.
 import argparse
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -636,12 +638,45 @@ def write_session(config_dir, home, session_id, project, name, status, now, minu
     return config_dir / "projects" / slug_for(home, project) / session_id
 
 
+CHANGE_BEFORE = {
+    "app/orders.py": "def total(lines):\n    return sum(line.price for line in lines)\n\n\ndef shipping(order):\n    return 5\n",
+    "app/tax.py": "RATE = 0.21\n",
+    "notes.md": "# Shop\n",
+}
+CHANGE_AFTER = {
+    "app/orders.py": "def total(lines):\n    return round(sum(line.price for line in lines), 2)\n\n\ndef shipping(order):\n    return 0 if order.free else 5\n",
+    "app/discount.py": "def apply(total, code):\n    return total * 0.9 if code == 'SPRING' else total\n",
+}
+
+
+def git_in(folder, *arguments):
+    identity = ["-c", "user.name=Alex", "-c", "user.email=alex@example.com", "-c", "init.defaultBranch=main"]
+    subprocess.run(["git", *identity, *arguments], cwd=folder, check=True, capture_output=True)
+
+
+def write_demo_changes(home):
+    """Make the busy session's folder a git repository with some uncommitted edits, for the Changes view."""
+    if not shutil.which("git"):
+        return
+    folder = home / "projects" / "shop"
+    for name, text in CHANGE_BEFORE.items():
+        write_text(folder / name, text)
+    git_in(folder, "init", "-q")
+    git_in(folder, "add", ".")
+    git_in(folder, "commit", "-q", "-m", "Start of the shop")
+    git_in(folder, "checkout", "-q", "-b", "fix-order-total")
+    for name, text in CHANGE_AFTER.items():
+        write_text(folder / name, text)
+    (folder / "app" / "tax.py").unlink()
+
+
 def write_workflows(home, root):
     """A busy work session with plain agents, a live and a finished run, and an idle personal session."""
     now = datetime.now(timezone.utc)
     work = write_session(
         root / "accounts" / "work", home, "5e55a0d1-0000-4000-8000-000000000001", "shop", "Shop audit", "busy", now, 50
     )
+    write_demo_changes(home)
     write_main_agent(work, now, 50, 9, "claude-opus-5-5", "Audit the shop and fix what you find.")
     write_plain_agents(work, now)
     write_live_run(work, now)
