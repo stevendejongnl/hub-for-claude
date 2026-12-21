@@ -5,7 +5,7 @@ import subprocess
 import pytest
 
 from hub_for_claude import remotes, ssh_remotes
-from hub_for_claude.remotes_test import NOW, make_board
+from hub_for_claude.remotes_test import NOW
 
 ALIVE = 1
 DEAD = 0
@@ -18,7 +18,13 @@ def write_config(layout, content):
 
 
 def record(pid, alive=ALIVE, directory="/home/me/.claude", screen="-", **changes):
-    document = {"sessionId": f"id-{pid}", "cwd": "/srv/app", "name": "Fix it", "status": "busy", "updatedAt": 1_800_000_000_000}
+    document = {
+        "sessionId": f"id-{pid}",
+        "cwd": "/srv/app",
+        "name": "Fix it",
+        "status": "busy",
+        "updatedAt": 1_800_000_000_000,
+    }
     document.update(changes)
     return f"{ssh_remotes.MARKER} {alive} {pid} {screen} {directory}\n{json.dumps(document)}\n"
 
@@ -50,18 +56,47 @@ def test_an_entry_gets_defaults(layout):
     entries, problems = ssh_remotes.load_entries(layout.config_directory)
 
     assert problems == []
-    assert entries == [{"name": "me@vm.lan", "host": "me@vm.lan", "directories": ["~/.claude"], "options": [], "enabled": True}]
+    assert entries == [
+        {"name": "me@vm.lan", "host": "me@vm.lan", "directories": ["~/.claude"], "options": [], "enabled": True}
+    ]
 
 
 def test_an_entry_can_set_name_directories_options_and_enabled(layout):
-    write_config(layout, [{"name": "Proxmox VM", "host": "vm", "directories": ["~/.claude-work"], "options": ["-p", "2222"], "enabled": False}])
+    write_config(
+        layout,
+        [
+            {
+                "name": "Proxmox VM",
+                "host": "vm",
+                "directories": ["~/.claude-work"],
+                "options": ["-p", "2222"],
+                "enabled": False,
+            }
+        ],
+    )
 
     entries, _ = ssh_remotes.load_entries(layout.config_directory)
 
-    assert entries[0] == {"name": "Proxmox VM", "host": "vm", "directories": ["~/.claude-work"], "options": ["-p", "2222"], "enabled": False}
+    assert entries[0] == {
+        "name": "Proxmox VM",
+        "host": "vm",
+        "directories": ["~/.claude-work"],
+        "options": ["-p", "2222"],
+        "enabled": False,
+    }
 
 
-@pytest.mark.parametrize("item", [{}, {"host": "-oProxyCommand=x"}, {"host": "a b"}, {"host": "vm", "directories": []}, {"host": "vm", "options": "-v"}, "vm"])
+@pytest.mark.parametrize(
+    "item",
+    [
+        {},
+        {"host": "-oProxyCommand=x"},
+        {"host": "a b"},
+        {"host": "vm", "directories": []},
+        {"host": "vm", "options": "-v"},
+        "vm",
+    ],
+)
 def test_an_unusable_entry_is_reported_and_skipped(layout, item):
     write_config(layout, [item, {"host": "good"}])
 
@@ -131,7 +166,9 @@ def test_a_failed_ssh_call_gives_an_error_with_the_first_line_of_the_message():
     machines, errors = ssh_remotes.fetch_all([entry()], run)
 
     assert machines[0]["sessions"] == []
-    assert errors == [{"account": "ssh", "message": "vm.lan (vm.lan): ssh: connect to host vm.lan port 22: Connection refused"}]
+    assert errors == [
+        {"account": "ssh", "message": "vm.lan (vm.lan): ssh: connect to host vm.lan port 22: Connection refused"}
+    ]
 
 
 def test_a_missing_ssh_command_is_reported():
@@ -155,7 +192,9 @@ def test_a_disabled_remote_is_not_contacted():
 def test_the_board_lists_ssh_remotes_before_the_claude_ai_machines(layout, tmp_path):
     write_config(layout, [{"name": "VM", "host": "vm.lan"}, {"host": "-bad"}])
     run = FakeSsh(record(5))
-    board = remotes.RemoteBoard(layout, tmp_path / "remotes.json", lambda *_: (200, '{"data": []}'), lambda: NOW, ssh_run=run)
+    board = remotes.RemoteBoard(
+        layout, tmp_path / "remotes.json", lambda *_: (200, '{"data": []}'), lambda: NOW, ssh_run=run
+    )
 
     listing = board.listing()
 
@@ -171,7 +210,13 @@ def test_the_remote_script_runs_on_a_real_shell(tmp_path):
     (sessions / "99999999.json").write_text('{"sessionId": "dead"}')
     (sessions / "notes.json").write_text("{}")
 
-    done = subprocess.run(["sh", "-s", "--", "~/.claude"], input=ssh_remotes.REMOTE_SCRIPT, capture_output=True, text=True, env={"HOME": str(home), "PATH": "/usr/bin:/bin"})
+    done = subprocess.run(
+        ["sh", "-s", "--", "~/.claude"],
+        input=ssh_remotes.REMOTE_SCRIPT,
+        capture_output=True,
+        text=True,
+        env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
+    )
 
     ids = [item["id"] for item in ssh_remotes.sessions_of(done.stdout)]
     assert done.returncode == 0
@@ -202,7 +247,7 @@ def test_a_bad_screen_name_gives_no_terminal_command():
 def test_a_prompt_is_sent_on_one_line_through_the_input_of_ssh():
     run = FakeSsh()
 
-    sent = ssh_remotes.send_prompt(entry(), "claude", "first line\n  second \"line\"", run)
+    sent = ssh_remotes.send_prompt(entry(), "claude", 'first line\n  second "line"', run)
 
     command, script, _ = run.calls[0]
     assert sent is True
@@ -226,7 +271,9 @@ def test_a_failed_send_is_reported():
 def test_the_board_finds_the_target_of_a_listed_session(layout, tmp_path):
     write_config(layout, [{"name": "VM", "host": "vm.lan"}])
     run = FakeSsh(record(5, screen="claude") + record(6))
-    board = remotes.RemoteBoard(layout, tmp_path / "remotes.json", lambda *_: (200, '{"data": []}'), lambda: NOW, ssh_run=run)
+    board = remotes.RemoteBoard(
+        layout, tmp_path / "remotes.json", lambda *_: (200, '{"data": []}'), lambda: NOW, ssh_run=run
+    )
 
     found = board.ssh_target("ssh:VM", "id-5")
 

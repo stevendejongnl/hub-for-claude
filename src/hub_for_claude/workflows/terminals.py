@@ -9,7 +9,9 @@ from hub_for_claude.workflows.terminal_tmux import Tmux
 from hub_for_claude.workflows.terminal_zellij import Zellij
 
 
-def build_backends(config_directory, log_directory, run=run_command, environment_of=read_environment, start=start_detached):
+def build_backends(
+    config_directory, log_directory, run=run_command, environment_of=read_environment, start=start_detached
+):
     """Detection order matters: a session sits in one terminal program, and a custom backend only fills the gaps."""
     backends = [Tmux(run), Zellij(run, environment_of), Herdr(run, environment_of)]
     custom = load_custom(config_directory)

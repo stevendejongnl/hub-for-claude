@@ -100,7 +100,9 @@ def test_the_background_backend_starts_a_log_file_session_and_finds_nothing():
 
 def test_a_custom_backend_fills_in_its_templates(tmp_path):
     settings = {"name": "Mine", "launch": ["open-here", "{directory}", "{command}"], "focus": ["raise", "{pid}"]}
-    (tmp_path / "terminals.json").write_text('{"name": "Mine", "launch": ["open-here", "{directory}", "{command}"], "focus": ["raise", "{pid}"]}')
+    (tmp_path / "terminals.json").write_text(
+        '{"name": "Mine", "launch": ["open-here", "{directory}", "{command}"], "focus": ["raise", "{pid}"]}'
+    )
     assert load_custom(tmp_path) == settings
     computer = Computer({})
     backend = Custom(settings, computer.run)

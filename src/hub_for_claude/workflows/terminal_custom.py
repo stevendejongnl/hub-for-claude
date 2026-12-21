@@ -25,7 +25,9 @@ def load_custom(config_directory):
 def is_template(settings):
     for kind in KINDS:
         template = settings.get(kind)
-        if template is not None and not (isinstance(template, list) and all(isinstance(word, str) for word in template)):
+        if template is not None and not (
+            isinstance(template, list) and all(isinstance(word, str) for word in template)
+        ):
             return False
     return any(settings.get(kind) for kind in KINDS)
 

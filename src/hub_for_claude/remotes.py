@@ -211,7 +211,9 @@ def build_listing(remotes, groups, errors):
 
 
 def screen_of_session(machines, machine_id, session_id):
-    sessions = [session for machine in machines if machine["machineId"] == machine_id for session in machine["sessions"]]
+    sessions = [
+        session for machine in machines if machine["machineId"] == machine_id for session in machine["sessions"]
+    ]
     return next((item["screen"] for item in sessions if item["id"] == session_id and item.get("screen")), "")
 
 

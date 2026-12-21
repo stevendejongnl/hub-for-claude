@@ -383,7 +383,12 @@ def test_the_terminal_programs_are_listed_with_their_availability(client):
     client.app.state.terminal_run = Machine({}, {}, tmux=False).run
     listed = {entry["name"]: entry for entry in client.get("/api/terminals").json()}
     assert listed["tmux"]["available"] is False
-    assert listed["background"] == {"name": "background", "label": "Background process", "available": True, "headless": True}
+    assert listed["background"] == {
+        "name": "background",
+        "label": "Background process",
+        "available": True,
+        "headless": True,
+    }
 
 
 def test_a_new_session_starts_in_the_chosen_terminal_with_the_account_of_the_request(client, layout, tmp_path):
@@ -397,7 +402,9 @@ def test_a_new_session_starts_in_the_chosen_terminal_with_the_account_of_the_req
     window = next(command for command in machine.ran if command[:2] == ["tmux", "new-window"])
     assert window[2:4] == ["-c", str(tmp_path)]
     assert f"CLAUDE_CONFIG_DIR={layout.account_dir('work')}" in window[4] and "hello" in window[4]
-    assert client.post("/api/sessions/start", json={**body, "directory": "/no/such"}, headers=headers).status_code == 400
+    assert (
+        client.post("/api/sessions/start", json={**body, "directory": "/no/such"}, headers=headers).status_code == 400
+    )
     assert client.post("/api/sessions/start", json={**body, "backend": "herdr"}, headers=headers).status_code == 409
     assert client.post("/api/sessions/start", json={**body, "account": "nobody"}, headers=headers).status_code == 400
 
@@ -471,8 +478,13 @@ def test_a_task_is_added_listed_started_and_cancelled_through_the_api(client, la
     assert client.post("/api/tasks", json={**body, "backend": "herdr"}, headers=HEADERS).status_code == 409
     listed = client.get("/api/tasks").json()
     assert [task["status"] for task in listed["tasks"]] == ["running", "running"] and listed["limit"] == 3
-    assert client.post("/api/tasks/action", json={"id": queued["id"], "action": "cancel"}, headers=HEADERS).json() == {"done": False}
-    assert client.post("/api/tasks/action", json={"id": queued["id"], "action": "explode"}, headers=HEADERS).status_code == 400
+    assert client.post("/api/tasks/action", json={"id": queued["id"], "action": "cancel"}, headers=HEADERS).json() == {
+        "done": False
+    }
+    assert (
+        client.post("/api/tasks/action", json={"id": queued["id"], "action": "explode"}, headers=HEADERS).status_code
+        == 400
+    )
 
 
 def test_task_changes_come_from_the_stored_folder_only(client, layout, tmp_path):
@@ -550,8 +562,16 @@ def test_media_pasted_image_is_decoded_from_the_transcript(client, layout):
     import base64
     import json
 
-    block = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(TINY_PNG).decode()}}
-    entry = {"type": "user", "cwd": "/home/a/shop", "timestamp": "2026-12-01T10:00:00.000Z", "message": {"content": [block]}}
+    block = {
+        "type": "image",
+        "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(TINY_PNG).decode()},
+    }
+    entry = {
+        "type": "user",
+        "cwd": "/home/a/shop",
+        "timestamp": "2026-12-01T10:00:00.000Z",
+        "message": {"content": [block]},
+    }
     folder = layout.account_dir("work") / "projects" / "-home-a-shop"
     folder.mkdir(parents=True)
     (folder / "sess-2.jsonl").write_text(json.dumps(entry) + "\n", encoding="utf-8")
@@ -625,7 +645,10 @@ def test_a_session_link_on_claude_ai_can_be_opened(layout, tmp_path):
     client = TestClient(create_app(layout, tmp_path / "trash", {"testserver"}, desktop=desktop))
     url = "https://claude.ai/code/session_01Abc"
     assert client.post("/api/open-url", json={"url": url}, headers=HEADERS).status_code == 200
-    assert client.post("/api/open-url", json={"url": "https://claude.ai/settings/profile"}, headers=HEADERS).status_code == 400
+    assert (
+        client.post("/api/open-url", json={"url": "https://claude.ai/settings/profile"}, headers=HEADERS).status_code
+        == 400
+    )
     assert opened == [url]
 
 
@@ -636,7 +659,9 @@ def ssh_board_in(client, layout, tmp_path, sent):
 
     write_config(layout, [{"name": "VM", "host": "vm.lan"}])
     run = FakeSsh(record(5, screen="claude") + record(6))
-    board = remotes.RemoteBoard(layout, tmp_path / "remotes.json", lambda *_: (200, '{"data": []}'), lambda: NOW, ssh_run=run)
+    board = remotes.RemoteBoard(
+        layout, tmp_path / "remotes.json", lambda *_: (200, '{"data": []}'), lambda: NOW, ssh_run=run
+    )
     client.app.state.remotes = board
     return run
 

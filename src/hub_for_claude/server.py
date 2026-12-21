@@ -442,7 +442,9 @@ async def post_open_url(request):
     url = str(body.get("url", ""))
     allowed = url.startswith((updates.PROJECT_URL_PREFIX, remotes.SESSION_LINK)) or url == updates.CONNECTORS_URL
     if not allowed:
-        return error_response("only links to the project on GitHub, the connector settings and sessions on claude.ai can be opened", 400)
+        return error_response(
+            "only links to the project on GitHub, the connector settings and sessions on claude.ai can be opened", 400
+        )
     if not await run_in_threadpool(request.app.state.desktop.open_page, url):
         return error_response("no default browser found", 500)
     return JSONResponse({"opened": url})
@@ -494,7 +496,11 @@ def terminal_backends(request):
 def app_backends(app):
     state = app.state
     return build_backends(
-        state.layout.config_directory, state.terminal_log_directory, state.terminal_run, state.environment_of, state.start_process
+        state.layout.config_directory,
+        state.terminal_log_directory,
+        state.terminal_run,
+        state.environment_of,
+        state.start_process,
     )
 
 
@@ -564,7 +570,14 @@ def live_sessions(app):
         for document in running_sessions(directory, process_is_alive, Problems()):
             cwd = document.get("cwd") or ""
             folder = str(Path(cwd).resolve()) if cwd else ""
-            found.append({"account": account, "cwd": folder, "sessionId": document["sessionId"], "status": document.get("status", "")})
+            found.append(
+                {
+                    "account": account,
+                    "cwd": folder,
+                    "sessionId": document["sessionId"],
+                    "status": document.get("status", ""),
+                }
+            )
     return found
 
 
@@ -610,7 +623,7 @@ async def post_task_action(request):
 
 
 async def get_task_changes(request):
-    """The changes of one task against its base commit. The folder comes from the stored task, never from the request."""
+    """The changes of one task against its base commit. The folder comes from the stored task, not the request."""
     task = request.app.state.tasks.find(request.query_params.get("id", ""))
     if task is None or not task["worktree"] or not Path(task["worktree"]).is_dir():
         return error_response("no such task folder", 404)
@@ -687,7 +700,9 @@ async def post_remote_prompt(request):
     if target is None:
         return error_response("this session is not on an ssh remote, or it does not run in a screen session", 404)
     entry, screen = target
-    sent = await run_in_threadpool(ssh_remotes.send_prompt, entry, screen, body.get("text", ""), request.app.state.remotes.ssh_run)
+    sent = await run_in_threadpool(
+        ssh_remotes.send_prompt, entry, screen, body.get("text", ""), request.app.state.remotes.ssh_run
+    )
     return JSONResponse({"sent": sent})
 
 

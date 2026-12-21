@@ -9,7 +9,12 @@ NOW = 1_800_000_000
 
 def write_login(layout, account, machine="local-machine", expires=NOW + 3600, scopes=("user:sessions:claude_code",)):
     directory = layout.account_dir(account)
-    login = {"accessToken": "secret-token", "expiresAt": expires * 1000, "scopes": list(scopes), "organizationUuid": "org-1"}
+    login = {
+        "accessToken": "secret-token",
+        "expiresAt": expires * 1000,
+        "scopes": list(scopes),
+        "organizationUuid": "org-1",
+    }
     (directory / ".credentials.json").write_text(json.dumps({"claudeAiOauth": login}))
     (directory / ".claude.json").write_text(json.dumps({"remoteControlMachineId": machine}))
 
@@ -23,7 +28,10 @@ def session(identifier, machine, title="A session", **changes):
         "connection_status": "connected",
         "updated_at": "2026-12-21T10:00:00Z",
         "tags": [f"machine-id:{machine}", "remote-control-repl"],
-        "external_metadata": {"context_usage": {"used_tokens": 10, "max_tokens": 100}, "current_branches": {"a/b": "main"}},
+        "external_metadata": {
+            "context_usage": {"used_tokens": 10, "max_tokens": 100},
+            "current_branches": {"a/b": "main"},
+        },
     }
     document.update(changes)
     return document

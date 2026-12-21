@@ -2,7 +2,7 @@
 
 import shlex
 
-from hub_for_claude.workflows.session_terminal import find_pane, jump_to_pane, run_command
+from hub_for_claude.workflows.session_terminal import find_pane, run_command
 
 
 class Tmux:

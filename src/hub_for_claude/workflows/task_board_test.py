@@ -19,7 +19,9 @@ class World:
         self.directory.mkdir()
         self.git_ran, self.launched, self.live, self.launch_works = [], [], [], True
         self.clock = Clock()
-        self.board = TaskBoard(tmp_path / "tasks.json", tmp_path / "trees", lambda: self.live, self.launch, self.git, self.clock, limit=2)
+        self.board = TaskBoard(
+            tmp_path / "tasks.json", tmp_path / "trees", lambda: self.live, self.launch, self.git, self.clock, limit=2
+        )
 
     def git(self, folder, arguments):
         self.git_ran.append(arguments)

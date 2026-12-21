@@ -164,7 +164,7 @@ def repository_root(folder, git):
 
 
 def read_changes(folder, git=run_git, base=None):
-    """The files that differ from the last commit (or the base commit): staged, unstaged and new, at most MAXIMUM_FILES."""
+    """The files that differ from the last or base commit: staged, unstaged and new, at most MAXIMUM_FILES."""
     root = repository_root(folder, git)
     if root is None:
         return dict(NOT_A_REPOSITORY)

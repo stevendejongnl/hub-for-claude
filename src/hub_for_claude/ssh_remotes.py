@@ -253,7 +253,9 @@ def fetch_all(entries, run=run_ssh):
         return [], []
     with ThreadPoolExecutor(max_workers=min(len(entries), 8)) as pool:
         results = list(pool.map(lambda entry: fetch_machine(entry, run), entries))
-    return [machine for machine, _ in results], [{"account": "ssh", "message": problem} for _, problem in results if problem]
+    return [machine for machine, _ in results], [
+        {"account": "ssh", "message": problem} for _, problem in results if problem
+    ]
 
 
 def attach_command(entry, screen):
@@ -274,6 +276,16 @@ def send_prompt(entry, screen, text, run=run_ssh):
     if not SCREEN_NAME.fullmatch(screen) or not line:
         return False
     options = ["-o", "BatchMode=yes", "-o", f"ConnectTimeout={CONNECT_SECONDS}", *entry["options"]]
-    command = ["ssh", *options, "--", entry["host"], "sh", "-c", shlex.quote(SEND_SCRIPT), "hub-for-claude", shlex.quote(screen)]
+    command = [
+        "ssh",
+        *options,
+        "--",
+        entry["host"],
+        "sh",
+        "-c",
+        shlex.quote(SEND_SCRIPT),
+        "hub-for-claude",
+        shlex.quote(screen),
+    ]
     code, _, _ = run(command, line, TIMEOUT_SECONDS)
     return code == 0
