@@ -6,10 +6,12 @@ const CHANGES_STATUS_WORDS = { A: "added", M: "modified", D: "deleted", R: "rena
 const terminal = { key: "" };
 const changes = { open: false, key: "", data: null, error: "" };
 
+/* One selected session is the target. With several selected, or none, the one that changed last. */
 function changesSession() {
-  if (!workflows.snapshot || workflows.selected.size !== 1) return null;
-  const [key] = workflows.selected;
-  return workflows.snapshot.sessions.find((session) => sessionKey(session) === key) || null;
+  if (!workflows.snapshot) return null;
+  const chosen = workflows.snapshot.sessions.filter((session) => workflows.selected.has(sessionKey(session)));
+  const pool = chosen.length ? chosen : workflows.snapshot.sessions;
+  return pool.length ? newestSession(pool) : null;
 }
 
 function hasCodeTarget() {
@@ -21,7 +23,7 @@ function updateChangesButton() {
   const session = changesSession();
   const button = element("wf-tab-code");
   button.disabled = !hasCodeTarget();
-  button.title = hasCodeTarget() ? "Files, commands and git changes of the agent, with comments for it" : "Select one session to see its code";
+  button.title = hasCodeTarget() ? "Files, commands and git changes of the agent, with comments for it" : "No session to show yet";
   if (!hasCodeTarget() && changes.open) showSessionTab("agents");
   updateTerminalButton(session);
   if (!changes.open) return;
