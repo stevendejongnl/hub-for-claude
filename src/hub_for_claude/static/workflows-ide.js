@@ -265,9 +265,12 @@ function replayCommand(workspace, event) {
 
 /* ---------- file changes made by a shell command: cat > file, sed -i, a Python replace script ---------- */
 
+// Only a command that writes a whole file can add one. A sed or a replace on a file that was never read changes an existing file.
+const CREATING_CHANGES = ["write", "append"];
+
 function replayChange(workspace, change) {
   const known = workspace.files.has(change.path);
-  const file = touchFile(workspace, change.path, known ? "M" : "A", fileExtension(change.path));
+  const file = touchFile(workspace, change.path, known || !CREATING_CHANGES.includes(change.type) ? "M" : "A", fileExtension(change.path));
   const replay = IDE_CHANGE_REPLAYERS[change.type];
   if (replay) replay(file, change, known);
 }
@@ -849,9 +852,25 @@ function paneMessage(text) {
   ide.parts.mainBody.replaceChildren(makeElement("p", "muted ide-empty", text));
 }
 
+// The git entry of a file in the pane of the Files list: git paths start at the repository root, these at the session folder.
+function gitEntryOf(path) {
+  const session = codeSession();
+  if (!changes.data || !changes.data.root || !session) return null;
+  const full = path.startsWith("/") ? path : `${session.cwd}/${path}`;
+  return changes.data.files.find((entry) => `${changes.data.root}/${entry.path}` === full) || null;
+}
+
+// A file that the agent changed without reading it here has no lines to replay: git knows what changed.
+function hasNothingToReplay(workspace, file) {
+  const unplaced = currentHunks(workspace.current, file.path).some((hunk) => !(hunk.placedAt > 0));
+  return file.lines.length === 0 || unplaced;
+}
+
 function renderFilePane(workspace, path, isNew) {
   const file = workspace.files.get(path);
   if (!file) return paneMessage("This file is not known yet.");
+  const entry = hasNothingToReplay(workspace, file) ? gitEntryOf(path) : null;
+  if (entry) return renderGitPane(entry.path);
   const away = path !== workspace.callPath && workspace.callPath;
   paneTitle(fileNameOf(path), away ? [ideButton("ide-follow", "follow-call", "Follow the agent", "Go back to the file of the current call")] : [], path);
   const rows = editorRows(workspace, file);
