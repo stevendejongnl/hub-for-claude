@@ -72,8 +72,12 @@
 .workflows .cm-note { grid-template-columns: minmax(0, 1fr) auto; align-items: start; background: var(--accent-soft); }
 .workflows .cm-text { overflow-wrap: anywhere; }
 .workflows .cm-actions { display: grid; grid-auto-flow: column; gap: 6px; }
-.workflows .cm-compose { grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; }
-.workflows .cm-compose textarea { resize: vertical; min-height: 44px; font: inherit; }
+.workflows .cm-compose { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
+.workflows .cm-compose textarea { box-sizing: border-box; width: 100%; resize: vertical; min-height: 56px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--background); color: var(--text); font: inherit; }
+.workflows .cm-compose textarea:focus { outline: none; border-color: var(--accent); }
+.workflows .cm-compose textarea::placeholder { color: var(--muted); }
+.workflows .cm-compose .cm-actions { justify-content: end; }
+.workflows .cm-compose button { padding: 4px 12px; font-size: 12.5px; }
 .workflows .cm-item { display: grid; gap: 4px; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; }
 .workflows .cm-item:hover { background: var(--surface-raised); }
 .workflows .cm-place { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

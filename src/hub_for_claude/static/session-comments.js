@@ -107,7 +107,9 @@ function composer(fields) {
   const cancel = makeElement("button", "ghost small", "Cancel");
   cancel.type = "button";
   cancel.dataset.ideAction = "comment-cancel";
-  box.append(text, save, cancel);
+  const actions = makeElement("div", "cm-actions");
+  actions.append(cancel, save);
+  box.append(text, actions);
   box.fields = fields;
   return box;
 }
