@@ -342,7 +342,7 @@
         <span></span>
       </div>
       <p id="media-note" class="media-note" hidden></p>
-      <p id="media-empty" class="empty-text">Loading the media.</p>
+      <p id="media-empty" class="empty-text" hidden></p>
       <div id="media-gallery" class="media-gallery"></div>
     </main>
     <main id="tasks-view" class="workflows" hidden>
@@ -383,7 +383,8 @@
           </details>
         </div>
         <p id="wf-fetch-problem" class="wf-problems" hidden></p>
-        <p id="wf-empty" class="wf-empty">Loading the sessions.</p>
+        <div id="wf-loading" class="c-grid wf-loading" aria-label="Loading the sessions"></div>
+        <p id="wf-empty" class="wf-empty" hidden></p>
 
         <section id="wf-sessions" class="wf-panel" aria-labelledby="wf-sessions-title" hidden>
           <div class="c-toolbar">
@@ -401,6 +402,7 @@
           <button type="button" role="tab" id="wf-tab-agents" data-tab="agents" aria-selected="true">Agents</button>
           <button type="button" role="tab" id="wf-tab-graph" data-tab="graph" aria-selected="false">Graph</button>
           <button type="button" role="tab" id="wf-tab-code" data-tab="code" aria-selected="false">Code</button>
+          <button type="button" role="tab" id="wf-tab-files" data-tab="files" aria-selected="false">Files</button>
         </nav>
 
         <section id="wf-board" class="wf-panel board" aria-labelledby="wf-board-title" hidden>
@@ -419,6 +421,10 @@
         </section>
 
         <section id="wf-ide" class="wf-panel code" aria-label="Code of the agent"></section>
+        <section id="wf-files" class="wf-panel session-files" aria-label="Files of the selected sessions">
+          <p id="wf-files-empty" class="wf-empty" hidden></p>
+          <div id="wf-files-list" class="media-gallery"></div>
+        </section>
 
         <section id="wf-run-panel" class="wf-panel run-panel" aria-label="Workflow run" hidden>
           <nav id="wf-run-switcher" class="run-picker" aria-label="Runs" hidden></nav>
@@ -570,6 +576,7 @@
   <script src="/static/task-board.js"></script>
   <script src="/static/media.js"></script>
   <script src="/static/remotes.js"></script>
+  <script src="/static/session-files.js"></script>
   <script src="/static/session-tabs.js"></script>
   <script src="/static/workflows-ide.js"></script>
   <script src="/static/skill_maker.js"></script>

@@ -123,6 +123,34 @@ function tabSkeleton(position) {
   return placed(makeElement("button", "ghost skeleton-chip", `${TOOL_CATEGORIES[position][1]} 0`), position);
 }
 
+function tileSkeleton(position) {
+  const tile = makeElement("div", "media-card skeleton-card");
+  tile.append(makeElement("span", "media-thumb"), line("span", "media-name", "wide"), line("span", "media-project", "narrow"));
+  return placed(tile, position);
+}
+
+// The gallery of the Media view and of the Files tab: a day title and a grid of tiles.
+function gallerySkeleton() {
+  const section = makeElement("section", "media-day");
+  section.appendChild(placed(line("h3", "media-day-title", "narrow"), 0));
+  const grid = makeElement("div", "media-grid");
+  grid.append(...Array.from({ length: 10 }, (unused, position) => tileSkeleton(position)));
+  section.appendChild(grid);
+  return section;
+}
+
+function sessionCardSkeleton(position) {
+  const card = makeElement("div", "c-card skeleton-card");
+  card.append(line("span", "c-title", "wide"), line("span", "c-sub", "narrow"), line("span", "c-sub", "middle"));
+  return placed(card, position);
+}
+
+function taskSkeleton(position) {
+  const card = makeElement("div", "task-card skeleton-card");
+  card.append(line("div", "task-title", SKELETON_WIDTHS[position % 3]), line("div", "task-meta", "wide"));
+  return placed(card, position);
+}
+
 function fillSkeleton(id, count, build) {
   document.getElementById(id).replaceChildren(...Array.from({ length: count }, (unused, position) => build(position)));
 }

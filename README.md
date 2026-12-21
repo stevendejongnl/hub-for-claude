@@ -73,7 +73,7 @@ python examples/make_demo.py /tmp/hub-demo-1 --single # one account
 HOME=/tmp/hub-demo/home/alex hub-for-claude --root /tmp/hub-demo/home/alex/.claude serve
 ```
 
-All screenshots in this README come from that demo data.
+The demo has two sessions with a pasted image and a created image, so the Media view and the Files tab are not empty. All screenshots in this README come from that demo data. `python examples/capture_docs.py <folder>` takes them again (it needs Playwright for Python, Pillow and Chromium, and the demo hubs on ports 8793 and 8794), and `python examples/capture_social.py docs/notes.jpg docs/social-preview.png` makes the social preview.
 
 ## Platform notes
 
@@ -204,7 +204,7 @@ The seven views sit in a sidebar on the left, in four groups: Live (Sessions, Me
 
 The page refreshes itself. Every few seconds it checks the notes, settings, skills, commands and agents on disk, and it redraws only what changed. It keeps your scroll position, and it does not replace a note that you are editing.
 
-A new window starts with a short splash screen. While content loads, placeholders in the shape of the content fade in one by one under a thin progress line. The real content then fades in without moving the page. A reload skips the splash screen. If your system asks for reduced motion, the animations are off.
+A new window starts with a short splash screen. While content loads, placeholders in the shape of the content fade in one by one under a thin progress line. The real content then fades in without moving the page. This holds for every view, also the first load of Sessions, Tasks, Remotes, Media and the Files tab. A reload skips the splash screen. If your system asks for reduced motion, the animations are off.
 
 ![Splash screen and placeholders](docs/loading.jpg)
 
@@ -328,6 +328,10 @@ Add task (top of the Tasks tab, under Live in the left rail) queues a piece of w
 - Changes shows the diff of the task against the commit it started from, so also what the session committed. Cancel takes a queued task out of the queue. Remove forgets a finished task and leaves the branch and the worktree. Remove and delete worktree also deletes the worktree folder, but only when git agrees: a worktree with uncommitted changes stays.
 - Hub for claude never merges a branch. Review the branch and merge it yourself.
 - Hub for claude stays running while a task is queued or running, also when the idle timeout would stop it. The queue is in `tasks.json` in the state folder, and the worktrees are in `worktrees/` in the data folder.
+
+#### Files tab
+
+The Files tab, next to Code, lists the files that belong to the selected sessions: pasted images, screenshots, files the session created and files it downloaded. It uses the same index and the same preview as the Media view, limited to the selected sessions. The tab label shows the count, for example `Files (3)`. Click a card to open the preview.
 
 #### Terminals: bring forward, send a prompt, start a session
 

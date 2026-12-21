@@ -12,7 +12,7 @@ const TASK_FAILURE_WORDS = {
   remove: "The task is still running, so it cannot be removed.",
   "remove-worktree": "Git did not remove the worktree. It holds changes that are not committed. Commit or discard them first, or use Remove.",
 };
-const taskBoardUi = { tasks: [], limit: 0, openId: null, changes: null, changesError: "", fileKey: "", key: "" };
+const taskBoardUi = { loaded: false, tasks: [], limit: 0, openId: null, changes: null, changesError: "", fileKey: "", key: "" };
 
 async function refreshTasks() {
   try {
@@ -20,8 +20,10 @@ async function refreshTasks() {
     taskBoardUi.tasks = answer.tasks;
     taskBoardUi.limit = answer.limit;
   } catch (problem) {
+    if (!taskBoardUi.loaded) element("wf-task-list").replaceChildren();
     return;
   }
+  taskBoardUi.loaded = true;
   if (taskBoardUi.openId) await loadTaskChanges();
   renderTaskBoard();
 }
@@ -109,13 +111,13 @@ function renderTaskBadge() {
 
 function renderTaskBoard() {
   const key = JSON.stringify([taskBoardUi.tasks, taskBoardUi.openId, taskBoardUi.changes, taskBoardUi.changesError, taskBoardUi.fileKey]);
-  element("wf-tasks-empty").hidden = taskBoardUi.tasks.length > 0;
+  element("wf-tasks-empty").hidden = taskBoardUi.tasks.length > 0 || !taskBoardUi.loaded;
   renderTaskBadge();
   if (key === taskBoardUi.key) return;
   taskBoardUi.key = key;
   const running = taskBoardUi.tasks.filter((task) => task.status === "running").length;
   setText(element("wf-tasks-count"), `${running} running, at most ${taskBoardUi.limit} at once`);
-  element("wf-task-list").replaceChildren(...taskBoardUi.tasks.map(taskCard));
+  fillContent("wf-task-list", taskBoardUi.tasks.map(taskCard));
 }
 
 async function runTaskAction(action, id) {
@@ -152,6 +154,7 @@ function pollTasks() {
 }
 
 function startTaskBoard() {
+  fillSkeleton("wf-task-list", 2, taskSkeleton);
   element("wf-task-list").addEventListener("click", onTaskBoardClick);
   setInterval(pollTasks, TASK_POLL_MS);
   refreshTasks();

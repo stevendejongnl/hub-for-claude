@@ -6,15 +6,17 @@
 
 const REMOTE_POLL_MS = 60000;
 const REMOTE_BUCKET_WORDS = { working: "Working", blocked: "Needs you", completed: "Idle" };
-const remoteUi = { machines: [], errors: [], editing: "", key: "" };
+const remoteUi = { loaded: false, machines: [], errors: [], editing: "", key: "" };
 
 async function refreshRemotes(refresh = false) {
   try {
     const answer = await api(`/api/remotes${refresh ? "?refresh=1" : ""}`);
     Object.assign(remoteUi, { machines: answer.machines, errors: answer.errors });
   } catch (problem) {
+    if (!remoteUi.loaded) element("wf-remote-list").replaceChildren();
     return;
   }
+  remoteUi.loaded = true;
   renderRemotes();
 }
 
@@ -107,13 +109,13 @@ function renderRemoteBadge() {
 
 function renderRemotes() {
   const key = JSON.stringify([remoteUi.machines, remoteUi.errors, remoteUi.editing]);
-  element("wf-remotes-empty").hidden = remoteUi.machines.length > 0 || remoteUi.errors.length > 0;
+  element("wf-remotes-empty").hidden = remoteUi.machines.length > 0 || remoteUi.errors.length > 0 || !remoteUi.loaded;
   renderRemoteBadge();
   if (key === remoteUi.key) return;
   remoteUi.key = key;
   const active = remoteUi.machines.filter((machine) => machine.enabled).length;
   setText(element("wf-remotes-count"), `${active} machine${active === 1 ? "" : "s"}`);
-  element("wf-remote-list").replaceChildren(...remoteUi.errors.map(remoteErrorLine), ...remoteUi.machines.map(remoteCard));
+  fillContent("wf-remote-list", [...remoteUi.errors.map(remoteErrorLine), ...remoteUi.machines.map(remoteCard)]);
 }
 
 async function openRemoteSession(url) {
@@ -181,6 +183,7 @@ function startRemotes() {
   list.addEventListener("submit", onRemoteSubmit);
   element("wf-remotes-refresh").addEventListener("click", () => refreshRemotes(true));
   element("tab-remotes").addEventListener("click", () => refreshRemotes());
+  fillSkeleton("wf-remote-list", 2, taskSkeleton);
   setInterval(pollRemotes, REMOTE_POLL_MS);
   refreshRemotes();
 }

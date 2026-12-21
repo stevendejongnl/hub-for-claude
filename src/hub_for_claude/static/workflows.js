@@ -485,7 +485,14 @@ async function fetchWorkflows(generation) {
   }
 }
 
+// The placeholders are removed, not only hidden: a hidden box with skeletons would keep the progress line running.
+function hideSessionsSkeleton() {
+  element("wf-loading").hidden = true;
+  element("wf-loading").replaceChildren();
+}
+
 function showFetchProblem(text) {
+  if (text) hideSessionsSkeleton();
   const line = element("wf-fetch-problem");
   line.hidden = !text;
   setText(line, text);
@@ -552,6 +559,7 @@ function renderWorkflows(changes) {
   if (!snapshot) return;
   renderProblems(snapshot.problems);
   const hasSessions = snapshot.sessions.length > 0;
+  hideSessionsSkeleton();
   element("wf-empty").hidden = hasSessions;
   setText(element("wf-empty"), "No Claude Code session is running.");
   element("wf-sessions").hidden = !hasSessions;
@@ -1941,6 +1949,7 @@ function wireWorkflowEvents() {
 }
 
 function startWorkflows() {
+  fillSkeleton("wf-loading", 3, sessionCardSkeleton);
   restoreWorkflowChoices();
   element("wf-graph-legend").append(buildLegend(["pending", "queued", "running", "limited", "done", "failed"]));
   workflowParts.detail = buildDetailBody();

@@ -219,10 +219,11 @@ function renderMediaNote() {
 function renderMediaGallery() {
   const items = mediaVisibleItems();
   mediaState.shown = items;
-  element("media-empty").hidden = items.length > 0;
+  const waiting = !mediaState.loaded && !mediaState.failed;
+  element("media-empty").hidden = items.length > 0 || waiting;
   element("media-empty").textContent = mediaEmptyText();
   const sections = [...mediaDayGroups(items)].map(([key, group]) => mediaDaySection(key, group));
-  element("media-gallery").replaceChildren(...sections);
+  fillContent("media-gallery", waiting ? [gallerySkeleton()] : sections);
 }
 
 function renderMedia() {
@@ -237,6 +238,7 @@ function renderMedia() {
 /* ---------- loading ---------- */
 
 async function loadMedia() {
+  if (!mediaState.loaded) renderMediaGallery();
   let answer;
   try {
     answer = await api("/api/media");

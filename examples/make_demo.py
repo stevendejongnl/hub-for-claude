@@ -11,12 +11,15 @@ Nothing here touches your real ~/.claude.
 """
 
 import argparse
+import base64
 import json
 import os
 import shutil
 import subprocess
+import struct
 import sys
 import time
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -740,6 +743,52 @@ def write_workflows(home, root):
     write_main_agent(blog, now, 8, 4, "claude-sonnet-5-5", "Draft a post about the new search page.")
 
 
+def demo_png(width, height, colour):
+    """A small plain PNG, so the demo needs no image library."""
+    row = b"\x00" + bytes(colour) * width
+    raw = zlib.compress(row * height)
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", raw) + chunk(b"IEND", b"")
+
+
+def image_message(moment, colour, text):
+    data = base64.b64encode(demo_png(320, 200, colour)).decode()
+    content = [{"type": "text", "text": text}, {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}}]
+    return {"type": "user", "timestamp": stamp(moment), "message": {"role": "user", "content": content}}
+
+
+def write_call(moment, number, path):
+    return tool_call(moment, number, "Write", {"file_path": str(path), "content": "demo"})
+
+
+def append_lines(path, lines, folder):
+    """Compact JSON, because the media index looks for markers such as "name":"Write" in the raw line."""
+    with open(path, "a") as handle:
+        handle.write("\n".join(json.dumps({**line, "cwd": str(folder)}, separators=(",", ":")) for line in lines) + "\n")
+
+
+def write_demo_media(home, root):
+    """Pasted images, a screenshot and a created file in the two demo sessions, and shared pastes in both accounts."""
+    now = datetime.now(timezone.utc)
+    work_slug, blog_slug = slug_for(home, "shop"), slug_for(home, "blog")
+    chart = home / "projects" / "shop" / "audit-chart.png"
+    blog_cover = home / "projects" / "blog" / "cover.png"
+    for path, colour in ((chart, (60, 90, 190)), (blog_cover, (30, 140, 100))):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(demo_png(320, 200, colour))
+    work = root / "accounts" / "work" / "projects" / work_slug / "5e55a0d1-0000-4000-8000-000000000001.jsonl"
+    blog = root / "accounts" / "personal" / "projects" / blog_slug / "5e55a0d1-0000-4000-8000-000000000002.jsonl"
+    append_lines(work, [image_message(now - timedelta(minutes=30), (200, 120, 60), "This is the checkout page that fails."), write_call(now - timedelta(minutes=12), 90, chart)], home / "projects" / "shop")
+    append_lines(blog, [image_message(now - timedelta(minutes=6), (90, 70, 170), "Use this as the header."), write_call(now - timedelta(minutes=4), 91, blog_cover)], home / "projects" / "blog")
+    for account, name, text in (("work", "9c1d7a52e0b4f8a1.txt", "Stack trace from the failed checkout run."), ("personal", "4be08f3a77c21d90.txt", "Draft intro for the search page post.")):
+        write_text(root / "accounts" / account / "paste-cache" / name, text + "\n")
+
+
 def build(destination, single):
     home = destination / "home" / "alex"
     root = home / ".claude"
@@ -750,6 +799,7 @@ def build(destination, single):
     for account in ("work", "personal"):
         build_account(home, root / "accounts" / account, account, False)
     write_workflows(home, root)
+    write_demo_media(home, root)
     sync_all(Layout(root))
     return home, root
 

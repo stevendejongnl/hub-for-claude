@@ -17,8 +17,15 @@
 
 .wf-page[data-tab="agents"] #wf-run-panel,
 .wf-page[data-tab="agents"] #wf-ide,
+.wf-page[data-tab="agents"] #wf-files,
+.wf-page[data-tab="graph"] #wf-files,
+.wf-page[data-tab="code"] #wf-files,
 .wf-page[data-tab="graph"] #wf-board,
 .wf-page[data-tab="graph"] #wf-ide,
 .wf-page[data-tab="code"] #wf-board,
 .wf-page[data-tab="code"] #wf-run-panel { display: none; }
 .wf-page[data-tab="code"] #wf-ide { display: grid; }
+.wf-page[data-tab="files"] #wf-board,
+.wf-page[data-tab="files"] #wf-run-panel,
+.wf-page[data-tab="files"] #wf-ide { display: none; }
+.session-files .media-gallery { padding: 16px; }
