@@ -75,14 +75,20 @@ function appendHighlighted(node, text, family) {
 
 /* ---------- which agent, and fetching its calls ---------- */
 
+// A click on the agent board opens a run that is not in focus: the agents of a session, or a workflow run.
+function ideRun() {
+  if (workflows.ideRunId !== null && workflows.snapshot) return workflows.snapshot.runs[workflows.ideRunId] || null;
+  return currentRun();
+}
+
 function ideAgentKey() {
-  const run = currentRun();
+  const run = ideRun();
   if (!run || workflows.agentId === null) return null;
   return `${run.runId}#${workflows.agentId}`;
 }
 
 function ideTarget() {
-  const run = currentRun();
+  const run = ideRun();
   if (!run || workflows.agentId === null) return null;
   const agent = findAgent(run, workflows.agentId);
   if (!agent) return null;
@@ -110,7 +116,7 @@ function mergeEvents(entry, answer) {
 }
 
 function activityPath(target, since) {
-  const query = new URLSearchParams({ account: target.run.account || "", session: target.run.sessionId || "", run: target.run.runId, agent: target.agent.agentId || "", since: String(since) });
+  const query = new URLSearchParams({ account: target.run.account || "", session: target.run.sessionId || "", run: target.agent.transcriptRun || target.run.runId, agent: target.agent.agentId || "", since: String(since) });
   return `/api/workflows/activity?${query}`;
 }
 
@@ -478,7 +484,7 @@ function renderIdeHeader(target, workspace, entry) {
   const live = ide.position === null;
   mode.className = `ide-mode ${live ? "is-live" : "is-replay"}`;
   mode.replaceChildren();
-  if (live) mode.append(makeElement("span", "ide-live-dot"), document.createTextNode(isLiveRun(target.run) ? "Live" : "Latest"));
+  if (live) mode.append(makeElement("span", "ide-live-dot"), document.createTextNode(isLiveRun(target.run) && target.agent.state === "running" ? "Live" : "Latest"));
   else mode.append(ideButton("ghost small", "live", "Replay: back to latest", "Show the newest call (End)"));
   for (const name of ["tree", "feed"]) {
     const button = header.querySelector(`[data-ide-action="toggle-${name}"].ghost`);
@@ -857,6 +863,9 @@ function closeIde() {
   clearInterval(ide.clock);
   element("wf-ide").hidden = true;
   element("workflows-view").classList.remove("ide-open");
+  if (workflows.ideRunId === null) return;
+  workflows.ideRunId = null;
+  workflows.agentId = null;
 }
 
 function isIdeOpen() {

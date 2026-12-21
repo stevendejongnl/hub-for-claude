@@ -13,6 +13,7 @@ def phase_index(phases, title):
 def add_totals(run):
     run["totalTokens"] = sum(agent["tokens"] or 0 for agent in run["agents"])
     run["totalToolCalls"] = sum(agent["toolCalls"] or 0 for agent in run["agents"])
+    run["totalCost"] = sum(agent.get("cost") or 0.0 for agent in run["agents"])
     run["agentsDone"] = sum(1 for agent in run["agents"] if agent["state"] in FINISHED_STATES)
     return run
 

@@ -21,7 +21,7 @@ def agent_state(value, problems, run_id):
     return STATES[value]
 
 
-def finished_agent(item, tools, problems, run_id):
+def finished_agent(item, stats, problems, run_id):
     started = item.get("startedAt")
     duration = item.get("durationMs")
     return {
@@ -39,7 +39,10 @@ def finished_agent(item, tools, problems, run_id):
         "toolCalls": item.get("toolCalls") or 0,
         "lastToolName": item.get("lastToolName", ""),
         "lastToolSummary": item.get("lastToolSummary", ""),
-        "tools": tools,
+        "tools": stats["tools"],
+        "usage": stats["usage"],
+        "cost": stats["cost"],
+        "priced": stats["priced"],
         "promptPreview": item.get("promptPreview", ""),
         "resultPreview": item.get("resultPreview", ""),
         "limit": None,
@@ -67,9 +70,7 @@ def finished_run(session_directory, document, reader, problems):
         if item.get("type") == "workflow_phase"
     ]
     agents = [
-        finished_agent(
-            item, reader.read(run_directory / f"agent-{item.get('agentId', '')}.jsonl")["tools"], problems, run_id
-        )
+        finished_agent(item, reader.read(run_directory / f"agent-{item.get('agentId', '')}.jsonl"), problems, run_id)
         for item in progress
         if item.get("type") == "workflow_agent"
     ]

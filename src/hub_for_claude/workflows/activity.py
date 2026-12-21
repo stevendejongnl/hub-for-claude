@@ -16,6 +16,7 @@ from pathlib import Path
 
 from hub_for_claude.workflows.activity_text import HEREDOC_START, cap, language_of
 from hub_for_claude.workflows.reading import milliseconds, parse_line
+from hub_for_claude.workflows.agents import main_transcript
 from hub_for_claude.workflows.sessions import session_directory
 from hub_for_claude.workflows.shell_edits import file_changes, heredoc_target
 from hub_for_claude.workflows.transcripts import tool_summary
@@ -298,14 +299,26 @@ class ActivityReader:
         return activity
 
 
+MAIN_RUN = "main"
+PLAIN_AGENTS_RUN = "agents"
+
+
 def transcript_path(layout, account, session_id, run_id, agent_id):
-    """The transcript of one agent of a run, or None. Every part must be a plain id, so no path leaves the account."""
+    """The transcript of one agent, or None. Every part must be a plain id, so no path leaves the account.
+
+    Run `main` is the session's own transcript, run `agents` holds the plain subagents and a `wf_` run
+    holds the agents of that workflow.
+    """
     accounts = layout.account_dirs()
     if account not in accounts or not all(SAFE_ID.match(str(part)) for part in (session_id, run_id, agent_id)):
         return None
-    if not run_id.startswith("wf_"):
+    if run_id == MAIN_RUN:
+        return main_transcript(accounts[account], session_id)
+    if run_id != PLAIN_AGENTS_RUN and not run_id.startswith("wf_"):
         return None
     directory = session_directory(accounts[account], session_id)
     if directory is None:
         return None
+    if run_id == PLAIN_AGENTS_RUN:
+        return directory / "subagents" / f"agent-{agent_id}.jsonl"
     return directory / "subagents" / "workflows" / run_id / f"agent-{agent_id}.jsonl"

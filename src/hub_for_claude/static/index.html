@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/workflows.css">
   <link rel="stylesheet" href="/static/workflows-ide.css">
+  <link rel="stylesheet" href="/static/sessions-board.css">
   <link rel="stylesheet" href="/static/loading.css">
   <script src="/static/boot.js"></script>
 </head>
@@ -29,7 +30,7 @@
         <button role="tab" id="tab-tools" aria-selected="false">Tools</button>
         <button role="tab" id="tab-cleanup" aria-selected="false">Cleanup <span id="cleanup-count" class="badge" hidden></span></button>
         <button role="tab" id="tab-health" aria-selected="false">Health <span id="health-count" class="badge" hidden></span></button>
-        <button role="tab" id="tab-workflows" aria-selected="false">Workflows</button>
+        <button role="tab" id="tab-workflows" aria-selected="false">Sessions</button>
     </nav>
     <label class="searchbox">
       <span class="visually-hidden">Search notes</span>
@@ -315,7 +316,7 @@
           </details>
         </div>
         <p id="wf-fetch-problem" class="wf-problems" hidden></p>
-        <p id="wf-empty" class="wf-empty">Loading the workflow runs.</p>
+        <p id="wf-empty" class="wf-empty">Loading the sessions.</p>
 
         <section id="wf-sessions" class="wf-panel" aria-labelledby="wf-sessions-title" hidden>
           <div class="c-toolbar">
@@ -328,6 +329,21 @@
             <button id="wf-watch" type="button" class="primary">Watch</button>
           </div>
           <div id="wf-card-grid" class="c-grid"></div>
+        </section>
+
+        <section id="wf-board" class="wf-panel board" aria-labelledby="wf-board-title" hidden>
+          <div class="board-bar-top">
+            <h2 id="wf-board-title" class="block-title">Agents</h2>
+            <div class="legend board-legend">
+              <span><i data-state="running"></i>Running</span>
+              <span><i data-state="queued"></i>Queued</span>
+              <span><i data-state="done"></i>Done</span>
+              <span><i data-state="failed"></i>Failed</span>
+            </div>
+            <span class="muted small">Hover a row for time, tokens and an estimated price. Click an agent for its IDE view.</span>
+          </div>
+          <p id="wf-board-empty" class="run-empty" hidden>Select one or more sessions above to see their agents.</p>
+          <div id="wf-board-list" class="board-list"></div>
         </section>
 
         <section id="wf-run-panel" class="wf-panel run-panel" aria-label="Workflow run" hidden>
@@ -362,14 +378,6 @@
                   </aside>
                 </div>
               </div>
-            </div>
-            <div class="block">
-              <div class="block-head">
-                <h3 class="block-title">Timeline</h3>
-                <div id="wf-gantt-legend"></div>
-                <button id="wf-newest-first" type="button" class="ghost" data-action="toggle-newest-first" aria-pressed="false" title="Show the last phase and the last agent on top">Newest first</button>
-              </div>
-              <div id="wf-gantt-root"></div>
             </div>
           </div>
         </section>
@@ -434,6 +442,7 @@
   <script src="/static/loading.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/workflows.js"></script>
+  <script src="/static/sessions-board.js"></script>
   <script src="/static/workflows-ide.js"></script>
   <script src="/static/skill_maker.js"></script>
   <script src="/static/editors.js"></script>

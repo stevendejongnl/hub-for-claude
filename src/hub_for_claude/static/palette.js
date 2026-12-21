@@ -71,7 +71,7 @@ function paletteEntry(kind, title, detail, run) {
 }
 
 function paletteViewEntries() {
-  const views = [["notes", "Notes"], ["projects", "Projects"], ["tools", "Tools"], ["cleanup", "Cleanup"], ["health", "Health"], ["workflows", "Workflows"]];
+  const views = [["notes", "Notes"], ["projects", "Projects"], ["tools", "Tools"], ["cleanup", "Cleanup"], ["health", "Health"], ["workflows", "Sessions"]];
   return views.map(([name, label]) => paletteEntry("View", `Go to ${label}`, "", () => selectTab(name)));
 }
 

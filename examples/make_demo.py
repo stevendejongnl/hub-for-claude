@@ -257,7 +257,7 @@ def build_account(home, config_dir, account, single):
         write_index(config_dir, slug, [entry for entry in entries if entry[0] not in UNINDEXED])
 
 
-# ---------- workflow runs, for the Workflows view ----------
+# ---------- sessions, agents and workflow runs, for the Sessions view ----------
 
 # pid 1 always exists, so the demo sessions count as running for as long as the machine is up.
 DEMO_PID = 1
@@ -285,12 +285,12 @@ def stamp(moment):
     return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
 
 
-def agent_transcript(started, tool_count, area):
+def agent_transcript(started, tool_count, area, model="claude-sonnet-5-5", prompt=None):
     lines = [
         {
             "type": "user",
             "timestamp": stamp(started),
-            "message": {"role": "user", "content": f"Audit the {area} area of the shop. Return findings."},
+            "message": {"role": "user", "content": prompt or f"Audit the {area} area of the shop. Return findings."},
         }
     ]
     for number in range(tool_count):
@@ -307,7 +307,13 @@ def agent_transcript(started, tool_count, area):
             {
                 "type": "assistant",
                 "timestamp": stamp(moment),
-                "message": {"role": "assistant", "content": content, "usage": usage},
+                "message": {
+                    "id": f"msg_{area}{number}",
+                    "role": "assistant",
+                    "model": model,
+                    "content": content,
+                    "usage": usage,
+                },
             }
         )
     return "\n".join(json.dumps(line) for line in lines) + "\n"
@@ -399,7 +405,13 @@ def tool_call(moment, number, name, arguments):
     return {
         "type": "assistant",
         "timestamp": stamp(moment),
-        "message": {"role": "assistant", "content": content, "usage": usage},
+        "message": {
+            "id": f"msg_story{number}",
+            "role": "assistant",
+            "model": "claude-sonnet-5-5",
+            "content": content,
+            "usage": usage,
+        },
     }
 
 
@@ -530,8 +542,12 @@ def write_finished_run(session_directory, now):
         {"type": "workflow_phase", "index": 1, "title": "Find"},
         {"type": "workflow_phase", "index": 2, "title": "Fix"},
     ]
+    run_directory = session_directory / "subagents" / "workflows" / run_id
     for number, label in enumerate(("find:checkout", "find:emails", "fix:checkout", "fix:emails"), start=1):
         phase = 1 if label.startswith("find") else 2
+        agent_started = now - timedelta(hours=1) + timedelta(minutes=phase, seconds=3 * number)
+        transcript = agent_transcript(agent_started, 8 + number, label, "claude-opus-5-5", f"Do the {label} step.")
+        write_text(run_directory / f"agent-adone{number:012d}.jsonl", transcript)
         progress.append(
             {
                 "type": "workflow_agent",
@@ -567,7 +583,43 @@ def write_finished_run(session_directory, now):
     write_text(session_directory / "workflows" / f"{run_id}.json", json.dumps(document, indent=1))
 
 
-def write_session(config_dir, home, session_id, project, name, status, now, minutes_ago):
+def write_main_agent(session_directory, now, minutes_ago, tool_count, model, prompt):
+    started = now - timedelta(minutes=minutes_ago)
+    transcript = agent_transcript(started, tool_count, "main", model, prompt)
+    write_text(session_directory.with_suffix(".jsonl"), transcript)
+
+
+def write_plain_agent(session_directory, now, agent_id, minutes_ago, tool_count, meta):
+    """A subagent that the Agent tool started outside a workflow."""
+    started = now - timedelta(minutes=minutes_ago)
+    transcript = agent_transcript(started, tool_count, agent_id, "claude-haiku-5-5", meta["description"])
+    path = session_directory / "subagents" / f"agent-{agent_id}.jsonl"
+    write_text(path, transcript)
+    write_text(path.with_name(f"agent-{agent_id}.meta.json"), json.dumps(meta))
+    return path
+
+
+def write_plain_agents(session_directory, now):
+    done = write_plain_agent(
+        session_directory,
+        now,
+        "aplain000000000001",
+        30,
+        5,
+        {"agentType": "Explore", "description": "Find the checkout tests", "finished": True},
+    )
+    age_file(done, 0.02)
+    write_plain_agent(
+        session_directory,
+        now,
+        "aplain000000000002",
+        3,
+        4,
+        {"agentType": "general-purpose", "description": "Check the payment retries", "requestShape": "background"},
+    )
+
+
+def write_session(config_dir, home, session_id, project, name, status, now, minutes_ago, entrypoint="cli"):
     started = int((now - timedelta(minutes=minutes_ago)).timestamp() * 1000)
     document = {
         "pid": DEMO_PID,
@@ -575,7 +627,7 @@ def write_session(config_dir, home, session_id, project, name, status, now, minu
         "cwd": str(home / "projects" / project),
         "startedAt": started,
         "kind": "interactive",
-        "entrypoint": "cli",
+        "entrypoint": entrypoint,
         "name": name,
         "status": status,
         "updatedAt": started,
@@ -585,14 +637,16 @@ def write_session(config_dir, home, session_id, project, name, status, now, minu
 
 
 def write_workflows(home, root):
-    """A busy work session with a live and a finished run, and an idle personal session."""
+    """A busy work session with plain agents, a live and a finished run, and an idle personal session."""
     now = datetime.now(timezone.utc)
     work = write_session(
         root / "accounts" / "work", home, "5e55a0d1-0000-4000-8000-000000000001", "shop", "Shop audit", "busy", now, 50
     )
+    write_main_agent(work, now, 50, 9, "claude-opus-5-5", "Audit the shop and fix what you find.")
+    write_plain_agents(work, now)
     write_live_run(work, now)
     write_finished_run(work, now)
-    write_session(
+    blog = write_session(
         root / "accounts" / "personal",
         home,
         "5e55a0d1-0000-4000-8000-000000000002",
@@ -601,7 +655,9 @@ def write_workflows(home, root):
         "idle",
         now,
         8,
+        "t3-code",
     )
+    write_main_agent(blog, now, 8, 4, "claude-sonnet-5-5", "Draft a post about the new search page.")
 
 
 def build(destination, single):

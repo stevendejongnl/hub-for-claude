@@ -3,7 +3,14 @@ import json
 from hub_for_claude.workflows import activity
 from hub_for_claude.workflows.activity_text import TEXT_LIMIT
 from hub_for_claude.workflows.activity import ActivityReader, split_heredoc, transcript_path
-from hub_for_claude.workflows.conftest import DONE_AGENT, LIVE_RUN, SESSION_ID, sample
+from hub_for_claude.workflows.conftest import (
+    DONE_AGENT,
+    LIVE_RUN,
+    SESSION_ID,
+    sample,
+    write_main_transcript,
+    write_plain_agent,
+)
 
 MOMENT = "2026-12-15T14:00:00.000Z"
 LATER = "2026-12-15T14:00:02.000Z"
@@ -201,3 +208,10 @@ def test_transcript_path_refuses_unknown_accounts_and_unsafe_ids(layout, session
     assert transcript_path(layout, "work", SESSION_ID, "../../etc", DONE_AGENT) is None
     assert transcript_path(layout, "work", SESSION_ID, "not-a-run", DONE_AGENT) is None
     assert transcript_path(layout, "work", "../x", LIVE_RUN, DONE_AGENT) is None
+
+
+def test_transcript_path_finds_the_main_transcript_and_plain_subagents(layout, session_tree):
+    main = write_main_transcript(session_tree)
+    plain = write_plain_agent(session_tree, "a1")
+    assert transcript_path(layout, "work", SESSION_ID, "main", "main") == main
+    assert transcript_path(layout, "work", SESSION_ID, "agents", "a1") == plain

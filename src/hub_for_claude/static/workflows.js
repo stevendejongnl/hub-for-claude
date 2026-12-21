@@ -1,22 +1,15 @@
 "use strict";
 
-// The Workflows tab: the workflow runs of every running Claude Code session, from GET /api/workflows.
+// The Sessions tab: every running Claude Code session with its agents and workflow runs, from GET /api/workflows.
 // Loaded after app.js. It polls only while its view is shown. Every animation comes from a change
 // between two polls: a new tool call, an agent that starts, or an agent that finishes.
 
 const WORKFLOW_POLL_MS = 2000;
 const WORKFLOW_STORAGE_KEY = "hub-for-claude-workflows";
-const TERMINAL_LINE_COUNT = 3;
+const TERMINAL_LINE_COUNT = 1;
 const COUNTER_ANIMATION_MS = 600;
 const FEED_LIMIT = 9;
 const RUN_LOG_LIMIT = 50;
-const SPARK_BUCKETS = 34;
-const SPARK_BUCKET_MS = 30000;
-const SPARK_WIDTH = 120;
-const SPARK_HEIGHT = 40;
-const SPARK_STEP = SPARK_WIDTH / (SPARK_BUCKETS - 2);
-const SPARK_SCALE_MINIMUM = 4;
-const SPARK_BOX_HEIGHT = 44;
 const DAG_COLUMN_MIN = 190;
 const DAG_COLUMN_GAP = 40;
 const ORBIT_WIDTH = 640;
@@ -30,11 +23,9 @@ const EDGE_TOLERANCE_PX = 1;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
 const TERMINAL_TRANSITIONS = ["is-updated", "is-started", "is-finished"];
-const AGENT_STATE_NAMES = { pending: "Waiting", queued: "Queued", running: "Running", limited: "Usage limit", done: "Done", failed: "Failed" };
-const TERMINAL_STATUS_TEXT = { pending: "waiting", queued: "queued", running: "running", limited: "limit", done: "exit 0", failed: "exit 1" };
-const RESULT_PLACEHOLDERS = { pending: "Not started yet.", queued: "Waiting for a free slot.", running: "Still working.", limited: "Stopped at the usage limit.", done: "", failed: "" };
-const SPAN_OPTIONS = [60, 90, 120, 180, 240, 300, 420, 600, 900, 1200, 1800];
-const AXIS_STEPS = [10, 15, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
+const AGENT_STATE_NAMES = { idle: "Idle", pending: "Waiting", queued: "Queued", running: "Running", limited: "Usage limit", done: "Done", failed: "Failed" };
+const TERMINAL_STATUS_TEXT = { idle: "idle", pending: "waiting", queued: "queued", running: "running", limited: "limit", done: "exit 0", failed: "exit 1" };
+const RESULT_PLACEHOLDERS = { idle: "Waiting for the user.", pending: "Not started yet.", queued: "Waiting for a free slot.", running: "Still working.", limited: "Stopped at the usage limit.", done: "", failed: "" };
 
 const workflows = {
   generation: 0,
@@ -51,7 +42,7 @@ const workflows = {
   focusRunId: null,
   view: "columns",
   follow: false,
-  newestFirst: false,
+  ideRunId: null,
   followedKey: null,
   agentId: null,
   hoverAgentId: null,
@@ -70,7 +61,6 @@ const orbitView = {
   root: null, svg: null, nodes: new Map(), labels: new Map(), edges: [], positions: new Map(),
   arc: null, arcLength: 0, hubText: null, phases: new Map(), popover: null,
 };
-const ganttView = { axis: null, gridlines: null, nowLine: null, bars: new Map(), phaseBands: new Map() };
 const workflowParts = { detail: null, header: null };
 
 /* ---------- formatting ---------- */
@@ -218,7 +208,6 @@ function restoreWorkflowChoices() {
   if (typeof saved.focusRunId === "string") workflows.focusRunId = saved.focusRunId;
   if (saved.view === "orbit") workflows.view = "orbit";
   workflows.follow = saved.follow === true;
-  workflows.newestFirst = saved.newestFirst === true;
 }
 
 function saveWorkflowChoices() {
@@ -228,7 +217,6 @@ function saveWorkflowChoices() {
     focusRunId: workflows.focusRunId,
     view: workflows.view,
     follow: workflows.follow,
-    newestFirst: workflows.newestFirst,
   };
   try {
     localStorage.setItem(WORKFLOW_STORAGE_KEY, JSON.stringify(choices));
@@ -383,11 +371,7 @@ function phaseTextForRun(run) {
 function summarizeSession(session) {
   const runs = runsOfSession(session);
   const live = runs.filter(isLiveRun);
-  const summary = { runs, liveCount: live.length, finishedCount: runs.length - live.length, activeRun: live[0] || runs[0] || null };
-  const agents = summary.activeRun ? summary.activeRun.agents : [];
-  summary.totalAgents = agents.length;
-  summary.finishedAgents = countFinished(agents);
-  summary.runningAgents = runs.reduce((total, run) => total + run.agents.filter((agent) => agent.state === "running").length, 0);
+  const summary = { runs, liveCount: live.length, finishedCount: runs.length - live.length };
   summary.isBusy = live.length > 0 || session.status === "busy";
   return summary;
 }
@@ -517,6 +501,7 @@ function showFetchProblem(text) {
 function receiveSnapshot(snapshot) {
   const changes = collectChanges(snapshot);
   workflows.snapshot = snapshot;
+  addAgentRuns(snapshot);
   applyDefaultSelection(snapshot.sessions);
   renderWorkflows(changes);
 }
@@ -532,11 +517,21 @@ function selectionIsGone(sessions) {
   return !sessions.some((session) => workflows.selected.has(sessionKey(session)));
 }
 
-// Until the user picks sessions, every session with a running run is selected.
+function isBusySession(session) {
+  return session.status === "busy" || hasLiveRun(session);
+}
+
+function newestSession(sessions) {
+  return sessions.reduce((newest, session) => ((session.updatedAt || 0) > (newest.updatedAt || 0) ? session : newest));
+}
+
+// Until the user picks sessions, every busy session is selected, or else the one that changed last.
 function applyDefaultSelection(sessions) {
   if (workflows.userChose && !selectionIsGone(sessions)) return;
   workflows.userChose = false;
-  workflows.selected = new Set(sessions.filter(hasLiveRun).map(sessionKey));
+  const busy = sessions.filter(isBusySession);
+  const chosen = busy.length || !sessions.length ? busy : [newestSession(sessions)];
+  workflows.selected = new Set(chosen.map(sessionKey));
 }
 
 function chooseSelection(selected) {
@@ -565,13 +560,18 @@ function renderWorkflows(changes) {
   element("wf-empty").hidden = hasSessions;
   setText(element("wf-empty"), "No Claude Code session is running.");
   element("wf-sessions").hidden = !hasSessions;
-  element("wf-run-panel").hidden = !hasSessions;
-  if (!hasSessions) return closeAgentDrawer();
+  if (!hasSessions) {
+    element("wf-run-panel").hidden = true;
+    renderBoard();
+    return closeAgentDrawer();
+  }
   renderWorkflowAccountFilter(snapshot.sessions);
   syncSessionCards(snapshot.sessions);
   updateSessionCards();
   playCardChanges(changes);
+  renderBoard();
   const runIds = selectedRunIds();
+  element("wf-run-panel").hidden = runIds.length === 0;
   syncFocus(runIds);
   syncSwitcher(runIds);
   updateSwitcher();
@@ -620,26 +620,6 @@ function syncSessionCards(sessions) {
   element("wf-card-grid").replaceChildren(...cards);
 }
 
-function makeCardStat(term, className) {
-  const item = makeElement("span", "c-stats-item");
-  const value = makeElement("span", `c-stats-value ${className}`);
-  item.append(makeElement("span", "c-stats-term", term), value);
-  return { item, value };
-}
-
-function makeSparkline(account) {
-  const svg = makeSvg("svg", {
-    class: `c-spark ${accountClass(account)}`, viewBox: `0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`,
-    preserveAspectRatio: "none", "aria-hidden": "true",
-  });
-  const track = makeSvg("g", { class: "spark-track" });
-  const area = makeSvg("path", { class: "area" });
-  const line = makeSvg("path", { class: "line" });
-  track.append(area, line);
-  svg.appendChild(track);
-  return { svg, area, line };
-}
-
 function makeCardTop(session) {
   const top = makeElement("span", "c-top");
   const check = makeElement("span", "check");
@@ -656,26 +636,14 @@ function createSessionCard(session) {
   const card = makeElement("button", "c-card");
   card.type = "button";
   card.dataset.session = sessionKey(session);
+  card.dataset.hover = `session:${sessionKey(session)}`;
   card.setAttribute("aria-pressed", "false");
   const top = makeCardTop(session);
-  const spark = makeSparkline(session.account);
-  const wrap = makeElement("span", "c-spark-wrap");
-  const end = makeElement("span", "c-spark-end");
-  const endDot = makeElement("span", `c-end-dot ${accountClass(session.account)}`);
-  end.appendChild(endDot);
-  wrap.append(spark.svg, end);
-  const stats = makeElement("span", "c-stats");
-  const live = makeCardStat("Live", "number");
-  const done = makeCardStat("Done", "number");
-  const agents = makeCardStat("Agents", "number");
-  const age = makeCardStat("Age", "c-age");
-  stats.append(live.item, done.item, agents.item, age.item);
   const refs = {
     card, pulse: top.pulse, statusText: top.statusText, name: makeElement("span", "c-name"), project: makeElement("span", "c-project"),
-    area: spark.area, line: spark.line, endDot, phase: makeElement("span", "c-phase"),
-    live: live.value, done: done.value, agents: agents.value, age: age.value,
+    chips: makeElement("span", "c-chips"), phase: makeElement("span", "c-phase"), meta: makeElement("span", "c-meta mono"),
   };
-  card.append(top.top, refs.name, refs.project, wrap, refs.phase, stats);
+  card.append(top.top, refs.name, refs.project, refs.chips, refs.phase, refs.meta);
   workflowCards.set(sessionKey(session), refs);
   return refs;
 }
@@ -713,92 +681,44 @@ function updateSessionCards() {
 }
 
 function updateCardPhase(phase, summary) {
-  const run = summary.activeRun;
-  const key = run ? `${run.workflowName}|${phaseTextForRun(run)}|${summary.finishedAgents}/${summary.totalAgents}` : "none";
+  const run = summary.runs.find(isLiveRun);
+  const key = run ? `${run.workflowName}|${phaseTextForRun(run)}|${countFinished(run.agents)}/${run.agents.length}` : "none";
   if (phase.dataset.key === key) return;
   phase.dataset.key = key;
-  if (!run) return phase.replaceChildren(document.createTextNode("No workflow runs yet"));
-  const text = `  ${phaseTextForRun(run)}, ${summary.finishedAgents}/${summary.totalAgents}`;
+  phase.hidden = !run;
+  if (!run) return phase.replaceChildren();
+  const text = `  ${phaseTextForRun(run)}, ${countFinished(run.agents)}/${run.agents.length}`;
   phase.replaceChildren(makeElement("b", null, run.workflowName), document.createTextNode(text));
+}
+
+function cardChipTexts(session, summary) {
+  const agents = session.agents || [];
+  const running = agents.filter((agent) => agent.state === "running").length;
+  const texts = [];
+  if (agents.length) texts.push([pluralize(agents.length, "agent") + (running ? `, ${running} running` : ""), running > 0]);
+  if (summary.runs.length) texts.push([pluralize(summary.runs.length, "workflow") + (summary.liveCount ? `, ${summary.liveCount} live` : ""), summary.liveCount > 0]);
+  if (!texts.length) texts.push(["main only", false]);
+  return texts;
+}
+
+function updateCardChips(node, session, summary) {
+  const texts = cardChipTexts(session, summary);
+  const key = JSON.stringify(texts);
+  if (node.dataset.key === key) return;
+  node.dataset.key = key;
+  node.replaceChildren(...texts.map(([text, live]) => chip(text, live ? "is-live" : "")));
 }
 
 function updateSessionCard(session, refs, summary) {
   refs.card.setAttribute("aria-pressed", String(workflows.selected.has(sessionKey(session))));
   refs.card.hidden = !isCardVisible(session, summary);
-  if (refs.card.title !== (session.cwd || "")) refs.card.title = session.cwd || "";
   refs.pulse.classList.toggle("live", summary.isBusy);
   setText(refs.statusText, session.status || (summary.isBusy ? "busy" : "idle"));
   setText(refs.name, session.name || session.sessionId);
   setText(refs.project, session.project || session.cwd || "");
+  updateCardChips(refs.chips, session, summary);
   updateCardPhase(refs.phase, summary);
-  setNumber(refs.live, summary.liveCount);
-  setNumber(refs.done, summary.finishedCount);
-  setNumber(refs.agents, summary.runningAgents);
-  setText(refs.age, session.startedAt ? formatSpanShort(Date.now() - session.startedAt) : "");
-  updateSparkline(refs, sessionActivity(summary.runs));
-}
-
-/* ---------- sparkline: running agents and tool calls per 30 seconds ---------- */
-
-function sparkFirstBucket(now) {
-  return Math.floor(now / SPARK_BUCKET_MS) - SPARK_BUCKETS + 1;
-}
-
-function addToolCounts(counts, agent, first) {
-  for (const tool of agent.tools) {
-    const bucket = Math.floor((tool.at || 0) / SPARK_BUCKET_MS) - first;
-    if (bucket >= 0 && bucket < SPARK_BUCKETS) counts[bucket] += 1;
-  }
-}
-
-function addRunningCounts(counts, agent, first, now) {
-  if (!agent.startedAt) return;
-  const from = Math.max(0, Math.floor(agent.startedAt / SPARK_BUCKET_MS) - first);
-  const to = Math.min(SPARK_BUCKETS - 1, Math.floor(agentEndMs(agent, now) / SPARK_BUCKET_MS) - first);
-  for (let bucket = from; bucket <= to; bucket += 1) counts[bucket] += 1;
-}
-
-function sessionActivity(runs) {
-  const now = Date.now();
-  const first = sparkFirstBucket(now);
-  const counts = new Array(SPARK_BUCKETS).fill(0);
-  for (const run of runs) {
-    for (const agent of run.agents) {
-      addToolCounts(counts, agent, first);
-      addRunningCounts(counts, agent, first, isLiveRun(run) ? now : runNowMs(run));
-    }
-  }
-  return { counts, first, now };
-}
-
-function sparkY(value, scale) {
-  return SPARK_HEIGHT - 3 - (value / scale) * (SPARK_HEIGHT - 8);
-}
-
-// Each point sits at the middle of its 30 seconds, so the line moves left a little at every poll.
-function sparkX(bucket, activity) {
-  const middle = (activity.first + bucket + 0.5) * SPARK_BUCKET_MS;
-  return SPARK_WIDTH - ((activity.now - middle) / SPARK_BUCKET_MS) * SPARK_STEP;
-}
-
-function sparkLinePath(activity, scale) {
-  return activity.counts
-    .map((value, bucket) => `${bucket === 0 ? "M" : "L"}${sparkX(bucket, activity).toFixed(2)} ${sparkY(value, scale).toFixed(2)}`)
-    .join(" ");
-}
-
-function updateSparkline(refs, activity) {
-  const scale = Math.max(SPARK_SCALE_MINIMUM, ...activity.counts);
-  const linePath = sparkLinePath(activity, scale);
-  if (refs.line.getAttribute("d") === linePath) return;
-  const firstX = sparkX(0, activity).toFixed(2);
-  const lastX = sparkX(SPARK_BUCKETS - 1, activity).toFixed(2);
-  refs.line.setAttribute("d", linePath);
-  refs.area.setAttribute("d", `${linePath} L${lastX} ${SPARK_HEIGHT} L${firstX} ${SPARK_HEIGHT} Z`);
-  const lastValue = activity.counts[SPARK_BUCKETS - 1];
-  const top = SPARK_BOX_HEIGHT - (sparkY(lastValue, scale) / SPARK_HEIGHT) * SPARK_BOX_HEIGHT;
-  refs.endDot.style.top = `-${top.toFixed(1)}px`;
-  refs.endDot.style.opacity = lastValue > 0 ? "1" : "0.5";
+  setText(refs.meta, sessionMetaText(session, Date.now()));
 }
 
 function playCardChanges(changes) {
@@ -807,7 +727,6 @@ function playCardChanges(changes) {
     const session = run ? sessionOfRun(run) : null;
     const refs = session ? workflowCards.get(sessionKey(session)) : null;
     if (!refs) continue;
-    if (change.type === "tool") restartAnimation(refs.endDot, "blip");
     if (change.type === "finished") restartAnimation(refs.card, "finish");
   }
 }
@@ -952,7 +871,6 @@ function renderFocusedRun(changes) {
   updateRunHeader(workflowParts.header, run);
   updateRunGraph(run);
   updateOrbit(run);
-  updateGantt(run, runChanges);
   routeRunChanges(run, runChanges);
   updateFeed(run, rebuilt);
   updatePopover(run);
@@ -966,7 +884,6 @@ function buildRunViews(run) {
   element("wf-run-header").replaceChildren(workflowParts.header);
   buildRunGraph(run);
   buildOrbit(run);
-  buildGantt(run);
 }
 
 function routeRunChanges(run, changes) {
@@ -977,7 +894,7 @@ function routeRunChanges(run, changes) {
 }
 
 function updateOpenDrawer(run) {
-  if (workflows.agentId === null) return;
+  if (workflows.agentId === null || workflows.ideRunId !== null) return;
   if (!findAgent(run, workflows.agentId)) return closeAgentDrawer();
   updateDetailBody(workflowParts.detail, run, workflows.agentId);
 }
@@ -1671,265 +1588,6 @@ function updatePopover(run) {
   renderTerminal(orbitView.popover, agent, run);
 }
 
-/* ---------- Gantt timeline ---------- */
-
-function niceSpan(elapsedSeconds) {
-  const target = elapsedSeconds + 8;
-  for (const option of SPAN_OPTIONS) {
-    if (option >= target) return option;
-  }
-  return Math.ceil(target / 600) * 600;
-}
-
-function timelineWindow(run) {
-  const start = runStartMs(run);
-  const now = runNowMs(run);
-  return { start, now, span: niceSpan((now - start) / 1000), live: isLiveRun(run) };
-}
-
-function toPercent(moment, timeline) {
-  return ((moment - timeline.start) / 1000 / timeline.span) * 100;
-}
-
-function chooseAxisStep(span) {
-  for (const step of AXIS_STEPS) {
-    if (span / step <= 6) return step;
-  }
-  return Math.ceil(span / 6 / 3600) * 3600;
-}
-
-function renderAxis(axis, timeline) {
-  const key = String(timeline.span);
-  if (axis.dataset.span === key) return;
-  axis.dataset.span = key;
-  const step = chooseAxisStep(timeline.span);
-  const labels = [];
-  for (let seconds = 0; seconds <= timeline.span; seconds += step) {
-    const label = makeElement("span", null, formatClock(seconds));
-    label.style.left = `${(seconds / timeline.span) * 100}%`;
-    if (seconds === 0) label.classList.add("first");
-    if (seconds + step > timeline.span && seconds / timeline.span > 0.94) label.classList.add("last");
-    labels.push(label);
-  }
-  axis.replaceChildren(...labels);
-}
-
-function renderGridlines(container, timeline) {
-  const key = String(timeline.span);
-  if (container.dataset.span === key) return;
-  container.dataset.span = key;
-  const step = chooseAxisStep(timeline.span);
-  const lines = [];
-  for (let seconds = step; seconds < timeline.span; seconds += step) {
-    const line = makeElement("span", "gridline");
-    line.style.left = `${(seconds / timeline.span) * 100}%`;
-    lines.push(line);
-  }
-  container.replaceChildren(...lines);
-}
-
-function placeNowLine(line, timeline) {
-  line.style.left = `${toPercent(timeline.now, timeline)}%`;
-  line.classList.toggle("ended", !timeline.live);
-  setText(line.querySelector(".now-tag"), timeline.live ? formatMilliseconds(timeline.now - timeline.start) : "end");
-}
-
-function placeSegment(segment, from, to, timeline, keepWhenEmpty) {
-  if (!from || (to - from <= 0 && !keepWhenEmpty)) {
-    segment.classList.add("is-hidden");
-    return;
-  }
-  segment.classList.remove("is-hidden");
-  segment.style.left = `${toPercent(from, timeline)}%`;
-  segment.style.width = `${Math.max(0, toPercent(to, timeline) - toPercent(from, timeline))}%`;
-}
-
-// The queued part is shown only when the run file says when the agent was queued.
-function placeAgentBars(bars, agent, timeline) {
-  const hasQueue = agent.queuedAt !== null && agent.queuedAt !== undefined;
-  placeSegment(bars.queued, hasQueue ? agent.queuedAt : null, agent.startedAt || timeline.now, timeline, false);
-  placeSegment(bars.run, agent.startedAt, agentEndMs(agent, timeline.now), timeline, true);
-  bars.run.dataset.state = agent.state;
-}
-
-function phaseSpan(run, phaseIndex, now) {
-  let from = null;
-  let to = null;
-  let open = false;
-  for (const agent of agentsInPhase(run, phaseIndex)) {
-    const begin = agent.queuedAt || agent.startedAt;
-    if (begin && (from === null || begin < from)) from = begin;
-    if (agent.state === "running") open = true;
-    if (agent.endedAt && (to === null || agent.endedAt > to)) to = agent.endedAt;
-  }
-  if (from === null) return null;
-  return { from, to: open || to === null ? now : to };
-}
-
-function placePhaseBands(run, timeline) {
-  for (const [phaseIndex, band] of ganttView.phaseBands) {
-    const span = phaseSpan(run, phaseIndex, timeline.now);
-    if (span) placeSegment(band, span.from, span.to, timeline, true);
-    else band.classList.add("is-hidden");
-  }
-}
-
-function createBars(container) {
-  const queued = makeElement("span", "seg seg-queued is-hidden");
-  const running = makeElement("span", "seg seg-run is-hidden");
-  container.append(queued, running);
-  return { queued, run: running };
-}
-
-function buildGanttFrame(rowCount) {
-  const grid = makeElement("div", "gantt-grid");
-  const nowLayer = makeElement("div", "gantt-now");
-  const nowLine = makeElement("div", "now-line");
-  nowLine.append(makeElement("span", "now-tag"));
-  nowLayer.append(nowLine);
-  grid.style.gridRow = `1 / span ${rowCount}`;
-  nowLayer.style.gridRow = `1 / span ${rowCount}`;
-  ganttView.gridlines = grid;
-  ganttView.nowLine = nowLine;
-  return [grid, nowLayer];
-}
-
-function ganttPhaseOrder(run) {
-  const order = run.phases.map((phase, position) => position + 1);
-  return workflows.newestFirst ? order.reverse() : order;
-}
-
-function ganttAgentOrder(run, phaseIndex) {
-  const agents = agentsInPhase(run, phaseIndex);
-  return workflows.newestFirst ? agents.reverse() : agents;
-}
-
-function syncNewestFirstButton() {
-  element("wf-newest-first").setAttribute("aria-pressed", String(workflows.newestFirst));
-}
-
-function setNewestFirst(isOn) {
-  workflows.newestFirst = isOn;
-  syncNewestFirstButton();
-  saveWorkflowChoices();
-  const run = currentRun();
-  if (!run) return;
-  buildGantt(run);
-  updateGantt(run, []);
-  markSelection();
-}
-
-function buildGantt(run) {
-  ganttView.bars = new Map();
-  ganttView.phaseBands = new Map();
-  const gantt = makeElement("div", "gantt");
-  const corner = makeElement("div", "gantt-corner muted small", "Agent");
-  ganttView.axis = makeElement("div", "axis");
-  corner.style.gridArea = "1 / 1";
-  ganttView.axis.style.gridArea = "1 / 2";
-  gantt.append(corner, ganttView.axis);
-  let rowCount = 1;
-  for (const phaseIndex of ganttPhaseOrder(run)) {
-    rowCount += 1;
-    appendGanttPhaseRow(gantt, run, phaseIndex, rowCount);
-    for (const agent of ganttAgentOrder(run, phaseIndex)) {
-      rowCount += 1;
-      appendGanttRow(gantt, agent, rowCount);
-    }
-  }
-  gantt.append(...buildGanttFrame(rowCount));
-  element("wf-gantt-root").replaceChildren(gantt);
-}
-
-function appendGanttPhaseRow(gantt, run, phaseIndex, rowNumber) {
-  const phase = run.phases[phaseIndex - 1];
-  const label = makeElement("div", "gantt-phase-label");
-  label.append(makeElement("span", "phase-num", String(phaseIndex)), makeElement("span", null, phase.title), makeElement("span", "muted small", phase.detail || ""));
-  const track = makeElement("div", "gantt-phase-track");
-  const band = makeElement("span", "phase-band is-hidden");
-  track.append(band);
-  ganttView.phaseBands.set(phaseIndex, band);
-  label.style.gridRow = String(rowNumber);
-  track.style.gridRow = String(rowNumber);
-  gantt.append(label, track);
-}
-
-function appendGanttRow(gantt, agent, rowNumber) {
-  const key = agentKey(agent);
-  const label = makeElement("button", "gantt-label");
-  label.type = "button";
-  label.dataset.action = "open-agent";
-  label.dataset.agent = key;
-  label.append(makeElement("span", "state-dot"), makeElement("span", "node-label", agent.label), makeElement("span", "node-meta"));
-  const track = makeElement("div", "gantt-track");
-  track.dataset.action = "open-agent";
-  track.dataset.agent = key;
-  track.tabIndex = -1;
-  const bars = createBars(track);
-  bars.label = label;
-  bars.track = track;
-  bars.marks = new Map();
-  label.style.gridRow = String(rowNumber);
-  track.style.gridRow = String(rowNumber);
-  ganttView.bars.set(key, bars);
-  gantt.append(label, track);
-}
-
-function syncToolMarks(bars, agent, timeline, animate) {
-  const keys = new Set();
-  for (const tool of agent.tools) {
-    if (!tool.at) continue;
-    const key = toolKey(tool);
-    keys.add(key);
-    if (!bars.marks.has(key)) bars.marks.set(key, addToolMark(bars.track, animate));
-    bars.marks.get(key).style.left = `${toPercent(tool.at, timeline)}%`;
-  }
-  for (const [key, mark] of bars.marks) {
-    if (keys.has(key)) continue;
-    mark.remove();
-    bars.marks.delete(key);
-  }
-}
-
-function addToolMark(track, fresh) {
-  const mark = makeElement("span", fresh && !REDUCED_MOTION.matches ? "mark fresh" : "mark");
-  track.append(mark);
-  return mark;
-}
-
-function ganttMetaText(agent, now) {
-  if (!agent.startedAt && (agent.queuedAt === null || agent.queuedAt === undefined)) return "";
-  if (!agent.startedAt) return `q ${formatMilliseconds(agentQueuedMs(agent, now))}`;
-  return formatMilliseconds(agentRunningMs(agent, now));
-}
-
-function updateGanttAgent(agent, timeline, changedKeys) {
-  const bars = ganttView.bars.get(agentKey(agent));
-  if (!bars) return;
-  bars.label.dataset.state = displayState(agent);
-  placeAgentBars(bars, agent, timeline);
-  syncToolMarks(bars, agent, timeline, changedKeys.has(agentKey(agent)));
-  setText(bars.label.querySelector(".node-meta"), ganttMetaText(agent, timeline.now));
-}
-
-function applyGanttChange(change) {
-  const bars = ganttView.bars.get(change.agentKey);
-  if (!bars) return;
-  if (change.type === "start") restartAnimation(bars.run, "grow-in");
-  if (change.type === "done" || change.type === "failed") restartAnimation(bars.run, "seg-settle");
-}
-
-function updateGantt(run, changes) {
-  const timeline = timelineWindow(run);
-  renderAxis(ganttView.axis, timeline);
-  renderGridlines(ganttView.gridlines, timeline);
-  placeNowLine(ganttView.nowLine, timeline);
-  placePhaseBands(run, timeline);
-  const toolChanges = new Set(changes.filter((change) => change.type === "tool").map((change) => change.agentKey));
-  for (const agent of run.agents) updateGanttAgent(agent, timeline, toolChanges);
-  for (const change of changes) applyGanttChange(change);
-}
-
 /* ---------- drawer with the agent detail ---------- */
 
 function buildDetailSection(title, fieldName, tag, className, areaClass) {
@@ -2169,20 +1827,14 @@ function followedGraphNode(key) {
   return { node: runGraph.nodes.get(key), scroller: element("wf-dag-wrap") };
 }
 
-function followedGanttRow(key) {
-  return element("wf-gantt-root").querySelector(`.gantt-label[data-agent="${CSS.escape(key)}"]`);
-}
-
 // The graph scrolls sideways to the agent. The page itself scrolls only when the agent is
-// fully visible in neither the graph nor the timeline, so following does not fight the reader.
+// not fully visible, so following does not fight the reader.
 function scrollToFollowed(key) {
   const graph = followedGraphNode(key);
   if (graph.node && graph.scroller) centerHorizontally(graph.node, graph.scroller);
   const page = element("workflows-view");
-  const row = followedGanttRow(key);
-  const seen = [graph.node, row].some((node) => node && isFullyVisibleIn(node, page));
-  const target = graph.node || row;
-  if (!seen && target) target.scrollIntoView({ behavior: REDUCED_MOTION.matches ? "auto" : "smooth", block: "nearest" });
+  const target = graph.node;
+  if (target && !isFullyVisibleIn(target, page)) target.scrollIntoView({ behavior: REDUCED_MOTION.matches ? "auto" : "smooth", block: "nearest" });
 }
 
 function applyFollow(run) {
@@ -2238,6 +1890,7 @@ function closeAgentDrawerByHand() {
 }
 
 function handleWorkflowClick(event) {
+  if (handleBoardClick(event)) return;
   const target = event.target.closest("[data-action]");
   if (!target) return;
   const action = target.dataset.action;
@@ -2245,7 +1898,6 @@ function handleWorkflowClick(event) {
   else if (action === "close-detail") closeAgentDrawerByHand();
   else if (action === "open-ide") openIde();
   else if (action === "toggle-follow") setFollow(!workflows.follow);
-  else if (action === "toggle-newest-first") setNewestFirst(!workflows.newestFirst);
   else if (action === "pick-run") focusRun(target.dataset.run);
   else if (action === "set-view") chooseWorkflowView(target.dataset.view);
 }
@@ -2306,13 +1958,11 @@ function wireWorkflowEvents() {
 function startWorkflows() {
   restoreWorkflowChoices();
   element("wf-graph-legend").append(buildLegend(["pending", "queued", "running", "limited", "done", "failed"]));
-  element("wf-gantt-legend").append(buildLegend(["queued", "running", "done", "failed"]));
   workflowParts.detail = buildDetailBody();
   element("wf-drawer-body").append(workflowParts.detail);
   wireWorkflowEvents();
   setWorkflowView(workflows.view);
   syncFollowButton();
-  syncNewestFirstButton();
   syncWorkflowPolling();
 }
 

@@ -8,7 +8,7 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 - Find stale notes and clean them up. Nothing is deleted for good.
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
 - Turn one or more notes into a skill.
-- Watch the multi-agent workflow runs of every running Claude Code session live.
+- Watch every running Claude Code session live: its main agent, subagents and workflow runs, with tokens and an estimated price.
 - Let Claude Code and other tools read all of this through a read-only MCP server.
 - If you use more than one Claude Code account (for example work and personal): share chosen notes between accounts. Sharing is opt-in for each note.
 
@@ -277,22 +277,27 @@ Dangling links, notes missing from the index, index lines without a file, near-d
 
 The work terms check helps you avoid sharing work details by accident. It has no terms by default. Put your own regular expressions, one per line, in `~/.config/hub-for-claude/work-terms.txt` (or `$XDG_CONFIG_HOME/hub-for-claude/work-terms.txt`), for example `\bacme\b` and `\bPROJ-\d+\b`. A hit is a warning only.
 
-### Workflows
+### Sessions
 
-![Workflows view](docs/workflows.jpg)
+![Sessions view](docs/sessions.jpg)
 
-Live view of the workflow runs (the multi-agent runs that `ultracode` starts) of every Claude Code session that is running now, across all accounts and projects. It polls every 2 seconds while the tab is open.
+Live view of every Claude Code session that is running now, across all accounts and projects: its main agent, the subagents it started and its workflow runs (the multi-agent runs that `ultracode` starts). It polls every 2 seconds while the tab is open.
 
-- Session cards: one per running session, with its account, project and a live activity line. Filter by account, hide idle sessions and select one or more. Watch scrolls to the runs of the selected sessions, and Clear removes the selection. With more than one run selected, a switcher picks the run in focus.
-- Graph: switch between Columns (a column per phase, an agent as a small terminal card with its last three tool calls) and Orbit (a ring per phase, an agent as a dot; hover to see its card). Orbit has a side panel with the progress of each phase and the latest activity.
-- Timeline: one bar per agent over time, with a line for now. For a finished run the bar also shows how long the agent waited in the queue. Newest first puts the last phase and the last agent on top.
-- The view keeps your choices after a reload: the selected sessions, the run in focus, Columns or Orbit, Follow and Newest first.
-- Click an agent or a bar to open a drawer with its prompt, tool calls, result and the run log.
-- Follow (next to Columns and Orbit) keeps the drawer open on the agent with the newest activity. The graph scrolls to that agent and the timeline marks its row. When no agent runs, it stays on the agent that changed last. Close the drawer or click another agent to stop following.
+- Session cards: one per running session, with its account, project, the number of agents and workflows, and one line with where it runs (CLI or T3), how long it runs, its tokens and an estimated price. Filter by account, hide idle sessions and select one or more. A busy session is selected by default. Watch scrolls to the runs of the selected sessions, and Clear removes the selection.
+- Agents: for each selected session a tree with the main agent, the plain subagents (a background agent in italics) and each workflow run with its phases and agents. Each row shows the model and a bar over time, with a line for now. Open and close a run or a phase with its arrow.
+- Hover a card or a row to see how long it ran, how long it waited in the queue, the tool calls, the tokens (input, cache read, cache write, output) and an estimated price. The price uses the API list price of the model. Subscription use is not billed per token, so it only shows what the same work would cost on the API. A model without a known price shows a `+` after the amount.
+- Click an agent row to open its IDE view. Click a workflow row to show its graph below.
+
+![Workflow graph](docs/workflow-graph.jpg)
+
+- Graph: switch between Columns (a column per phase, an agent as a small terminal card with its last tool call) and Orbit (a ring per phase, an agent as a dot; hover to see its card). Orbit has a side panel with the progress of each phase and the latest activity. With more than one run selected, a switcher picks the run in focus.
+- The view keeps your choices after a reload: the selected sessions, the run in focus, Columns or Orbit, and Follow.
+- Click an agent in the graph to open a drawer with its prompt, tool calls, result and the run log.
+- Follow (next to Columns and Orbit) keeps the drawer open on the agent with the newest activity. The graph scrolls to that agent. When no agent runs, it stays on the agent that changed last. Close the drawer or click another agent to stop following.
 - IDE view: the IDE view button in the drawer (or `i`) shows what the agent does as if you watch over its shoulder. See below.
 - When the account of a session hits its usage limit, the agents that wait for it turn amber, and the run header shows the limit message of Claude Code, which names the reset time. The agent's clock stops at the limit. When the run goes on, Claude Code starts the step again as a new agent. That new attempt takes the place of the stopped one, and the agent panel shows the attempt number.
 
-The view reads files that Claude Code writes for its own use, read-only: `sessions/<pid>.json` for running sessions, and per session `workflows/` and `subagents/workflows/`. A run that is still going has no summary file yet, so the view builds it from the run journal and the agent transcripts, and the queue time is not known until the run ends. These files are not a documented format. When one has a shape the view does not know, a warning bar says so instead of showing wrong numbers.
+The view reads files that Claude Code writes for its own use, read-only: `sessions/<pid>.json` for running sessions, the main transcript `projects/<project>/<session>.jsonl`, and per session `subagents/agent-*.jsonl` for plain subagents, `workflows/` and `subagents/workflows/`. A reply that a transcript writes over several lines counts once. A subagent counts as running while its transcript changed in the last two minutes, unless its meta file says it finished. A run that is still going has no summary file yet, so the view builds it from the run journal and the agent transcripts, and the queue time is not known until the run ends. These files are not a documented format. When one has a shape the view does not know, a warning bar says so instead of showing wrong numbers.
 
 #### IDE view
 
@@ -462,7 +467,7 @@ On macOS, make a Shortcuts or Automator action that runs `hub-for-claude open`, 
 - The MCP server gives the connected client the full text of your notes and instruction files, from every account the hub finds. Connect only clients you trust with that.
 - The server binds to `127.0.0.1` only. It refuses requests with another `Host` header, refuses writes that lack the `X-Requested-With` header, and sends a Content Security Policy that blocks inline scripts.
 - Raw HTML in a note is not rendered.
-- The Workflows view only reads session and transcript files. It shows the start of each agent prompt and result, so a run can show text from your code or tickets on screen.
+- The Sessions view only reads session and transcript files. It shows the start of each agent prompt and result, so a run can show text from your code or tickets on screen.
 - Only files and entries that the server listed itself can be read, edited or removed.
 - The only network traffic is the update check (see Updates): a request to the GitHub API for the newest release, with no data about you. Set `HUB_FOR_CLAUDE_NO_UPDATE_CHECK=1` to turn it off. Fonts and scripts are served from the package.
 - Claude reads your notes and instruction files as instructions. Treat write access to them as sensitive.

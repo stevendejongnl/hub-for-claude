@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from hub_for_claude.workflows.conftest import DONE_AGENT, sample
 from hub_for_claude.workflows.transcripts import TranscriptReader, context_tokens, tool_summary
 
@@ -79,3 +81,40 @@ def test_a_reply_after_the_limit_clears_it(tmp_path):
     assert reader.read(path)["limit"] is not None
     path.write_text(path.read_text() + replies[-1])
     assert reader.read(path)["limit"] is None
+
+
+def reply_line(reply_id, output_tokens, model="claude-opus-5-5"):
+    usage = {"input_tokens": 0, "output_tokens": output_tokens}
+    message = {"id": reply_id, "model": model, "role": "assistant", "content": [], "usage": usage}
+    return json.dumps({"type": "assistant", "timestamp": "2026-12-15T14:04:41.133Z", "message": message}) + "\n"
+
+
+def test_a_reply_written_as_several_lines_counts_once(tmp_path):
+    path = tmp_path / "agent.jsonl"
+    path.write_text(reply_line("msg_1", 1_000_000) + reply_line("msg_1", 1_000_000) + reply_line("msg_2", 500_000))
+    stats = TranscriptReader().read(path)
+    assert stats["usage"]["output"] == 1_500_000
+    assert stats["cost"] == pytest.approx(30.0)
+    assert stats["model"] == "claude-opus-5-5"
+    assert "replies" not in stats
+
+
+def test_a_repeated_reply_read_in_a_later_poll_replaces_its_numbers(tmp_path):
+    path = tmp_path / "agent.jsonl"
+    path.write_text(reply_line("msg_1", 100))
+    reader = TranscriptReader()
+    reader.read(path)
+    path.write_text(path.read_text() + reply_line("msg_1", 300))
+    assert reader.read(path)["usage"]["output"] == 300
+
+
+def test_a_model_without_a_price_marks_the_cost_as_incomplete(tmp_path):
+    path = tmp_path / "agent.jsonl"
+    path.write_text(reply_line("msg_1", 100, model="claude-unknown-9"))
+    assert TranscriptReader().read(path)["priced"] is False
+
+
+def test_the_sample_transcript_has_a_cost():
+    stats = TranscriptReader().read(sample(f"agent-{DONE_AGENT}.jsonl"))
+    assert stats["usage"]["cacheWrite5m"] > 0
+    assert stats["cost"] > 0

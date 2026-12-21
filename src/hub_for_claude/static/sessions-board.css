@@ -1,0 +1,80 @@
+/* The Sessions tab: compact session cards, the agent board (tree with a timeline) and the hover card. */
+
+/* ---------- session cards ---------- */
+
+.workflows .c-card > * { min-width: 0; }
+.workflows .c-chips { display: grid; justify-items: start; gap: 4px; min-height: 20px; }
+.workflows .c-chips .chip { font-size: 11px; }
+.workflows .c-chips .chip.is-live { background: var(--accent-soft); color: var(--accent); }
+.workflows .c-phase[hidden] { display: none; }
+.workflows .c-meta { padding-top: 7px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- board ---------- */
+
+.workflows .board { --board-name: 280px; --board-model: 84px; --board-gap: 12px; --board-lane-start: calc(var(--board-name) + var(--board-model) + 2 * var(--board-gap)); }
+.workflows .board-bar-top { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.workflows .board-bar-top .small { justify-self: end; text-align: right; }
+.workflows .board-legend i[data-state="running"] { background: var(--accent); }
+.workflows .board-list { display: grid; gap: 14px; padding: 12px 14px 14px; }
+.workflows .board-list:empty { display: none; }
+.workflows .board-session { display: grid; gap: 6px; }
+.workflows .board-title { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 8px; justify-self: start; font-size: 13px; cursor: default; }
+.workflows .board-title-meta { font: 11.5px var(--font-mono); }
+.workflows .board-body { position: relative; display: grid; gap: 1px; }
+
+.workflows .board-head,
+.workflows .board-row { display: grid; grid-template-columns: var(--board-name) var(--board-model) minmax(0, 1fr); gap: var(--board-gap); align-items: center; }
+.workflows .board-head { padding-bottom: 4px; margin-bottom: 3px; border-bottom: 1px solid var(--border); font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.workflows .board-axis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font: 400 11px var(--font-mono); letter-spacing: 0; text-transform: none; }
+.workflows .board-axis span:last-child { text-align: left; }
+
+.workflows .board-row { min-height: 26px; border-radius: 6px; cursor: pointer; transition: background 0.15s; }
+.workflows .board-row:hover, .workflows .board-row:focus-visible { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.workflows .board-row.selected { background: var(--accent-soft); }
+.workflows .board-name { display: grid; grid-template-columns: calc(var(--depth, 0) * 16px) 16px auto minmax(0, 1fr) auto; align-items: center; gap: 6px; min-width: 0; padding-left: 4px; font-size: 12.5px; }
+.workflows .board-name::before { content: ""; }
+.workflows .board-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .board-row.is-workflow .board-label, .workflows .board-row.is-phase .board-label { font-weight: 600; }
+.workflows .board-row.is-agent[data-state="done"] .board-label, .workflows .board-row.is-agent[data-state="idle"] .board-label { color: var(--muted); }
+.workflows .board-row.is-background .board-label { font-style: italic; }
+.workflows .board-count { padding-right: 4px; font-size: 11px; color: var(--muted); }
+.workflows .board-model { overflow: hidden; font-size: 11px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+
+.workflows .board-twist, .workflows .board-twist-space { width: 16px; height: 16px; }
+.workflows .board-twist { display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
+.workflows .board-twist::before { content: ""; width: 0; height: 0; border-top: 4px solid transparent; border-bottom: 4px solid transparent; border-left: 5px solid currentColor; transition: transform 0.15s; }
+.workflows .board-twist[aria-expanded="true"]::before { transform: rotate(90deg); }
+.workflows .board-twist:hover { background: var(--border); color: var(--text); }
+
+.workflows .board-lane { position: relative; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--border) 55%, transparent); }
+.workflows .board-row.is-agent .board-lane { height: 8px; }
+.workflows .board-bar { position: absolute; top: 0; bottom: 0; border-radius: 3px; transition: left 0.7s linear, width 0.7s linear; }
+.workflows .board-bar[hidden] { display: none; }
+.workflows .board-bar.is-run { background: var(--state-color); }
+.workflows .board-row[data-state="idle"] .board-bar.is-run { background: var(--border-strong); }
+.workflows .board-row[data-state="running"] .board-bar.is-run { background: var(--accent); }
+.workflows .board-row.is-workflow .board-bar.is-run, .workflows .board-row.is-phase .board-bar.is-run { opacity: 0.55; }
+.workflows .board-bar.is-queued {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warning) 45%, transparent) 0 3px, transparent 3px 6px);
+}
+.workflows .board-now { position: absolute; top: 24px; bottom: 0; width: 1px; background: var(--accent); opacity: 0.55; pointer-events: none; }
+
+/* ---------- hover card ---------- */
+
+.workflows .hover-card { position: fixed; z-index: 40; display: grid; gap: 8px; width: 240px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 12px; pointer-events: none; }
+.workflows .hover-card[hidden] { display: none; }
+.workflows .hover-card h4 { margin: 0; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .hover-sub { margin: -6px 0 0; color: var(--muted); font-size: 11.5px; }
+.workflows .hover-usage { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.workflows .hover-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0; }
+.workflows .hover-list dt { color: var(--muted); }
+.workflows .hover-list dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.workflows .hover-list.is-total { padding-top: 6px; border-top: 1px solid var(--border); }
+.workflows .hover-list.is-total dd { font-weight: 700; }
+.workflows .hover-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+
+@media (max-width: 760px) {
+  .workflows .board { --board-name: 180px; --board-model: 0px; }
+  .workflows .board-model { display: none; }
+  .workflows .board-bar-top .small { display: none; }
+}

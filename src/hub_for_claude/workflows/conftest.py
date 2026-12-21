@@ -57,3 +57,22 @@ def session_tree(layout):
     write_live_run(directory)
     write_finished_run(directory)
     return directory
+
+
+def write_main_transcript(session_directory):
+    """The session's own transcript, next to its folder: `<project>/<session>.jsonl`."""
+    path = session_directory.parent / f"{session_directory.name}.jsonl"
+    shutil.copy(sample(f"agent-{DONE_AGENT}.jsonl"), path)
+    return path
+
+
+def write_plain_agent(session_directory, agent_id, finished=True, model="claude-haiku-5-5"):
+    """A plain subagent from the Agent tool, outside any workflow."""
+    subagents = session_directory / "subagents"
+    subagents.mkdir(parents=True, exist_ok=True)
+    shutil.copy(sample(f"agent-{DONE_AGENT}.jsonl"), subagents / f"agent-{agent_id}.jsonl")
+    meta = {"agentType": "Explore", "description": "Find the order code", "requestShape": "background", "model": model}
+    if finished is not None:
+        meta["finished"] = finished
+    (subagents / f"agent-{agent_id}.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    return subagents / f"agent-{agent_id}.jsonl"

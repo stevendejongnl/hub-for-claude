@@ -57,6 +57,7 @@ def session_entry(account, document, run_ids):
         "cwd": cwd,
         "project": project_name(cwd),
         "status": document.get("status", ""),
+        "entrypoint": document.get("entrypoint", ""),
         "startedAt": document.get("startedAt"),
         "updatedAt": document.get("updatedAt"),
         "runIds": run_ids,

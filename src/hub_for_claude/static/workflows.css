@@ -13,7 +13,7 @@
 .workflows .mono { font-family: var(--font-mono); }
 .workflows .small { font-size: 12.5px; }
 .workflows button { padding: 6px 13px; }
-.workflows [role="button"]:focus-visible, .workflows .gantt-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.workflows [role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .workflows button.ghost[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .workflows .chip { display: inline-block; }
 .workflows .dot { display: inline-block; }
@@ -22,7 +22,7 @@
 .workflows .view-switch button:hover { color: var(--text); }
 .workflows .view-switch.small button { padding: 2px 10px; font-size: 12.5px; }
 
-/* Account colors for the sparkline and its end dot. */
+/* Account colors. */
 .workflows .work { --account-color: var(--work); }
 .workflows .personal { --account-color: var(--personal); }
 .workflows .shared { --account-color: var(--shared); }
@@ -84,22 +84,8 @@
 .workflows .c-status { display: grid; grid-auto-flow: column; align-items: center; gap: 6px; justify-self: end; font-size: 12px; color: var(--muted); }
 .workflows .c-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workflows .c-project { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -6px; }
-.workflows .c-spark-wrap { display: grid; }
-.workflows .c-spark { display: block; width: 100%; height: 44px; border-radius: 6px; background: var(--background); overflow: hidden; }
-.workflows .c-spark .area { stroke: none; opacity: 0.16; }
-.workflows .c-spark .line { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.workflows .c-spark .area { fill: var(--account-color, var(--muted)); }
-.workflows .c-spark .line { stroke: var(--account-color, var(--muted)); }
-.workflows .c-spark-end { position: relative; height: 0; }
-.workflows .c-end-dot { position: absolute; right: 2px; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--surface); border: 2px solid var(--muted); transition: top 0.6s ease-out; }
-.workflows .c-end-dot { border-color: var(--account-color, var(--muted)); }
-.workflows .c-end-dot.blip { animation: wf-blip 0.45s ease-out; }
 .workflows .c-phase { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 18px; }
 .workflows .c-phase b { color: var(--text); font-weight: 600; }
-.workflows .c-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(max-content, 1.2fr); gap: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
-.workflows .c-stats-item { display: grid; }
-.workflows .c-stats-term { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-.workflows .c-stats-value { font-size: 13px; font-weight: 600; white-space: nowrap; }
 
 .workflows .pulse { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); transition: background 0.3s; }
 .workflows .pulse.live { background: var(--accent); }
@@ -182,7 +168,7 @@
 .workflows .term-head .glyph { width: 12px; height: 12px; }
 .workflows .term-label { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .workflows .term-time { color: var(--muted); font-variant-numeric: tabular-nums; }
-.workflows .term-body { height: calc(3 * 1.5em + 8px); padding: 4px 8px; overflow: hidden; display: grid; align-content: end; }
+.workflows .term-body { height: calc(1.5em + 8px); padding: 4px 8px; overflow: hidden; display: grid; align-content: end; }
 .workflows .term-lines { display: grid; }
 .workflows .term-line { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 7px; white-space: nowrap; opacity: 0.62; transition: opacity 0.4s; }
 .workflows .term-line:last-child { opacity: 1; }
@@ -272,46 +258,6 @@
 .workflows .feed-text b { font: 600 11.5px var(--font-mono); color: var(--text); margin-right: 6px; }
 .workflows .feed li.feed-empty { grid-template-columns: 1fr; color: var(--muted); }
 
-/* ---------- 4A: Gantt ---------- */
-
-.workflows .gantt { display: grid; grid-template-columns: 236px minmax(0, 1fr); column-gap: 12px; }
-.workflows .gantt > * { min-width: 0; }
-.workflows .gantt-corner { align-self: end; padding: 0 8px 4px; }
-.workflows .axis { position: relative; height: 22px; border-bottom: 1px solid var(--border); }
-.workflows .axis span { position: absolute; bottom: 4px; transform: translateX(-50%); font: 11px var(--font-mono); color: var(--muted); white-space: nowrap; }
-.workflows .axis span.first { transform: none; }
-.workflows .axis span.last { transform: translateX(-100%); }
-.workflows .gantt-phase-label { grid-column: 1; display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 7px; align-items: center; padding: 12px 8px 4px; font-size: 12.5px; font-weight: 600; }
-.workflows .gantt-phase-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workflows .gantt-phase-label .muted { font-weight: 400; }
-.workflows .phase-num { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--border); color: var(--muted); font-size: 11px; font-weight: 700; }
-.workflows .gantt-phase-track { grid-column: 2; position: relative; padding-top: 12px; }
-.workflows .phase-band { position: absolute; top: calc(50% + 4px); height: 4px; border-radius: 2px; background: var(--border-strong); opacity: 0.6; transition: left 0.7s linear, width 0.7s linear; }
-.workflows .phase-band.is-hidden { visibility: hidden; }
-.workflows .gantt-label { grid-column: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; font: 12.5px var(--font-mono); text-align: left; }
-.workflows .gantt-label .node-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workflows .gantt-label .node-meta { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.workflows .gantt-label[data-state="pending"] .node-label { color: var(--muted); }
-.workflows .gantt-track { grid-column: 2; position: relative; z-index: 1; height: 28px; border-radius: 6px; cursor: pointer; }
-.workflows .gantt-label:hover, .workflows .gantt-track:hover { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
-.workflows .gantt-label.selected, .workflows .gantt-track.selected { background: var(--accent-soft); }
-.workflows .seg { position: absolute; top: 50%; height: 12px; border-radius: 4px; transform: translateY(-50%); transition: left 0.7s linear, width 0.7s linear, background-color 0.3s; }
-.workflows .seg.is-hidden { visibility: hidden; }
-.workflows .seg-run { min-width: 3px; background: var(--state-color); }
-.workflows .seg-run[data-state="running"]::after { content: ""; position: absolute; top: -3px; right: -3px; bottom: -3px; width: 6px; border-radius: 4px; background: var(--accent); opacity: 0.3; animation: wf-edge-glow 1.4s ease-in-out infinite; }
-.workflows .seg.grow-in { animation: wf-grow-in 0.45s ease-out; }
-.workflows .seg.seg-settle { animation: wf-seg-settle 0.7s ease-out; }
-.workflows .mark { position: absolute; top: 4px; bottom: 4px; z-index: 1; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--surface); opacity: 0.55; transition: left 0.7s linear; }
-.workflows .mark.fresh { animation: wf-mark-in 0.4s ease-out; }
-.workflows .gantt-grid, .workflows .gantt-now { grid-column: 2; position: relative; pointer-events: none; }
-.workflows .gantt-grid { z-index: 0; }
-.workflows .gantt-now { z-index: 2; }
-.workflows .gridline { position: absolute; top: 22px; bottom: 0; width: 1px; background: var(--border); }
-.workflows .now-line { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); transition: left 0.7s linear; }
-.workflows .now-line.ended { background: var(--border-strong); }
-.workflows .now-tag { position: absolute; top: 2px; left: 1px; transform: translateX(-50%); padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--accent-text); font: 600 10.5px/16px var(--font-mono); white-space: nowrap; }
-.workflows .now-line.ended .now-tag { background: var(--border-strong); color: var(--text); }
-
 /* ---------- 4A: side drawer ---------- */
 
 .workflows .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 20; width: 400px; display: grid; grid-template-rows: auto minmax(0, 1fr); border-left: 1px solid var(--border); background: var(--surface-raised); transform: translateX(100%); visibility: hidden; transition: transform 0.28s ease, box-shadow 0.28s, visibility 0s 0.28s; }
@@ -325,10 +271,10 @@
 .workflows .detail-top { grid-area: head; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .workflows .detail-top .state-dot { width: 11px; height: 11px; }
 .workflows .detail-label { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
-.workflows .detail-stats { grid-area: stats; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-.workflows .detail-stats div { padding: 6px 7px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
-.workflows .detail-stats dt { overflow: hidden; font-size: 11px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.workflows .detail-stats dd { font: 600 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.workflows .detail-stats { grid-area: stats; display: grid; grid-auto-flow: column; justify-content: start; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.workflows .detail-stats div { display: grid; grid-auto-flow: column; gap: 6px; align-items: baseline; }
+.workflows .detail-stats dt { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.workflows .detail-stats dd { font: 600 12.5px var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .workflows .detail-section { display: grid; gap: 6px; align-content: start; }
 .workflows .detail-section h5 { display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .workflows .detail-pre { margin: 0; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: 12px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
@@ -359,7 +305,6 @@
 /* ---------- keyframes ---------- */
 
 @keyframes wf-pulse-ring { 0% { transform: scale(0.5); opacity: 0.6; } 100% { transform: scale(1.5); opacity: 0; } }
-@keyframes wf-blip { 0% { transform: scale(1); } 40% { transform: scale(1.7); } 100% { transform: scale(1); } }
 @keyframes wf-bump { 0% { transform: translateY(0); } 30% { transform: translateY(-3px); color: var(--accent); } 100% { transform: translateY(0); } }
 @keyframes wf-finish-ring { 0% { box-shadow: 0 0 0 0 var(--state-done); } 100% { box-shadow: 0 0 0 10px transparent; } }
 
@@ -382,10 +327,6 @@
 @keyframes wf-halo { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
 @keyframes wf-feed-in { from { opacity: 0; transform: translateY(-6px); background: var(--accent-soft); } }
 @keyframes wf-dot-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: 0 0 0 6px transparent; } }
-@keyframes wf-edge-glow { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.45; } }
-@keyframes wf-grow-in { from { transform: translateY(-50%) scaleY(0.2); opacity: 0.2; } to { transform: translateY(-50%) scaleY(1); opacity: 1; } }
-@keyframes wf-seg-settle { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--state-color) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
-@keyframes wf-mark-in { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 0.55; } }
 @keyframes wf-enter-down { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @keyframes wf-fade-in { from { opacity: 0; } to { opacity: 1; } }
 
