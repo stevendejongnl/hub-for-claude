@@ -209,7 +209,7 @@ Make sure `hub-for-claude` is on the `PATH` that Claude Code sees. Use the absol
 
 ## The views
 
-The six views sit in the top bar. Each has its own address (`#projects`, `#tools`, `#cleanup`, `#health`, `#workflows`; Notes has no address, and an open note has `#<account>/<slug>/<file>`), so reload and the browser back button work.
+The six views sit in the top bar. Each has its own address (`#projects`, `#tools`, `#cleanup`, `#health`, and `#workflows` for Sessions; Notes has no address, and an open note has `#<account>/<slug>/<file>`), so reload and the browser back button work.
 
 The page refreshes itself. Every few seconds it checks the notes, settings, skills, commands and agents on disk, and it redraws only what changed. It keeps your scroll position, and it does not replace a note that you are editing.
 
