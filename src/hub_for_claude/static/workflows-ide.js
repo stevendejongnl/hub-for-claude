@@ -22,8 +22,10 @@ const ide = {
   cache: new Map(),
   key: null,
   position: null,
+  viewPath: null,
   hidden: new Set(),
   shownKey: "",
+  callKey: "",
   parts: {},
 };
 
@@ -396,11 +398,24 @@ function currentIndex(events) {
 
 function jumpTo(seq) {
   ide.position = seq;
+  ide.viewPath = null;
   renderIde();
 }
 
 function goLive() {
   ide.position = null;
+  ide.viewPath = null;
+  renderIde();
+}
+
+// Show another file in the editor. The replay position stays; a step, a jump or Live shows the file of the call again.
+function viewFile(path) {
+  ide.viewPath = path;
+  renderIde();
+}
+
+function followCall() {
+  ide.viewPath = null;
   renderIde();
 }
 
@@ -513,12 +528,24 @@ function renderTree(workspace) {
   ide.parts.tree.body.replaceChildren(...nodes);
 }
 
-function treeFile(workspace, path) {
+function fileClasses(workspace, path) {
+  if (path === workspace.active) return " is-active";
+  return path === workspace.callPath ? " is-current" : "";
+}
+
+function fileButton(workspace, path, className) {
   const file = workspace.files.get(path);
-  const row = makeElement("div", `ide-tree-file mono${path === workspace.active ? " is-active" : ""}`);
-  row.title = path;
-  row.append(makeElement("span", null, path.split("/").pop()), makeElement("span", `ide-flag flag-${file.flag}`, file.flag));
-  return row;
+  const button = makeElement("button", `${className} mono${fileClasses(workspace, path)}`);
+  button.type = "button";
+  button.dataset.ideAction = "view-file";
+  button.dataset.path = path;
+  button.title = path === workspace.callPath ? `${path} (the file of this call)` : `${path} (click to view)`;
+  button.append(makeElement("span", null, path.split("/").pop()), makeElement("span", `ide-flag flag-${file.flag}`, file.flag));
+  return button;
+}
+
+function treeFile(workspace, path) {
+  return fileButton(workspace, path, "ide-tree-file");
 }
 
 function treeLegend() {
@@ -532,13 +559,7 @@ function treeLegend() {
 }
 
 function renderTabs(workspace) {
-  const tabs = workspace.order.map((path) => {
-    const file = workspace.files.get(path);
-    const tab = makeElement("span", `ide-tab mono${path === workspace.active ? " is-active" : ""}`);
-    tab.title = path;
-    tab.append(makeElement("span", null, path.split("/").pop()), makeElement("span", `ide-flag flag-${file.flag}`, file.flag));
-    return tab;
-  });
+  const tabs = workspace.order.map((path) => fileButton(workspace, path, "ide-tab"));
   ide.parts.tabs.replaceChildren(...tabs);
 }
 
@@ -652,9 +673,17 @@ function animateRows(rows, isNew) {
   });
 }
 
+function editorInfo(workspace, file) {
+  const info = ide.parts.editor.info;
+  info.replaceChildren(makeElement("span", "ide-info-path", file ? file.path : ""));
+  if (file && workspace.callPath && file.path !== workspace.callPath) {
+    info.append(ideButton("ghost small ide-follow", "follow-call", "Back to the call", `Show ${workspace.callPath} again`));
+  }
+}
+
 function renderEditor(workspace, isNew) {
   const file = workspace.active ? workspace.files.get(workspace.active) : null;
-  ide.parts.editor.info.textContent = file ? file.path : "";
+  editorInfo(workspace, file);
   if (!file) {
     ide.parts.editor.body.replaceChildren(makeElement("p", "muted ide-empty", "No file opened yet. Reads, edits and writes show here."));
     return;
@@ -662,8 +691,12 @@ function renderEditor(workspace, isNew) {
   const rows = editorRows(workspace, file);
   ide.parts.editor.body.replaceChildren(...rows);
   animateRows(rows, isNew);
-  const target = focusRow(workspace, rows);
   const body = ide.parts.editor.body;
+  if (workspace.active !== workspace.callPath) {
+    body.scrollTop = 0;
+    return;
+  }
+  const target = focusRow(workspace, rows);
   if (target) body.scrollTop = Math.max(0, target.offsetTop - body.clientHeight / 3);
 }
 
@@ -812,6 +845,7 @@ function renderIde() {
   if (target.key !== ide.key) {
     ide.key = target.key;
     ide.position = null;
+    ide.viewPath = null;
     restartActivityPolling();
   }
   const entry = ideCacheFor(target.key);
@@ -820,19 +854,24 @@ function renderIde() {
   const session = sessionOfRun(target.run);
   const cwd = session ? session.cwd : "";
   const workspace = replayEvents(events, cwd, index);
+  workspace.callPath = workspace.active;
+  if (ide.viewPath !== null && workspace.files.has(ide.viewPath)) workspace.active = ide.viewPath;
   const finished = events.slice(0, index + 1).filter((event) => event.done).length;
-  const shownKey = `${target.key}#${index >= 0 ? events[index].seq : -1}#${finished}`;
-  const isNew = shownKey !== ide.shownKey;
+  const callKey = `${target.key}#${index >= 0 ? events[index].seq : -1}#${finished}`;
+  const shownKey = `${callKey}#${workspace.active}`;
+  const isNew = callKey !== ide.callKey;
+  const changed = shownKey !== ide.shownKey;
+  ide.callKey = callKey;
   ide.shownKey = shownKey;
   renderIdeHeader(target, workspace, entry);
   renderProblem(entry);
   renderScrub(events, index, entry);
   renderFeed(events, index, cwd);
-  if (!isNew) return;
+  if (!changed) return;
   renderTree(workspace);
   renderTabs(workspace);
   renderEditor(workspace, isNew);
-  renderIdeTerminal(workspace, isNew);
+  if (isNew) renderIdeTerminal(workspace, isNew);
 }
 
 /* ---------- opening, closing and input ---------- */
@@ -847,6 +886,7 @@ function openIde() {
   if (!ide.parts.root) buildIdeFrame();
   ide.open = true;
   ide.shownKey = "";
+  ide.callKey = "";
   placeIde();
   const root = element("wf-ide");
   root.hidden = false;
@@ -911,6 +951,8 @@ function handleIdeClick(event) {
   else if (action === "previous") stepBy(currentEvents(), -1);
   else if (action === "next") stepBy(currentEvents(), 1);
   else if (action === "jump") jumpTo(Number(target.dataset.seq));
+  else if (action === "view-file") viewFile(target.dataset.path);
+  else if (action === "follow-call") followCall();
 }
 
 const IDE_KEYS = {

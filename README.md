@@ -313,6 +313,7 @@ The IDE view replays the tool calls of one agent like an editor with a terminal 
 - A diff can only show at the real line numbers when the agent read the file earlier in the run with Read (or wrote it), because the transcript holds only what the tool calls showed. Otherwise a Python replace shows the old and new text without line numbers, and a `sed` change shows its rule. A change that the view cannot follow (a `sed` address, Python slicing) shows the part it can, with a note.
 - Terminal: each command with its output and exit code. The output arrives when the command ends. A command that still runs shows a clock. Lines with FAILED or an error are red.
 - Files touched (left) marks each file R (read), M (modified), A (added) or S (heredoc scratch). Tool calls (right) lists the calls, newest first.
+- Click a file in Files touched or a tab to view it in the editor, as it is at that call. The view stays on that file while new calls come in. Back to the call, a step or Live shows the file of the current call again.
 - Close a sidebar with its arrow or with `[` (files) and `]` (tool calls). It becomes a narrow rail with a count. The view remembers which sidebars are closed.
 - The track at the bottom has a block per call. Click a block or a call to replay from there, step with Left and Right, and press End or "Replay: back to latest" to follow the newest call again. With Follow on, the IDE view moves to the agent with the newest activity. `Esc` closes the IDE view.
 
