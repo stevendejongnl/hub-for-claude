@@ -25,6 +25,15 @@ def pane_processes(run):
     return {int(row[0]): row[1] for row in rows if len(row) == 2 and row[0].isdigit()}
 
 
+def ancestors(pid, run=run_command):
+    """The process and its parents, nearest first. A loop or a very deep tree ends the walk."""
+    chain = []
+    while pid and pid not in chain and len(chain) < MAXIMUM_PARENTS:
+        chain.append(pid)
+        pid = parent_process(pid, run)
+    return chain
+
+
 def find_pane(pid, run=run_command):
     """The pane id (like `%4`) that holds this process, found by walking up its parent processes."""
     panes = pane_processes(run)

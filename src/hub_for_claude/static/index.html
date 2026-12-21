@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/workflows.css">
   <link rel="stylesheet" href="/static/workflows-ide.css">
   <link rel="stylesheet" href="/static/sessions-board.css">
+  <link rel="stylesheet" href="/static/session-launcher.css">
   <link rel="stylesheet" href="/static/session-changes.css">
   <link rel="stylesheet" href="/static/session-tabs.css">
   <link rel="stylesheet" href="/static/loading.css">
@@ -73,7 +74,7 @@
 
   <div class="progress" aria-hidden="true"></div>
 
-  <div class="shell" id="shell" data-view="notes">
+  <div class="shell" id="shell" data-view="workflows">
     <nav class="sidebar" aria-label="Filters" data-view="notes">
       <section class="side-group">
         <h2 class="side-title">Scope</h2>
@@ -326,6 +327,10 @@
     </main>
     <main id="workflows-view" class="workflows" hidden>
       <div class="wf-page">
+        <div class="c-toolbar wf-launchbar">
+          <span></span>
+          <button id="wf-new" type="button" class="primary" title="Start a Claude Code session in a terminal program">New session</button>
+        </div>
         <div id="wf-problems" class="wf-problems" hidden>
           <p>Claude Code wrote a file in a shape this view does not know, so some numbers can be missing.</p>
           <details>
@@ -344,7 +349,8 @@
             <span></span>
             <span id="wf-selected-count" class="c-selected-count"></span>
             <button id="wf-clear" type="button" class="ghost">Clear</button>
-            <button id="wf-terminal" type="button" hidden title="Bring the tmux pane of this session forward">Terminal</button>
+            <button id="wf-terminal" type="button" hidden title="Bring the terminal of this session forward">Terminal</button>
+            <button id="wf-prompt" type="button" hidden title="Type a prompt into this session">Send prompt</button>
             <button id="wf-watch" type="button" class="primary">Watch</button>
           </div>
           <div id="wf-card-grid" class="c-grid"></div>
@@ -467,12 +473,39 @@
       </div>
     </div>
   </div>
+  <div id="launch-dialog" class="palette" hidden>
+    <div id="launch-backdrop" class="palette-backdrop"></div>
+    <div class="palette-box skill-box" role="dialog" aria-modal="true" aria-labelledby="launch-title">
+      <h2 id="launch-title" class="skill-title">New session</h2>
+      <div id="launch-start-fields" class="launch-fields">
+        <label class="skill-field">Project
+          <select id="launch-project"></select>
+        </label>
+        <label class="skill-field">Account
+          <select id="launch-account"></select>
+        </label>
+        <label class="skill-field">Start it in
+          <select id="launch-backend"></select>
+        </label>
+      </div>
+      <label class="skill-field"><span id="launch-prompt-label">Prompt</span>
+        <textarea id="launch-prompt" class="launch-prompt" spellcheck="true"></textarea>
+      </label>
+      <p id="launch-hint" class="muted small"></p>
+      <p id="launch-problem" class="skill-problem" hidden></p>
+      <div class="actions">
+        <button id="launch-go" type="button" class="primary">Start</button>
+        <button id="launch-cancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
   <script src="/static/loading.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/workflows.js"></script>
   <script src="/static/sessions-board.js"></script>
   <script src="/static/session-changes.js"></script>
   <script src="/static/session-comments.js"></script>
+  <script src="/static/session-launcher.js"></script>
   <script src="/static/session-tabs.js"></script>
   <script src="/static/workflows-ide.js"></script>
   <script src="/static/skill_maker.js"></script>

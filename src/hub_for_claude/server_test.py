@@ -342,9 +342,9 @@ def test_workflow_terminal_is_available_only_for_a_session_in_a_tmux_pane(client
     write_session(layout.account_dir("work"), pid=os.getpid(), sessionId="alive")
     query = {"account": "work", "session": "alive"}
     client.app.state.terminal_run = Machine({os.getpid(): 300}, {300: "%4"}).run
-    assert client.get("/api/workflows/terminal", params=query).json() == {"available": True}
+    assert client.get("/api/workflows/terminal", params=query).json() == {"available": True, "terminal": "tmux"}
     client.app.state.terminal_run = Machine({os.getpid(): 1}, {300: "%4"}).run
-    assert client.get("/api/workflows/terminal", params=query).json() == {"available": False}
+    assert client.get("/api/workflows/terminal", params=query).json() == {"available": False, "terminal": None}
     assert client.get("/api/workflows/terminal", params={**query, "session": "gone"}).status_code == 404
 
 
@@ -359,6 +359,59 @@ def test_workflow_terminal_post_brings_the_pane_forward(client, layout):
     answer = client.post("/api/workflows/terminal", json={"account": "work", "session": "alive"}, headers=headers)
     assert answer.json() == {"jumped": True}
     assert ["tmux", "select-pane", "-t", "%4"] in machine.ran
+
+
+def test_a_prompt_is_typed_into_the_terminal_that_holds_the_session(client, layout):
+    from hub_for_claude.workflows.conftest import write_session
+    from hub_for_claude.workflows.session_terminal_test import Machine
+
+    write_session(layout.account_dir("work"), pid=os.getpid(), sessionId="alive")
+    machine = Machine({os.getpid(): 300}, {300: "%4"})
+    client.app.state.terminal_run = machine.run
+    headers = {"X-Requested-With": "hub-for-claude"}
+    body = {"account": "work", "session": "alive", "text": "run the tests"}
+    assert client.post("/api/workflows/prompt", json=body, headers=headers).json() == {"sent": True}
+    assert ["tmux", "send-keys", "-t", "%4", "-l", "run the tests"] in machine.ran
+    assert client.post("/api/workflows/prompt", json={**body, "text": " "}, headers=headers).status_code == 400
+    client.app.state.terminal_run = Machine({os.getpid(): 1}, {300: "%4"}).run
+    assert client.post("/api/workflows/prompt", json=body, headers=headers).status_code == 409
+
+
+def test_the_terminal_programs_are_listed_with_their_availability(client):
+    from hub_for_claude.workflows.session_terminal_test import Machine
+
+    client.app.state.terminal_run = Machine({}, {}, tmux=False).run
+    listed = {entry["name"]: entry for entry in client.get("/api/terminals").json()}
+    assert listed["tmux"]["available"] is False
+    assert listed["background"] == {"name": "background", "label": "Background process", "available": True, "headless": True}
+
+
+def test_a_new_session_starts_in_the_chosen_terminal_with_the_account_of_the_request(client, layout, tmp_path):
+    from hub_for_claude.workflows.session_terminal_test import Machine
+
+    machine = Machine({}, {})
+    client.app.state.terminal_run = machine.run
+    headers = {"X-Requested-With": "hub-for-claude"}
+    body = {"account": "work", "directory": str(tmp_path), "prompt": "hello", "backend": "tmux"}
+    assert client.post("/api/sessions/start", json=body, headers=headers).json() == {"started": True}
+    window = next(command for command in machine.ran if command[:2] == ["tmux", "new-window"])
+    assert window[2:4] == ["-c", str(tmp_path)]
+    assert f"CLAUDE_CONFIG_DIR={layout.account_dir('work')}" in window[4] and "hello" in window[4]
+    assert client.post("/api/sessions/start", json={**body, "directory": "/no/such"}, headers=headers).status_code == 400
+    assert client.post("/api/sessions/start", json={**body, "backend": "herdr"}, headers=headers).status_code == 409
+    assert client.post("/api/sessions/start", json={**body, "account": "nobody"}, headers=headers).status_code == 400
+
+
+def test_a_background_session_needs_a_prompt_and_runs_detached(client, layout, tmp_path):
+    started = []
+    client.app.state.start_process = lambda command, directory, log: started.append((command, directory, log)) or True
+    client.app.state.terminal_log_directory = tmp_path / "logs"
+    headers = {"X-Requested-With": "hub-for-claude"}
+    body = {"account": "work", "directory": str(tmp_path), "prompt": "", "backend": "background"}
+    assert client.post("/api/sessions/start", json=body, headers=headers).status_code == 400
+    answer = client.post("/api/sessions/start", json={**body, "prompt": "go"}, headers=headers)
+    assert answer.json() == {"started": True}
+    assert started[0][0][-2:] == ["-p", "go"]
 
 
 def running_work_session(layout, tmp_path):

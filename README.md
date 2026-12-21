@@ -8,7 +8,7 @@ A local web app and command line tool for your Claude Code setup. It runs on you
 - Find stale notes and clean them up. Nothing is deleted for good.
 - Run health checks: dangling links, notes missing from the index, near-duplicates.
 - Turn one or more notes into a skill.
-- Watch every running Claude Code session live: its main agent, subagents and workflow runs, with tokens and an estimated price. Read what an agent did as code (files, commands and git changes), leave comments on lines and commands for it to act on, and jump to its tmux pane.
+- Watch every running Claude Code session live: its main agent, subagents and workflow runs, with tokens and an estimated price. Read what an agent did as code (files, commands and git changes), leave comments on lines and commands for it to act on, jump to its terminal (tmux, Zellij, Herdr or your own), send it a prompt, and start new sessions.
 - Let Claude Code and other tools read all of this through a read-only MCP server, including your review comments.
 - If you use more than one Claude Code account (for example work and personal): share chosen notes between accounts. Sharing is opt-in for each note.
 
@@ -319,15 +319,39 @@ The Code tab shows what one agent does, as code. It needs one selected session (
 
 Click a line of a diff or a file, or press `Comment` on a command, write a note and press `Save comment`. The note shows under the line or the command. A comment has `Done` (the agent did it, or you no longer need it) and `Delete`.
 
-- Hub for Claude does not type anything into a terminal. It keeps each comment in `<account>/hub-for-claude/comments/<session>.json`, outside your project, so no project gets a new file. Only the page writes this file.
+- Saving a comment does not type anything into a terminal. Only the **Send prompt** button does that (see Terminals below). Hub for Claude keeps each comment in `<account>/hub-for-claude/comments/<session>.json`, outside your project, so no project gets a new file. Only the page writes this file.
 - The agent reads the comments with the `get_review_comments` tool of the MCP server (see below). Pass the working folder to get only the comments of that session.
 - The agent sees a comment only when it calls the tool. A busy session may not call it for a long time, and a session that does not know the tool never calls it. After you leave comments, tell the session once: "check the Hub for Claude comments". Or add one line to the `CLAUDE.md` of the project: `Before you finish a task, call get_review_comments from the hub-for-claude MCP server with your working folder, and act on the open comments.`
 - The agent cannot mark a comment as done, because the MCP server is read-only. You resolve comments in the page.
 - A comment holds at most 2,000 characters, and a session at most 200 comments. Do not put secrets in a comment: the file is plain text.
 
-#### Terminal (only with tmux)
+#### Terminals: bring forward, send a prompt, start a session
 
-When the selected session runs in a tmux pane, a `Terminal` button appears in the toolbar above the cards. It brings that pane forward in tmux (`select-window` and `select-pane`). Hub for Claude finds the pane by walking up the parent processes of the session until it meets the shell of a pane. Without tmux, or for a session outside tmux, the button does not show, and nothing else changes.
+Hub for Claude works with the terminal program you use. Each one is a backend:
+
+| Backend | Find a running session | Bring forward | Send prompt | Start a session |
+|---|---|---|---|---|
+| tmux | yes | yes | yes | yes (new window) |
+| Zellij | yes | yes | yes | yes (new pane in the first session) |
+| Herdr | yes | yes | yes | not yet (Herdr has no one-step command for it) |
+| Background process | no | no | no | yes (print mode, log file in the state folder under `sessions/`) |
+| Custom (`terminals.json`) | if `focus` is set | if `focus` is set | if `send` is set | if `launch` is set |
+
+The Zellij and Herdr backends follow the documentation of those programs and are not tested against a live install yet.
+
+- **Terminal** and **Send prompt** buttons appear in the toolbar above the cards when a backend holds the selected session. Hub for Claude finds the session by walking up its parent processes: to a tmux pane shell, or to the `ZELLIJ_PANE_ID` or `HERDR_PANE_ID` variable that the program sets. A session outside every backend shows no buttons.
+- **Send prompt** types the text into the session and presses Enter. Nothing else does this.
+- **New session** (top of the Sessions tab) asks for a project, an account (it sets `CLAUDE_CONFIG_DIR`), the terminal program and an optional first prompt. A background session needs a prompt.
+- **Custom backend.** Make `terminals.json` in the config folder (next to `editors.json`):
+
+```json
+{"name": "WezTerm",
+ "launch": ["wezterm", "cli", "spawn", "--cwd", "{directory}", "--", "sh", "-c", "{command}"],
+ "focus": ["wezterm", "cli", "activate-pane", "--pane-id", "{pid}"],
+ "send": ["my-sender", "{pid}", "{text}"]}
+```
+
+  Each word is a template. `{directory}`, `{command}` (the whole command line, quoted for a shell), `{pid}` (the session process) and `{text}` are filled in. Every key is optional, but one must be set.
 
 ### Edit notes and files
 

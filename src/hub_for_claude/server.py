@@ -33,7 +33,10 @@ from hub_for_claude import (
 from hub_for_claude.workflows.activity import ActivityReader, transcript_path
 from hub_for_claude.workflows.session_comments import add_comment, read_comments, update_comment
 from hub_for_claude.workflows.session_changes import find_running_session, find_session_folder, read_changes
-from hub_for_claude.workflows.session_terminal import find_pane, jump_to_pane, run_command
+from hub_for_claude.workflows.session_terminal import run_command
+from hub_for_claude.workflows.terminal_background import start_detached
+from hub_for_claude.workflows.terminal_environment import read_environment
+from hub_for_claude.workflows.terminals import build_backends, choose, describe, locate, session_command
 from hub_for_claude.workflows.sessions import process_is_alive
 from hub_for_claude.workflows.snapshot import workflow_snapshot
 from hub_for_claude.workflows.transcripts import TranscriptReader
@@ -420,14 +423,21 @@ def running_session_of(request, account, session_id):
     return find_running_session(accounts[account], session_id, process_is_alive)
 
 
+def terminal_backends(request):
+    state = request.app.state
+    return build_backends(
+        state.layout.config_directory, state.terminal_log_directory, state.terminal_run, state.environment_of, state.start_process
+    )
+
+
 async def get_workflow_terminal(request):
-    """Whether the session lives in a tmux pane, so the page can show or hide its Terminal button."""
+    """Whether a terminal program holds the session, so the page can show or hide its Terminal button."""
     query = request.query_params
     document = running_session_of(request, query.get("account"), query.get("session"))
     if document is None:
         return error_response("no such session", 404)
-    run = request.app.state.terminal_run
-    return JSONResponse({"available": await run_in_threadpool(find_pane, document["pid"], run) is not None})
+    backend, _ = await run_in_threadpool(locate, document["pid"], terminal_backends(request))
+    return JSONResponse({"available": backend is not None, "terminal": backend.label if backend else None})
 
 
 async def post_workflow_terminal(request):
@@ -435,8 +445,48 @@ async def post_workflow_terminal(request):
     document = running_session_of(request, body.get("account"), body.get("session"))
     if document is None:
         return error_response("no such session", 404)
-    jumped = await run_in_threadpool(jump_to_pane, document["pid"], request.app.state.terminal_run)
+    backend, handle = await run_in_threadpool(locate, document["pid"], terminal_backends(request))
+    jumped = backend is not None and await run_in_threadpool(backend.focus, handle)
     return JSONResponse({"jumped": jumped})
+
+
+async def post_workflow_prompt(request):
+    """Type a prompt into a running session through the terminal program that holds it."""
+    body = await request.json()
+    text = str(body.get("text", "")).strip()
+    document = running_session_of(request, body.get("account"), body.get("session"))
+    if document is None:
+        return error_response("no such session", 404)
+    if not text:
+        return error_response("the prompt is empty", 400)
+    backend, handle = await run_in_threadpool(locate, document["pid"], terminal_backends(request))
+    if backend is None:
+        return error_response("no terminal program holds this session", 409)
+    sent = await run_in_threadpool(backend.send, handle, text)
+    return JSONResponse({"sent": sent})
+
+
+async def get_terminals(request):
+    return JSONResponse(await run_in_threadpool(describe, terminal_backends(request)))
+
+
+async def post_session_start(request):
+    """Start a new Claude Code session of one account, in a directory, through the chosen backend."""
+    body = await request.json()
+    accounts = request.app.state.layout.account_dirs()
+    account_directory = accounts.get(body.get("account"))
+    directory = Path(str(body.get("directory", "")))
+    backend = choose(terminal_backends(request), body.get("backend"))
+    prompt = str(body.get("prompt", "")).strip()
+    if account_directory is None or not directory.is_dir():
+        return error_response("unknown account or directory", 400)
+    if backend is None:
+        return error_response("that terminal program is not available", 409)
+    if backend.headless and not prompt:
+        return error_response("a background session needs a prompt", 400)
+    command = session_command(account_directory, prompt, backend.headless)
+    started = await run_in_threadpool(backend.launch, command, directory)
+    return JSONResponse({"started": started})
 
 
 async def get_workflow_comments(request):
@@ -503,6 +553,9 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
         Route("/api/workflows/changes", get_workflow_changes),
         Route("/api/workflows/terminal", get_workflow_terminal),
         Route("/api/workflows/terminal", post_workflow_terminal, methods=["POST"]),
+        Route("/api/workflows/prompt", post_workflow_prompt, methods=["POST"]),
+        Route("/api/terminals", get_terminals),
+        Route("/api/sessions/start", post_session_start, methods=["POST"]),
         Route("/api/tools/remove", post_remove_tool, methods=["POST"]),
         Route("/api/about", get_about),
         Route("/api/update", post_update, methods=["POST"]),
@@ -526,5 +579,8 @@ def create_app(layout, trash_root, allowed_hosts, usage_cache=None, updater=None
     app.state.transcripts = TranscriptReader()
     app.state.activity = ActivityReader()
     app.state.terminal_run = run_command
+    app.state.environment_of = read_environment
+    app.state.start_process = start_detached
+    app.state.terminal_log_directory = legacy.folder("STATE") / "sessions"
     app.state.usage = usage.UsageIndex(layout, usage_cache)
     return app

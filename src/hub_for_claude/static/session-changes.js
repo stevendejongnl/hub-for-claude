@@ -31,22 +31,28 @@ function updateChangesButton() {
   if (shown && sessionKey(shown) !== changes.key) loadChanges();
 }
 
-/* The optional Terminal button: shown only when the session runs in a tmux pane. */
+/* The optional Terminal and Send prompt buttons: shown only when a terminal program holds the session. */
 function updateTerminalButton(session) {
   const key = session ? sessionKey(session) : "";
   if (key === terminal.key) return;
   terminal.key = key;
-  element("wf-terminal").hidden = true;
+  showTerminalButtons(false);
   if (session) checkTerminal(session, key);
 }
 
 async function checkTerminal(session, key) {
   try {
     const answer = await api(`/api/workflows/terminal?${changesQuery(session)}`);
-    if (terminal.key === key) element("wf-terminal").hidden = !answer.available;
+    if (terminal.key === key) showTerminalButtons(answer.available, answer.terminal);
   } catch (problem) {
-    if (terminal.key === key) element("wf-terminal").hidden = true;
+    if (terminal.key === key) showTerminalButtons(false);
   }
+}
+
+function showTerminalButtons(available, name) {
+  element("wf-terminal").hidden = !available;
+  element("wf-prompt").hidden = !available;
+  if (available) element("wf-terminal").title = `Bring the ${name} pane of this session forward`;
 }
 
 async function onTerminalClick() {
@@ -54,7 +60,7 @@ async function onTerminalClick() {
   if (!session) return;
   try {
     const answer = await post("/api/workflows/terminal", { account: session.account, session: session.sessionId });
-    if (!answer.jumped) showMessage("This session is not in a tmux pane any more.", true);
+    if (!answer.jumped) showMessage("This session is not in a terminal program any more.", true);
   } catch (problem) {
     showMessage(problem.message, true);
   }

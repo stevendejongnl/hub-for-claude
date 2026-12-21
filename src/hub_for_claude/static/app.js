@@ -385,7 +385,7 @@ function scrollListToSelected() {
 function closeNote() {
   state.current = null;
   state.selectedKey = null;
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", "#notes");
   element("detail").hidden = true;
   element("empty").hidden = false;
   renderList();
@@ -603,7 +603,7 @@ function reportLoadProblem(problem) {
 
 function selectTab(name) {
   showView(name);
-  const wanted = name === "notes" ? state.selectedKey || "" : name;
+  const wanted = name === "notes" ? state.selectedKey || "notes" : name;
   if (name !== "file" && decodeURIComponent(location.hash.slice(1)) !== wanted) location.hash = wanted;
   const loaders = { cleanup: loadCleanup, projects: loadProjects, tools: loadInventory };
   if (loaders[name]) loaders[name]().catch(reportLoadProblem);
@@ -1317,6 +1317,7 @@ function hashParts() {
 
 function viewFromHash() {
   const parts = hashParts();
+  if (parts.join("/") === "") return "workflows";
   return parts.length === 1 && VIEWS.includes(parts[0]) && parts[0] !== "file" ? parts[0] : "notes";
 }
 

@@ -1,0 +1,5 @@
+.wf-launchbar { margin-bottom: 8px; }
+.launch-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.launch-fields .skill-field:first-child { grid-column: 1 / -1; }
+.launch-prompt { min-height: 120px; resize: vertical; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+#launch-dialog[data-mode="prompt"] #launch-start-fields { display: none; }
