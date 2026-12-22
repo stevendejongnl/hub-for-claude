@@ -250,6 +250,8 @@ MCP secrets are never shown. Env and header values are not sent to the browser, 
 
 ### Cleanup
 
+Some projects exist on one computer only. To keep their notes from showing as "folder missing" or "dead path" on the other computer, list their project folder names in `~/.config/hub-for-claude/peer-projects.txt`, one per line. The age check still applies to them.
+
 ![Cleanup view](docs/cleanup.jpg)
 
 Lists notes that may be stale, each with its reason: the project folder no longer exists, a project or reference note is older than a chosen number of days (30 to 365, 90 by default), or the note cites a path that is gone. Filter the list by reason, and use Select all shown or Select none. Tick notes and trash them, or tick two and merge them: the older note is appended to the newer one under a "Merged from" heading and then trashed. Both actions need a second click to confirm.

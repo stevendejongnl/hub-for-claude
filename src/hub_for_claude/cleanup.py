@@ -18,6 +18,20 @@ PATH_PATTERN = re.compile(r"`((?:~|/home|/mnt)/[^`\s]+)`")
 REMOVAL_PATTERN = re.compile(r"\b(removed|deleted|retired|no longer|gone|dropped|replaced)\b", re.I)
 GLOB_CHARACTERS = set("*<>{}$")
 MAXIMUM_PATHS_SHOWN = 3
+PEER_FILE = "peer-projects.txt"
+
+
+def peer_slugs(layout):
+    """Project folders that exist on another computer only, from peer-projects.txt in the config folder.
+
+    The file has one project folder name per line. Empty lines and lines that start with # are ignored.
+    A note of such a project cannot show a missing folder or a dead path here, so those two checks skip it."""
+    try:
+        text = (layout.config_directory / PEER_FILE).read_text(encoding="utf-8")
+    except OSError:
+        return set()
+    lines = (line.strip() for line in text.splitlines())
+    return {line for line in lines if line and not line.startswith("#")}
 
 
 def missing_paths(text):
@@ -58,11 +72,12 @@ def path_reasons(layout, note):
 
 def find_candidates(layout, stale_days=DEFAULT_STALE_DAYS):
     folder_cache = {}
+    peers = peer_slugs(layout)
     candidates = []
     for note in catalog.list_notes(layout):
-        reasons = folder_reasons(note["slug"], folder_cache)
+        reasons = [] if note["slug"] in peers else folder_reasons(note["slug"], folder_cache)
         reasons += age_reasons(note, stale_days)
-        reasons += path_reasons(layout, note)
+        reasons += [] if note["slug"] in peers else path_reasons(layout, note)
         if reasons:
             candidates.append({**note, "reasons": reasons})
     return sorted(candidates, key=lambda candidate: -candidate["age_days"])
